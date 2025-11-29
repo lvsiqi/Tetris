@@ -60,7 +60,7 @@ vue-tetris-h5/
 在 `src/api/userScore.js` 中修改后端地址：
 ```javascript
 const API_BASE_URL = 'http://localhost:9000'
-const API_SECRET = 'game-server-2024'
+const API_SECRET = ''
 ```
 
 ### 混淆配置
