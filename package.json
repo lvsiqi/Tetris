@@ -1,0 +1,21 @@
+{
+  "name": "vue-tetris-h5",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.3.4",
+    "@fingerprintjs/fingerprintjs": "^4.0.0",
+    "blueimp-md5": "^2.19.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^4.2.3",
+    "terser": "^5.19.2",
+    "vite": "^4.4.5",
+    "javascript-obfuscator": "^4.0.0",
+    "rollup-plugin-obfuscator": "^1.1.0"
+  }
+}
