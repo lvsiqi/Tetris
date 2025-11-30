@@ -31,6 +31,30 @@ export class SoundManager {
         osc.stop(this.ctx.currentTime + duration)
     }
 
+    playPercussion(startFreq, endFreq, type, duration, vol) {
+        if (!this.enabled) return
+        this.init()
+        if (this.ctx.state === 'suspended') this.ctx.resume()
+        
+        const osc = this.ctx.createOscillator()
+        const gain = this.ctx.createGain()
+        
+        osc.type = type
+        osc.frequency.setValueAtTime(startFreq, this.ctx.currentTime)
+        osc.frequency.exponentialRampToValueAtTime(endFreq, this.ctx.currentTime + duration)
+        
+        // 快速起音和衰减，模拟硬物撞击
+        gain.gain.setValueAtTime(0, this.ctx.currentTime)
+        gain.gain.linearRampToValueAtTime(vol, this.ctx.currentTime + 0.002)
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration)
+        
+        osc.connect(gain)
+        gain.connect(this.ctx.destination)
+        
+        osc.start()
+        osc.stop(this.ctx.currentTime + duration)
+    }
+
     move() { 
         this.playTone(300, 'triangle', 0.05, 0.05) 
     }
@@ -39,8 +63,15 @@ export class SoundManager {
         this.playTone(500, 'sine', 0.05, 0.05) 
     }
 
+    land() {
+        // 触底音效：麻将牌轻碰的声音 (高频正弦波快速滑落，清脆)
+        this.playPercussion(1200, 600, 'sine', 0.03, 0.1)
+    }
+
     drop() { 
-        this.playTone(150, 'square', 0.1, 0.08) 
+        // 锁定音效：同接触音效材质 (正弦波)，音量更大，更清脆
+        // 保持高频特性，避免低频造成的沉闷感
+        this.playPercussion(1200, 600, 'sine', 0.05, 0.25) 
     }
     
     clear(lines) {
@@ -78,21 +109,22 @@ export class SoundManager {
         if (this.ctx.state === 'suspended') this.ctx.resume()
 
         const now = this.ctx.currentTime
-        const osc = this.ctx.createOscillator()
-        const gain = this.ctx.createGain()
         
-        osc.type = 'sawtooth'
-        osc.frequency.setValueAtTime(800, now)
-        osc.frequency.exponentialRampToValueAtTime(100, now + 1.5)
+        // 熄火声：低沉的三角波下潜，模拟能量耗尽
+        const bassOsc = this.ctx.createOscillator()
+        const bassGain = this.ctx.createGain()
+        bassOsc.type = 'triangle'
+        bassOsc.frequency.setValueAtTime(150, now) 
+        bassOsc.frequency.exponentialRampToValueAtTime(40, now + 0.8) // 快速下潜
         
-        gain.gain.setValueAtTime(0.3, now)
-        gain.gain.linearRampToValueAtTime(0, now + 1.5)
+        bassGain.gain.setValueAtTime(0, now)
+        bassGain.gain.linearRampToValueAtTime(0.3, now + 0.1)
+        bassGain.gain.linearRampToValueAtTime(0, now + 0.8)
         
-        osc.connect(gain)
-        gain.connect(this.ctx.destination)
-        
-        osc.start(now)
-        osc.stop(now + 1.5)
+        bassOsc.connect(bassGain)
+        bassGain.connect(this.ctx.destination)
+        bassOsc.start(now)
+        bassOsc.stop(now + 0.8)
     }
 
     pause() {

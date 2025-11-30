@@ -84,6 +84,7 @@ export class TetrisEngine {
         this.sound = new SoundManager()
         this.particles = [] // 粒子系统
         this.shockwaves = [] // 冲击波系统
+        this.lockEffects = [] // 锁定特效系统
 
         this.dropCounter = 0
         this.dropInterval = 1000
@@ -236,8 +237,19 @@ export class TetrisEngine {
 
         this.updateParticles()
         this.updateShockwaves()
+        this.updateLockEffects()
         this.draw()
         this.animationId = requestAnimationFrame(this.update.bind(this))
+    }
+
+    updateLockEffects() {
+        for (let i = this.lockEffects.length - 1; i >= 0; i--) {
+            const effect = this.lockEffects[i]
+            effect.life -= 0.02 // 减慢动画速度 (原0.05 -> 0.02)，让闪烁更柔和
+            if (effect.life <= 0) {
+                this.lockEffects.splice(i, 1)
+            }
+        }
     }
 
     draw() {
@@ -246,6 +258,9 @@ export class TetrisEngine {
 
         // Board
         this.drawMatrix(this.board, { x: 0, y: 0 }, this.ctx)
+        
+        // Lock Effects (Overlay on board)
+        this.drawLockEffects()
 
         // Particles & Shockwaves
         this.drawParticles()
@@ -262,6 +277,38 @@ export class TetrisEngine {
         
         // Hold Piece
         this.drawHoldPiece()
+    }
+
+    drawLockEffects() {
+        if (this.lockEffects.length === 0) return
+        
+        this.ctx.save()
+        this.ctx.globalCompositeOperation = 'lighter' // 叠加高亮模式
+        
+        this.lockEffects.forEach(effect => {
+            const alpha = Math.max(0, effect.life)
+            const x = effect.x * BLOCK_SIZE
+            const y = effect.y * BLOCK_SIZE
+            
+            // 1. 方块本体高亮闪烁 (白色叠加) - 降低透明度
+            this.ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.25})`
+            this.ctx.fillRect(x, y, BLOCK_SIZE, BLOCK_SIZE)
+            
+            // 2. 边框向外扩散波动效果 - 降低透明度
+            const scale = 1 + (1 - alpha) * 0.4 // 1.0 -> 1.4
+            const offset = (scale - 1) * BLOCK_SIZE / 2
+            
+            this.ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.4})`
+            this.ctx.lineWidth = 2
+            this.ctx.strokeRect(
+                x - offset,
+                y - offset,
+                BLOCK_SIZE + offset * 2,
+                BLOCK_SIZE + offset * 2
+            )
+        })
+        
+        this.ctx.restore()
     }
 
     updateParticles() {
@@ -560,13 +607,17 @@ export class TetrisEngine {
 
             if (isUserAction) {
                 if (isLanded) {
+                    this.sound.land() // 软降触底播放音效
                     this.drop(true) // 递归调用以锁定
                 } else {
                     this.sound.move()
                 }
-            } else if (isLanded && this.dropInterval > 600) {
-                // 自然下落触底后，缩短锁定延迟，优化音效体验
-                this.dropCounter = this.dropInterval - 600
+            } else if (isLanded) {
+                // 自然下落触底
+                this.sound.land()
+                if (this.dropInterval > 600) {
+                    this.dropCounter = this.dropInterval - 600
+                }
             }
         }
     }
@@ -828,6 +879,7 @@ export class TetrisEngine {
     }
 
     move(dir) {
+        const wasLanded = this.isLanded()
         this.currentPiece.x += dir
         if (this.collide(this.board, this.currentPiece)) {
             this.currentPiece.x -= dir
@@ -838,6 +890,8 @@ export class TetrisEngine {
             // Standard Lock Delay Rule:
             // Only reset timer if landed AND under limit (approx 15 moves)
             if (this.isLanded()) {
+                if (!wasLanded) this.sound.land() // 移动导致触底，播放音效
+                
                 if ((this.currentPiece.lockResetCount || 0) < 15) {
                     this.lockDelayCounter = 0 // 重置锁定延迟
                     this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
@@ -847,6 +901,7 @@ export class TetrisEngine {
     }
 
     rotate(dir = 1) {
+        const wasLanded = this.isLanded()
         const p = this.currentPiece
         const newRotation = (p.rotation + dir + 4) % 4
         const clone = {
@@ -886,6 +941,8 @@ export class TetrisEngine {
                 
                 // Standard Lock Delay Rule
                 if (this.isLanded()) {
+                    if (!wasLanded) this.sound.land() // 旋转导致触底，播放音效
+
                     if ((this.currentPiece.lockResetCount || 0) < 15) {
                         this.lockDelayCounter = 0 // 重置锁定延迟
                         this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
@@ -942,6 +999,13 @@ export class TetrisEngine {
                     if (value === 8) {
                         bombs.push({x: x + player.x, y: y + player.y})
                     }
+                    
+                    // 添加锁定特效
+                    this.lockEffects.push({
+                        x: x + player.x,
+                        y: y + player.y,
+                        life: 1.0 // 初始生命值
+                    })
                 }
             })
         })
