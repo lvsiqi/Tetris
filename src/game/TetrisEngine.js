@@ -473,7 +473,7 @@ export class TetrisEngine {
                     if (this.checkTSpin()) spinLabel = 't-spin'
                 } else {
                     if (this.isImmobile()) {
-                        const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z']
+                        const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
                         spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
                     }
                 }
@@ -542,6 +542,9 @@ export class TetrisEngine {
             {x: 0, y: -1}  // Up
         ]
         
+        // 必须是刚刚旋转过
+        if (!this.lastMoveWasRotate) return false
+
         return moves.every(dir => {
             const testPiece = {
                 ...this.currentPiece,
@@ -705,10 +708,13 @@ export class TetrisEngine {
     }
 
     hardDrop() {
+        let moved = false
         while (!this.collide(this.board, this.currentPiece)) {
             this.currentPiece.y++
+            moved = true
         }
         this.currentPiece.y--
+        if (moved) this.lastMoveWasRotate = false
         this.drop()
     }
 
