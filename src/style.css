@@ -851,21 +851,33 @@ canvas {
         transform: none;
     }
 
-    /* D-Pad Layout - Connected Cross */
+    /* D-Pad Layout - Connected Cross with Rotation Buttons */
+    .btn-control.rotate-ccw {
+        top: 0;
+        left: 0;
+        border-radius: 6px 0 0 0;
+        font-size: 24px; /* Slightly smaller for complex icon */
+    }
     .btn-control.up { 
         top: 0; 
         left: 60px; 
-        border-radius: 6px 6px 0 0;
+        border-radius: 0;
+    }
+    .btn-control.rotate-cw {
+        top: 0;
+        left: 120px;
+        border-radius: 0 6px 0 0;
+        font-size: 24px;
     }
     .btn-control.left { 
         top: 60px; 
         left: 0; 
-        border-radius: 6px 0 0 6px;
+        border-radius: 0 0 0 6px;
     }
     .btn-control.right { 
         top: 60px; 
         left: 120px; 
-        border-radius: 0 6px 6px 0;
+        border-radius: 0 0 6px 0;
     }
     .btn-control.down { 
         top: 120px; 

@@ -47,7 +47,8 @@
       <div class="box controls-box">
         <h3>操作说明</h3>
         <p>← → : 移动</p>
-        <p>↑ : 旋转</p>
+        <p>↑ / X : 顺时针旋转</p>
+        <p>Z : 逆时针旋转</p>
         <p>↓ : 加速下落</p>
         <p>空格 : 直接落底</p>
         <p>C / Shift : 暂存</p>
@@ -116,11 +117,24 @@
     <!-- 移动端控制器 -->
     <div class="mobile-controls">
       <div class="d-pad">
+        <button class="btn-control rotate-ccw" 
+          @touchstart.prevent="startMobileAction('rotateCCW')" 
+          @touchend.prevent="stopMobileAction"
+          @touchcancel.prevent="stopMobileAction"
+        >↺</button>
+        
         <button class="btn-control up" 
           @touchstart.prevent="startMobileAction('rotate')" 
           @touchend.prevent="stopMobileAction"
           @touchcancel.prevent="stopMobileAction"
         >↑</button>
+
+        <button class="btn-control rotate-cw" 
+          @touchstart.prevent="startMobileAction('rotateCW')" 
+          @touchend.prevent="stopMobileAction"
+          @touchcancel.prevent="stopMobileAction"
+        >↻</button>
+
         <button class="btn-control left" 
           @touchstart.prevent="startMobileAction('left')" 
           @touchend.prevent="stopMobileAction"

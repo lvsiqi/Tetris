@@ -728,15 +728,15 @@ export class TetrisEngine {
         }
     }
 
-    rotate() {
+    rotate(dir = 1) {
         const pos = this.currentPiece.x
         let offset = 1
-        this.rotateMatrix(this.currentPiece.matrix)
+        this.rotateMatrix(this.currentPiece.matrix, dir)
         while (this.collide(this.board, this.currentPiece)) {
             this.currentPiece.x += offset
             offset = -(offset + (offset > 0 ? 1 : -1))
             if (offset > this.currentPiece.matrix[0].length) {
-                this.rotateMatrix(this.currentPiece.matrix, -1)
+                this.rotateMatrix(this.currentPiece.matrix, -dir)
                 this.currentPiece.x = pos
                 return
             }

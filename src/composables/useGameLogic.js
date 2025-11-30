@@ -190,7 +190,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   function handleKeydown(e) {
     if (showModal.value) return
     
-    if ([32, 37, 38, 39, 40].includes(e.keyCode)) {
+    // Prevent default scrolling/browser actions for game keys
+    if ([32, 37, 38, 39, 40, 88, 90].includes(e.keyCode)) {
       e.preventDefault()
     }
     
@@ -206,7 +207,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     if (e.keyCode === 37) engine.move(-1)
     else if (e.keyCode === 39) engine.move(1)
     else if (e.keyCode === 40) engine.drop(true)
-    else if (e.keyCode === 38) engine.rotate()
+    else if (e.keyCode === 38 || e.keyCode === 88) engine.rotate(1) // Up or X (CW)
+    else if (e.keyCode === 90) engine.rotate(-1) // Z (CCW)
     else if (e.keyCode === 32) engine.hardDrop()
     else if (e.keyCode === 67 || e.keyCode === 16) engine.hold() // C or Shift
   }
@@ -346,7 +348,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     switch(action) {
       case 'left': engine.move(-1); break;
       case 'right': engine.move(1); break;
-      case 'rotate': engine.rotate(); break;
+      case 'rotate': engine.rotate(1); break;
+      case 'rotateCW': engine.rotate(1); break;
+      case 'rotateCCW': engine.rotate(-1); break;
       case 'drop': engine.drop(true); break;
       case 'hardDrop': engine.hardDrop(); break;
       case 'hold': engine.hold(); break;
