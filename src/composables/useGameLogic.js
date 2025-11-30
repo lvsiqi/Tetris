@@ -178,6 +178,15 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     }, 3000)
   }
 
+  function getRankByScore(score) {
+    for (let i = SCORE_MILESTONES.length - 1; i >= 0; i--) {
+      if (score >= SCORE_MILESTONES[i].score) {
+        return SCORE_MILESTONES[i].text
+      }
+    }
+    return '新手上路'
+  }
+
   function handleKeydown(e) {
     if (showModal.value) return
     
@@ -243,6 +252,23 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   async function handleSubmit() {
     if (!playerName.value.trim()) {
       alert('请输入名字')
+      return
+    }
+
+    const getByteLen = (val) => {
+      let len = 0
+      for (let i = 0; i < val.length; i++) {
+        if (val.charCodeAt(i) > 127 || val.charCodeAt(i) === 94) {
+          len += 2
+        } else {
+          len++
+        }
+      }
+      return len
+    }
+
+    if (getByteLen(playerName.value) > 20) {
+      alert('名字不能超过10个汉字或20个字符')
       return
     }
 
@@ -334,6 +360,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     playerName, playerMsg, isSubmitting, submitBtnText,
     encouragementText, showEncouragement,
     handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
-    startMobileAction, stopMobileAction
+    startMobileAction, stopMobileAction,
+    getRankByScore
   }
 }

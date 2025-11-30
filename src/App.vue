@@ -70,6 +70,7 @@
       <div class="leaderboard-header">
         <span>排名</span>
         <span>玩家</span>
+        <span>段位</span>
         <span>分数</span>
       </div>
       <ul id="leaderboard-list">
@@ -80,6 +81,7 @@
             <span class="p-name">{{ item.userName }}</span>
             <span class="p-msg">{{ item.comment }}</span>
           </div>
+          <span class="p-rank">{{ getRankByScore(item.score) }}</span>
           <span class="p-score">{{ item.score }}</span>
         </li>
       </ul>
@@ -95,12 +97,12 @@
         <div v-if="showForm" id="high-score-form">
           <p class="highlight">恭喜！你进入了前十名！</p>
           <div class="form-group">
-            <label for="player-name">你的名字:</label>
-            <input v-model="playerName" type="text" placeholder="输入名字" maxlength="10">
+            <label for="player-name">你的名字 (10汉字/20字符):</label>
+            <input v-model="playerName" type="text" placeholder="输入名字" maxlength="20">
           </div>
           <div class="form-group">
-            <label for="player-msg">留下一句话 (限30字):</label>
-            <input v-model="playerMsg" type="text" placeholder="例如：无敌是多么寂寞" maxlength="30">
+            <label for="player-msg">留下一句话:</label>
+            <input v-model="playerMsg" type="text" placeholder="例如：无敌是多么寂寞">
           </div>
         </div>
 
@@ -157,7 +159,8 @@ const {
   playerName, playerMsg, isSubmitting, submitBtnText,
   encouragementText, showEncouragement,
   handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
-  startMobileAction, stopMobileAction
+  startMobileAction, stopMobileAction,
+  getRankByScore
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas)
 </script>
 

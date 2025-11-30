@@ -246,7 +246,7 @@ canvas {
 
 /* 排行榜面板 */
 .leaderboard-panel {
-    width: 280px;
+    width: 380px;
     background-color: var(--panel-bg);
     padding: 15px;
     border-radius: 8px;
@@ -262,9 +262,10 @@ canvas {
 }
 
 .leaderboard-header {
-    display: flex;
-    justify-content: space-between;
-    padding: 5px 10px;
+    display: grid;
+    grid-template-columns: 45px 1fr 70px 60px;
+    gap: 8px;
+    padding: 8px 10px;
     font-weight: bold;
     color: #888;
     font-size: 0.8rem;
@@ -279,23 +280,96 @@ canvas {
 }
 
 .leaderboard-item {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 45px 1fr 70px 60px;
+    gap: 8px;
     align-items: center;
-    padding: 8px 10px;
+    padding: 10px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     font-size: 0.9rem;
+    transition: background-color 0.2s;
 }
 
-.leaderboard-item:nth-child(1) { color: #ffd700; }
-.leaderboard-item:nth-child(2) { color: #c0c0c0; }
-.leaderboard-item:nth-child(3) { color: #cd7f32; }
+.p-info {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+}
 
-.rank { width: 30px; }
-.p-info { flex: 1; display: flex; flex-direction: column; }
-.p-name { font-weight: bold; }
-.p-msg { font-size: 0.7rem; color: #888; font-style: italic; margin-top: 2px; }
-.p-score { font-weight: bold; text-align: right; }
+.p-name {
+    font-weight: bold;
+    color: #eee;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.p-msg {
+    font-size: 0.75rem;
+    color: #aaa;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.leaderboard-item:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.leaderboard-item:nth-child(1) .rank,
+.leaderboard-item:nth-child(1) .p-score { color: #ffd700; }
+.leaderboard-item:nth-child(2) .rank,
+.leaderboard-item:nth-child(2) .p-score { color: #c0c0c0; }
+.leaderboard-item:nth-child(3) .rank,
+.leaderboard-item:nth-child(3) .p-score { color: #cd7f32; }
+
+.rank { 
+    width: 40px; 
+    text-align: center;
+    font-weight: bold;
+    font-size: 1rem;
+}
+
+.p-info { 
+    display: flex; 
+    flex-direction: column;
+    min-width: 0;
+}
+
+.p-name { 
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.p-msg { 
+    font-size: 0.7rem; 
+    color: #888; 
+    font-style: italic; 
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.p-rank {
+    font-size: 0.75rem;
+    color: #4ecca3;
+    background: rgba(78, 204, 163, 0.1);
+    padding: 3px 6px;
+    border-radius: 4px;
+    text-align: center;
+    white-space: nowrap;
+    font-weight: bold;
+}
+
+.p-score { 
+    font-weight: bold; 
+    text-align: right;
+    font-size: 0.95rem;
+}
 
 /* 模态框 */
 .modal {
@@ -613,8 +687,9 @@ canvas {
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: 85%;
-        max-height: 70vh;
+        width: 75%;
+        max-width: 450px;
+        max-height: 80vh;
         z-index: 200;
         background-color: var(--panel-bg);
         border: 2px solid var(--text-color);
@@ -651,7 +726,39 @@ canvas {
     
     .leaderboard-header {
         flex-shrink: 0; /* Prevent header from shrinking */
+        display: grid;
+        grid-template-columns: 32px 1fr 68px 45px;
+        gap: 4px;
+        padding: 8px 10px;
+        font-size: 0.75rem;
+        background: rgba(0,0,0,0.2);
     }
+    
+    .leaderboard-item {
+        grid-template-columns: 32px 1fr 68px 45px;
+        gap: 4px;
+        padding: 10px 8px;
+        font-size: 0.85rem;
+    }
+    
+    .p-rank {
+        font-size: 0.6rem;
+        padding: 1px 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: center;
+    }
+
+    .p-name {
+        font-size: 0.85rem;
+    }
+
+    .p-msg {
+        font-size: 0.65rem;
+        margin-top: 1px;
+    }
+    
     .desktop-header { display: none; }
     
     .close-rank {
