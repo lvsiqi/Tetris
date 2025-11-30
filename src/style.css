@@ -676,8 +676,8 @@ canvas {
 
     .d-pad {
         position: relative;
-        width: 120px;
-        height: 120px;
+        width: 180px;
+        height: 180px;
         filter: drop-shadow(0 4px 0 #111);
     }
 
@@ -685,10 +685,10 @@ canvas {
     .d-pad::before {
         content: '';
         position: absolute;
-        top: 40px;
-        left: 40px;
-        width: 40px;
-        height: 40px;
+        top: 60px;
+        left: 60px;
+        width: 60px;
+        height: 60px;
         background: #333;
         z-index: 1;
     }
@@ -727,8 +727,9 @@ canvas {
 
     /* 十字键样式覆盖 */
     .d-pad .btn-control {
-        width: 40px;
-        height: 40px;
+        width: 60px;
+        height: 60px;
+        font-size: 28px;
         border-radius: 0;
         background: #333;
         border: none;
@@ -746,23 +747,23 @@ canvas {
     /* D-Pad Layout - Connected Cross */
     .btn-control.up { 
         top: 0; 
-        left: 40px; 
-        border-radius: 4px 4px 0 0;
+        left: 60px; 
+        border-radius: 6px 6px 0 0;
     }
     .btn-control.left { 
-        top: 40px; 
+        top: 60px; 
         left: 0; 
-        border-radius: 4px 0 0 4px;
+        border-radius: 6px 0 0 6px;
     }
     .btn-control.right { 
-        top: 40px; 
-        left: 80px; 
-        border-radius: 0 4px 4px 0;
+        top: 60px; 
+        left: 120px; 
+        border-radius: 0 6px 6px 0;
     }
     .btn-control.down { 
-        top: 80px; 
-        left: 40px; 
-        border-radius: 0 0 4px 4px;
+        top: 120px; 
+        left: 60px; 
+        border-radius: 0 0 6px 6px;
     }
     
     /* Remove center filler */
@@ -772,11 +773,11 @@ canvas {
 
     .btn-control.hold {
         position: static;
-        width: 50px;
-        height: 50px;
+        width: 60px;
+        height: 60px;
         background: #f0a000;
         color: #fff;
-        font-size: 24px;
+        font-size: 28px;
         border-radius: 50%;
         box-shadow: 0 4px 0 #b07000;
         margin-bottom: 15px;
@@ -787,13 +788,13 @@ canvas {
 
     .btn-control.hard-drop {
         position: static;
-        width: 80px; /* Bigger */
-        height: 80px;
+        width: 60px; /* Same as hold */
+        height: 60px;
         background: #4ecca3;
         color: #000;
-        font-size: 36px;
+        font-size: 28px;
         border-radius: 50%;
-        box-shadow: 0 6px 0 #2a8a6a;
+        box-shadow: 0 4px 0 #2a8a6a;
         display: flex;
         justify-content: center;
         align-items: center;
