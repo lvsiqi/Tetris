@@ -75,10 +75,17 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         checkMilestones(score.value)
 
         // 处理特殊事件显示的文字
-        if (stats.event === 'tetris') {
-          showEncouragementText('TETRIS!')
-        } else if (stats.event === 'perfect') {
-          showEncouragementText('PERFECT CLEAR!')
+        if (stats.event) {
+          let text = ''
+          if (stats.event.includes('b2b')) text += 'B2B '
+          
+          if (stats.event.includes('tetris')) text += 'TETRIS!'
+          else if (stats.event.includes('perfect')) text += 'PERFECT CLEAR!'
+          else if (stats.event.includes('t-spin-mini')) text += 'T-SPIN MINI!'
+          else if (stats.event.includes('t-spin')) text += 'T-SPIN!'
+          else if (stats.event.includes('all-spin')) text += 'ALL-SPIN!'
+          
+          if (text) showEncouragementText(text)
         }
 
         if (stats.combo !== undefined) {

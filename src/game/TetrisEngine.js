@@ -30,28 +30,37 @@ const SHAPES = [
 ]
 
 export class TetrisEngine {
-    constructor(canvas, nextCanvas, holdCanvas, callbacks) {
+    constructor(canvas, nextCanvas, holdCanvas, callbacks = {}) {
         this.canvas = canvas
         this.ctx = canvas.getContext('2d')
         this.nextCanvas = nextCanvas
         this.nextCtx = nextCanvas.getContext('2d')
         this.holdCanvas = holdCanvas
         this.holdCtx = holdCanvas.getContext('2d')
-        this.callbacks = callbacks // { onScore, onGameOver, onLevelUp }
+        this.callbacks = callbacks
+        
+        this.scaleCanvas(this.canvas)
+        this.scaleCanvas(this.nextCanvas, NEXT_BLOCK_SIZE)
+        this.scaleCanvas(this.holdCanvas, NEXT_BLOCK_SIZE)
+
+        this.board = this.createMatrix(COLS, ROWS)
+        this.bag = []
+        this.currentPiece = null
+        this.nextPiece = null
+        this.holdPiece = null
+        this.canHold = true
+        this.lastMoveWasRotate = false // Track rotation for T-Spin
+        
+        this.score = 0
+        this.lines = 0
+        this.level = 1
+        this.combo = 0
+        this.b2b = false // Back-to-Back status
         
         this.sound = new SoundManager()
         this.particles = [] // 粒子系统
         this.shockwaves = [] // 冲击波系统
 
-        this.board = []
-        this.score = 0
-        this.lines = 0
-        this.level = 1
-        this.combo = 0
-        this.currentPiece = null
-        this.nextPiece = null
-        this.holdPiece = null
-        this.canHold = true
         this.dropCounter = 0
         this.dropInterval = 1000
         this.lastTime = 0
@@ -59,13 +68,29 @@ export class TetrisEngine {
         this.isGameOver = false
         this.animationId = null
         
-        // 7-Bag 随机池
-        this.bag = []
-
         this.resetBoard()
         // 初始化时就生成一个预览方块，让界面不空
         this.nextPiece = this.createPiece()
         this.draw()
+    }
+
+    scaleCanvas(canvas, blockSize = BLOCK_SIZE) {
+        // 设置画布内部分辨率
+        if (canvas === this.canvas) {
+            canvas.width = COLS * BLOCK_SIZE
+            canvas.height = ROWS * BLOCK_SIZE
+        } else {
+            canvas.width = 4 * blockSize
+            canvas.height = 4 * blockSize
+        }
+    }
+
+    createMatrix(w, h) {
+        const matrix = []
+        while (h--) {
+            matrix.push(new Array(w).fill(0))
+        }
+        return matrix
     }
 
     resetBoard() {
@@ -440,12 +465,17 @@ export class TetrisEngine {
         this.currentPiece.y++
         if (this.collide(this.board, this.currentPiece)) {
             this.currentPiece.y--
+            
+            // Check T-Spin before merge
+            const isTSpin = this.checkTSpin()
+            
             this.merge(this.board, this.currentPiece)
             this.sound.drop()
-            this.arenaSweep()
+            this.arenaSweep(isTSpin)
             this.currentPiece = this.nextPiece
             this.nextPiece = this.createPiece()
             this.canHold = true
+            this.lastMoveWasRotate = false
             
             if (this.collide(this.board, this.currentPiece)) {
                 this.gameOver()
@@ -453,6 +483,7 @@ export class TetrisEngine {
             this.dropCounter = 0
         } else {
             this.dropCounter = 0
+            this.lastMoveWasRotate = false // Reset rotation flag on move
             
             const ghost = { ...this.currentPiece, y: this.currentPiece.y + 1 }
             const isLanded = this.collide(this.board, ghost)
@@ -466,6 +497,177 @@ export class TetrisEngine {
             } else if (isLanded && this.dropInterval > 600) {
                 // 自然下落触底后，缩短锁定延迟，优化音效体验
                 this.dropCounter = this.dropInterval - 600
+            }
+        }
+    }
+
+    checkTSpin() {
+        if (this.currentPiece.type !== 6) return false // 6 is T
+        if (!this.lastMoveWasRotate) return false
+        
+        const { x, y } = this.currentPiece
+        const corners = [
+            {x: 0, y: 0}, {x: 2, y: 0},
+            {x: 0, y: 2}, {x: 2, y: 2}
+        ]
+        
+        let occupied = 0
+        corners.forEach(c => {
+            const bx = x + c.x
+            const by = y + c.y
+            if (bx < 0 || bx >= COLS || by >= ROWS || (by >= 0 && this.board[by][bx] !== 0)) {
+                occupied++
+            }
+        })
+        
+        return occupied >= 3
+    }
+
+    isImmobile() {
+        // Check if the piece is stuck (cannot move Left, Right, or Up)
+        // Up check is important for "Spin" detection (overhang)
+        const moves = [
+            {x: -1, y: 0}, // Left
+            {x: 1, y: 0},  // Right
+            {x: 0, y: -1}  // Up
+        ]
+        
+        return moves.every(dir => {
+            const testPiece = {
+                ...this.currentPiece,
+                x: this.currentPiece.x + dir.x,
+                y: this.currentPiece.y + dir.y
+            }
+            return this.collide(this.board, testPiece)
+        })
+    }
+
+    arenaSweep(isTSpin = false) {
+        let rowCount = 0
+        outer: for (let y = this.board.length - 1; y >= 0; --y) {
+            for (let x = 0; x < this.board[y].length; ++x) {
+                if (this.board[y][x] === 0) {
+                    continue outer
+                }
+            }
+            
+            this.createExplosion(y)
+
+            const row = this.board.splice(y, 1)[0].fill(0)
+            this.board.unshift(row)
+            ++y
+            rowCount++
+        }
+        
+        // Spin Detection
+        let spinType = null
+        if (this.lastMoveWasRotate) {
+            if (this.currentPiece.type === 6) { // T-Piece
+                if (this.checkTSpin()) {
+                    spinType = 't-spin'
+                    // Mini T-Spin detection (Simplified: if T-Spin but clears < 2 lines, call it Mini for variety, 
+                    // though real rules are more complex involving wall kicks)
+                    // For high playability, let's just reward T-Spin heavily, but maybe add "Mini" text for 1 line
+                    if (rowCount === 1) spinType = 't-spin-mini' 
+                }
+            } else if (this.isImmobile()) {
+                spinType = 'all-spin'
+            }
+        }
+
+        // Override isTSpin param with robust detection
+        if (spinType === 't-spin' || spinType === 't-spin-mini') isTSpin = true
+
+        if (rowCount > 0 || spinType) {
+            if (rowCount > 0) {
+                this.combo += rowCount
+                this.sound.clear(rowCount)
+            } else {
+                // Spin with no lines (e.g. T-Spin Zero) resets combo in some rules, maintains in others.
+                // Let's maintain combo for fun.
+            }
+            
+            let roundScore = 0
+            let specialEvent = null
+            let isDifficult = false
+
+            // Base Score Calculation
+            if (spinType === 't-spin') {
+                const tSpinPoints = [400, 800, 1200, 1600]
+                roundScore = (tSpinPoints[rowCount] || 1600) * this.level
+                specialEvent = 't-spin'
+                isDifficult = true
+            } else if (spinType === 't-spin-mini') {
+                roundScore = 200 * rowCount * this.level // Lower score for Mini
+                specialEvent = 't-spin-mini'
+                isDifficult = true // Mini usually counts for B2B
+            } else if (spinType === 'all-spin') {
+                roundScore = 400 * Math.max(1, rowCount) * this.level
+                specialEvent = 'all-spin'
+                isDifficult = true // Let's reward All-Spin as difficult
+            } else {
+                const points = [0, 100, 300, 500, 800]
+                roundScore = points[rowCount] * this.level
+                if (rowCount === 4) {
+                    specialEvent = 'tetris'
+                    isDifficult = true
+                }
+            }
+            
+            // Back-to-Back Bonus
+            if (rowCount > 0) {
+                if (isDifficult) {
+                    if (this.b2b) {
+                        roundScore = Math.floor(roundScore * 1.5)
+                        specialEvent = 'b2b ' + (specialEvent || '')
+                    }
+                    this.b2b = true
+                } else {
+                    this.b2b = false
+                }
+            }
+
+            // Combo Bonus
+            if (this.combo > 1 && rowCount > 0) {
+                roundScore += 50 * this.combo * this.level
+            }
+
+            this.score += roundScore
+            this.lines += rowCount
+            this.level = Math.floor(this.lines / 10) + 1
+            this.dropInterval = Math.max(100, 1000 - (this.level - 1) * 100)
+            
+            // Effects
+            if (specialEvent) {
+                this.createConfetti()
+                if (this.sound) this.sound.milestone()
+            }
+            
+            // Perfect Clear (全清)
+            const isPerfectClear = this.board.every(row => row.every(cell => cell === 0))
+            if (isPerfectClear) {
+                specialEvent = 'perfect'
+                this.createConfetti()
+                if (this.sound) this.sound.milestone()
+                this.score += 2000 * this.level
+            }
+
+            this.callbacks.onScore({
+                score: this.score,
+                lines: this.lines,
+                level: this.level,
+                combo: this.combo,
+                event: specialEvent
+            })
+        } else {
+            if (this.combo > 0) {
+                this.combo = 0
+                this.callbacks.onScore({
+                    score: this.score,
+                    lines: this.lines,
+                    level: this.level,
+                    combo: 0
+                })
             }
         }
     }
@@ -517,6 +719,7 @@ export class TetrisEngine {
             this.currentPiece.x -= dir
         } else {
             this.sound.move()
+            this.lastMoveWasRotate = false
         }
     }
 
@@ -534,6 +737,7 @@ export class TetrisEngine {
             }
         }
         this.sound.rotate()
+        this.lastMoveWasRotate = true
     }
 
     rotateMatrix(matrix, dir = 1) {
@@ -634,7 +838,7 @@ export class TetrisEngine {
         })
     }
 
-    arenaSweep() {
+    arenaSweep(isTSpin = false) {
         let rowCount = 0
         outer: for (let y = this.board.length - 1; y >= 0; --y) {
             for (let x = 0; x < this.board[y].length; ++x) {
@@ -651,14 +855,29 @@ export class TetrisEngine {
             rowCount++
         }
         
-        if (rowCount > 0) {
-            this.combo += rowCount
-            this.sound.clear(rowCount)
-            const points = [0, 100, 300, 500, 800]
-            let roundScore = points[rowCount] * this.level
+        if (rowCount > 0 || isTSpin) {
+            if (rowCount > 0) {
+                this.combo += rowCount
+                this.sound.clear(rowCount)
+            }
+            
+            let roundScore = 0
+            let specialEvent = null
+
+            if (isTSpin) {
+                // T-Spin Scoring: 0: 400, 1: 800, 2: 1200, 3: 1600
+                const tSpinPoints = [400, 800, 1200, 1600]
+                roundScore = (tSpinPoints[rowCount] || 1600) * this.level
+                specialEvent = 't-spin'
+                this.createConfetti()
+                if (this.sound) this.sound.milestone()
+            } else {
+                const points = [0, 100, 300, 500, 800]
+                roundScore = points[rowCount] * this.level
+            }
             
             // 连击加分
-            if (this.combo > 1) {
+            if (this.combo > 1 && rowCount > 0) {
                 roundScore += 50 * this.combo * this.level
             }
 
@@ -667,11 +886,8 @@ export class TetrisEngine {
             this.level = Math.floor(this.lines / 10) + 1
             this.dropInterval = Math.max(100, 1000 - (this.level - 1) * 100)
             
-            // 特殊事件检测
-            let specialEvent = null
-            
             // Tetris (4行消除)
-            if (rowCount >= 4) {
+            if (rowCount >= 4 && !isTSpin) {
                 specialEvent = 'tetris'
                 this.createConfetti()
                 if (this.sound) this.sound.milestone()
