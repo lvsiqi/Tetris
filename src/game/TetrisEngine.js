@@ -29,6 +29,30 @@ const SHAPES = [
     [[8]] // Bomb
 ]
 
+// SRS Wall Kick Data (Standard)
+// Adapted for Y-Down coordinate system (Y values inverted from standard SRS)
+const JLSTZ_KICKS = {
+    '0-1': [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]],
+    '1-0': [[0,0], [1,0], [1,1], [0,-2], [1,-2]],
+    '1-2': [[0,0], [1,0], [1,1], [0,-2], [1,-2]],
+    '2-1': [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]],
+    '2-3': [[0,0], [1,0], [1,-1], [0,2], [1,2]],
+    '3-2': [[0,0], [-1,0], [-1,1], [0,-2], [-1,-2]],
+    '3-0': [[0,0], [-1,0], [-1,1], [0,-2], [-1,-2]],
+    '0-3': [[0,0], [1,0], [1,-1], [0,2], [1,2]]
+}
+
+const I_KICKS = {
+    '0-1': [[0,0], [-2,0], [1,0], [-2,1], [1,-2]],
+    '1-0': [[0,0], [2,0], [-1,0], [2,-1], [-1,2]],
+    '1-2': [[0,0], [-1,0], [2,0], [-1,-2], [2,1]],
+    '2-1': [[0,0], [1,0], [-2,0], [1,2], [-2,-1]],
+    '2-3': [[0,0], [2,0], [-1,0], [2,-1], [-1,2]],
+    '3-2': [[0,0], [-2,0], [1,0], [-2,1], [1,-2]],
+    '3-0': [[0,0], [1,0], [-2,0], [1,2], [-2,-1]],
+    '0-3': [[0,0], [-1,0], [2,0], [-1,-2], [2,1]]
+}
+
 export class TetrisEngine {
     constructor(canvas, nextCanvas, holdCanvas, callbacks = {}) {
         this.canvas = canvas
@@ -63,6 +87,7 @@ export class TetrisEngine {
 
         this.dropCounter = 0
         this.dropInterval = 1000
+        this.lockDelayCounter = 0 // 锁定延迟计时器
         this.lastTime = 0
         this.isPaused = false
         this.isGameOver = false
@@ -150,7 +175,10 @@ export class TetrisEngine {
                 matrix: [[8]],
                 type: 8,
                 x: Math.floor(COLS / 2),
-                y: 0
+                y: 0,
+                rotation: 0,
+                lockResetCount: 0,
+                lowestY: 0
             }
         }
 
@@ -167,7 +195,10 @@ export class TetrisEngine {
             matrix,
             type: typeId,
             x: Math.floor((COLS - matrix[0].length) / 2),
-            y: 0
+            y: 0,
+            rotation: 0,
+            lockResetCount: 0,
+            lowestY: 0
         }
     }
 
@@ -191,6 +222,16 @@ export class TetrisEngine {
         this.dropCounter += deltaTime
         if (this.dropCounter > this.dropInterval) {
             this.drop()
+        }
+
+        // 锁定延迟逻辑 (Standard Lock Delay)
+        if (this.isLanded()) {
+            this.lockDelayCounter += deltaTime
+            if (this.lockDelayCounter > 500) {
+                this.drop(false, true) // 强制锁定
+            }
+        } else {
+            this.lockDelayCounter = 0
         }
 
         this.updateParticles()
@@ -461,46 +502,65 @@ export class TetrisEngine {
         this.drawMatrix(this.currentPiece.matrix, { x: ghost.x, y: ghost.y }, this.ctx, true)
     }
 
-    drop(isUserAction = false) {
+    drop(isUserAction = false, forceLock = false) {
         this.currentPiece.y++
         if (this.collide(this.board, this.currentPiece)) {
             this.currentPiece.y--
             
-            // Check Spins before merge (must be done before piece is added to board)
-            let spinLabel = null
-            if (this.lastMoveWasRotate) {
-                if (this.currentPiece.type === 6) { // T-Piece
-                    if (this.checkTSpin()) spinLabel = 't-spin'
-                } else {
-                    if (this.isImmobile()) {
-                        const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
-                        spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
+            // 只有在以下情况才锁定：
+            // 1. 强制锁定 (forceLock) - 如硬降
+            // 2. 锁定延迟超时 (lockDelayCounter > 500)
+            // 注意：软降 (isUserAction) 不再直接锁定，允许滑动 (Standard Rule)
+            if (forceLock || this.lockDelayCounter > 500) {
+                // Check Spins before merge (must be done before piece is added to board)
+                let spinLabel = null
+                if (this.lastMoveWasRotate) {
+                    if (this.currentPiece.type === 6) { // T-Piece
+                        spinLabel = this.checkTSpin() // Returns 't-spin', 't-spin-mini', or false
+                    } else {
+                        if (this.isImmobile()) {
+                            const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
+                            spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
+                        }
                     }
                 }
+                
+                this.merge(this.board, this.currentPiece)
+                this.sound.drop()
+                this.arenaSweep(spinLabel)
+                this.currentPiece = this.nextPiece
+                this.nextPiece = this.createPiece()
+                this.canHold = true
+                this.lastMoveWasRotate = false
+                this.lockDelayCounter = 0 // 重置锁定延迟
+                
+                if (this.collide(this.board, this.currentPiece)) {
+                    this.gameOver()
+                }
+                this.dropCounter = 0
+            } else {
+                // 触底但未锁定，等待锁定延迟
+                // 这里什么都不做，等待 update 循环中的 lockDelayCounter 触发
             }
-            
-            this.merge(this.board, this.currentPiece)
-            this.sound.drop()
-            this.arenaSweep(spinLabel)
-            this.currentPiece = this.nextPiece
-            this.nextPiece = this.createPiece()
-            this.canHold = true
-            this.lastMoveWasRotate = false
-            
-            if (this.collide(this.board, this.currentPiece)) {
-                this.gameOver()
-            }
-            this.dropCounter = 0
         } else {
             this.dropCounter = 0
             this.lastMoveWasRotate = false // Reset rotation flag on move
+            
+            // Standard Rule: Reset lock counter ONLY when piece falls to a NEW lowest row
+            if (this.currentPiece) {
+                if (this.currentPiece.y > (this.currentPiece.lowestY || 0)) {
+                    this.currentPiece.lowestY = this.currentPiece.y
+                    this.currentPiece.lockResetCount = 0
+                    this.lockDelayCounter = 0 // 下落也重置锁定延迟
+                }
+            }
             
             const ghost = { ...this.currentPiece, y: this.currentPiece.y + 1 }
             const isLanded = this.collide(this.board, ghost)
 
             if (isUserAction) {
                 if (isLanded) {
-                    this.drop()
+                    this.drop(true) // 递归调用以锁定
                 } else {
                     this.sound.move()
                 }
@@ -515,22 +575,58 @@ export class TetrisEngine {
         if (this.currentPiece.type !== 6) return false // 6 is T
         if (!this.lastMoveWasRotate) return false
         
-        const { x, y } = this.currentPiece
+        const { x, y, rotation } = this.currentPiece
+        // T-Piece 3x3 matrix corners relative to top-left (x,y)
         const corners = [
-            {x: 0, y: 0}, {x: 2, y: 0},
-            {x: 0, y: 2}, {x: 2, y: 2}
+            {x: 0, y: 0}, // Top-Left
+            {x: 2, y: 0}, // Top-Right
+            {x: 0, y: 2}, // Bottom-Left
+            {x: 2, y: 2}  // Bottom-Right
         ]
         
         let occupied = 0
-        corners.forEach(c => {
+        const occupiedCorners = []
+        corners.forEach((c, index) => {
             const bx = x + c.x
             const by = y + c.y
             if (bx < 0 || bx >= COLS || by >= ROWS || (by >= 0 && this.board[by][bx] !== 0)) {
                 occupied++
+                occupiedCorners[index] = true
+            } else {
+                occupiedCorners[index] = false
             }
         })
         
-        return occupied >= 3
+        if (occupied < 3) return false
+
+        // Determine if it's a Mini T-Spin
+        // Standard Rule:
+        // If the 5th kick (index 4) was used, it's a proper T-Spin (not Mini)
+        if (this.currentPiece.lastKickIndex === 4) return 't-spin'
+
+        // Otherwise, check the two corners the T is pointing to ("front" corners)
+        // Rotation 0 (Up): Front corners are Top-Left (0) and Top-Right (1)
+        // Rotation 1 (Right): Front corners are Top-Right (1) and Bottom-Right (3)
+        // Rotation 2 (Down): Front corners are Bottom-Right (3) and Bottom-Left (2)
+        // Rotation 3 (Left): Front corners are Bottom-Left (2) and Top-Left (0)
+        
+        const frontCornersMap = {
+            0: [0, 1],
+            1: [1, 3],
+            2: [3, 2],
+            3: [2, 0]
+        }
+        
+        const frontIndices = frontCornersMap[rotation]
+        const frontOccupiedCount = (occupiedCorners[frontIndices[0]] ? 1 : 0) + (occupiedCorners[frontIndices[1]] ? 1 : 0)
+
+        // If both front corners are occupied, it's a proper T-Spin
+        // If only one (or zero) front corner is occupied, it's a Mini T-Spin
+        if (frontOccupiedCount === 2) {
+            return 't-spin'
+        } else {
+            return 't-spin-mini'
+        }
     }
 
     isImmobile() {
@@ -572,12 +668,7 @@ export class TetrisEngine {
             rowCount++
         }
         
-        // Refine Spin Type (e.g. Mini T-Spin)
         let spinType = spinLabel
-        if (spinType === 't-spin' && rowCount === 1) {
-            // Simplified Mini detection
-            spinType = 't-spin-mini'
-        }
 
         if (rowCount > 0 || spinType) {
             if (rowCount > 0) {
@@ -599,7 +690,8 @@ export class TetrisEngine {
                 specialEvent = 't-spin'
                 isDifficult = true
             } else if (spinType === 't-spin-mini') {
-                roundScore = 200 * rowCount * this.level // Lower score for Mini
+                const miniPoints = [100, 200, 400, 600] // Mini T-Spin scores are lower
+                roundScore = (miniPoints[rowCount] || 100) * this.level
                 specialEvent = 't-spin-mini'
                 isDifficult = true // Mini usually counts for B2B
             } else if (spinType && spinType.endsWith('-spin')) {
@@ -617,16 +709,20 @@ export class TetrisEngine {
             }
             
             // Back-to-Back Bonus
-            if (rowCount > 0) {
-                if (isDifficult) {
-                    if (this.b2b) {
-                        roundScore = Math.floor(roundScore * 1.5)
-                        specialEvent = 'b2b ' + (specialEvent || '')
-                    }
-                    this.b2b = true
-                } else {
-                    this.b2b = false
+            // Standard Rule: B2B is maintained if the clear is "Difficult" (Tetris or T-Spin/Mini)
+            // Even if no lines are cleared (e.g. T-Spin Zero), B2B status should be maintained (or at least not broken).
+            // Here we implement: If difficult move, maintain/increment B2B. If normal line clear, break B2B.
+            if (isDifficult) {
+                if (this.b2b && rowCount > 0) {
+                    roundScore = Math.floor(roundScore * 1.5)
+                    specialEvent = 'b2b ' + (specialEvent || '')
                 }
+                // T-Spin Zero maintains B2B but doesn't get the 1.5x bonus (since score is base)
+                // Actually, T-Spin Zero usually doesn't get B2B bonus points, but keeps the flag.
+                this.b2b = true
+            } else if (rowCount > 0) {
+                // Normal line clear breaks B2B
+                this.b2b = false
             }
 
             // Combo Bonus
@@ -691,10 +787,14 @@ export class TetrisEngine {
                 matrix: this.currentPiece.matrix,
                 type: this.currentPiece.type
             }
+            // Restore held piece, reset rotation
             this.currentPiece = {
                 matrix: this.holdPiece.matrix,
                 type: this.holdPiece.type,
-                x: 0, y: 0
+                x: 0, y: 0,
+                rotation: 0,
+                lockResetCount: 0,
+                lowestY: 0
             }
             this.holdPiece = temp
         }
@@ -702,6 +802,9 @@ export class TetrisEngine {
         // Reset position
         this.currentPiece.x = Math.floor((COLS - this.currentPiece.matrix[0].length) / 2)
         this.currentPiece.y = 0
+        this.currentPiece.rotation = 0 // Ensure rotation is reset
+        this.currentPiece.lockResetCount = 0
+        this.currentPiece.lowestY = 0
         
         this.canHold = false
         this.dropCounter = 0
@@ -715,7 +818,13 @@ export class TetrisEngine {
         }
         this.currentPiece.y--
         if (moved) this.lastMoveWasRotate = false
-        this.drop()
+        this.drop(false, true) // 强制锁定
+    }
+
+    isLanded() {
+        if (!this.currentPiece) return false
+        const ghost = { ...this.currentPiece, y: this.currentPiece.y + 1 }
+        return this.collide(this.board, ghost)
     }
 
     move(dir) {
@@ -725,24 +834,68 @@ export class TetrisEngine {
         } else {
             this.sound.move()
             this.lastMoveWasRotate = false
+            
+            // Standard Lock Delay Rule:
+            // Only reset timer if landed AND under limit (approx 15 moves)
+            if (this.isLanded()) {
+                if ((this.currentPiece.lockResetCount || 0) < 15) {
+                    this.lockDelayCounter = 0 // 重置锁定延迟
+                    this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
+                }
+            }
         }
     }
 
     rotate(dir = 1) {
-        const pos = this.currentPiece.x
-        let offset = 1
-        this.rotateMatrix(this.currentPiece.matrix, dir)
-        while (this.collide(this.board, this.currentPiece)) {
-            this.currentPiece.x += offset
-            offset = -(offset + (offset > 0 ? 1 : -1))
-            if (offset > this.currentPiece.matrix[0].length) {
-                this.rotateMatrix(this.currentPiece.matrix, -dir)
-                this.currentPiece.x = pos
+        const p = this.currentPiece
+        const newRotation = (p.rotation + dir + 4) % 4
+        const clone = {
+            ...p,
+            matrix: p.matrix.map(row => [...row]),
+            rotation: newRotation
+        }
+        
+        this.rotateMatrix(clone.matrix, dir)
+        
+        let kicks = null
+        if (p.type === 1) { // I
+            kicks = I_KICKS[`${p.rotation}-${newRotation}`]
+        } else if (p.type === 4 || p.type === 8) {
+            // O and Bomb: No kicks, just (0,0)
+            kicks = [[0,0]]
+        } else { // J, L, S, T, Z
+            kicks = JLSTZ_KICKS[`${p.rotation}-${newRotation}`]
+        }
+
+        if (!kicks) kicks = [[0,0]] // Fallback
+
+        let kickIndex = 0
+        for (const [dx, dy] of kicks) {
+            clone.x = p.x + dx
+            clone.y = p.y + dy // dy is already adjusted for Y-down
+            
+            if (!this.collide(this.board, clone)) {
+                // Success
+                this.currentPiece.matrix = clone.matrix
+                this.currentPiece.rotation = newRotation
+                this.currentPiece.x = clone.x
+                this.currentPiece.y = clone.y
+                this.currentPiece.lastKickIndex = kickIndex // Record kick index for T-Spin Mini detection
+                this.sound.rotate()
+                this.lastMoveWasRotate = true
+                
+                // Standard Lock Delay Rule
+                if (this.isLanded()) {
+                    if ((this.currentPiece.lockResetCount || 0) < 15) {
+                        this.lockDelayCounter = 0 // 重置锁定延迟
+                        this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
+                    }
+                }
                 return
             }
+            kickIndex++
         }
-        this.sound.rotate()
-        this.lastMoveWasRotate = true
+        // Failed all kicks
     }
 
     rotateMatrix(matrix, dir = 1) {
