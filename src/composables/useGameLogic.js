@@ -87,7 +87,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
           else if (stats.event.includes('perfect')) text += 'PERFECT CLEAR!'
           else if (stats.event.includes('t-spin-mini')) text += 'T-SPIN MINI!'
           else if (stats.event.includes('t-spin')) text += 'T-SPIN!'
-          else if (stats.event.includes('all-spin')) text += 'ALL-SPIN!'
+          else if (stats.event.includes('-spin')) {
+             const spinName = stats.event.split(' ').find(s => s.endsWith('-spin'))
+             if (spinName) text += spinName.toUpperCase() + '!'
+          }
           
           if (text) showEncouragementText(text)
         }

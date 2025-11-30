@@ -571,7 +571,9 @@ export class TetrisEngine {
                     if (rowCount === 1) spinType = 't-spin-mini' 
                 }
             } else if (this.isImmobile()) {
-                spinType = 'all-spin'
+                const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z']
+                const name = typeNames[this.currentPiece.type]
+                spinType = name ? `${name}-spin` : 'all-spin'
             }
         }
 
@@ -601,9 +603,10 @@ export class TetrisEngine {
                 roundScore = 200 * rowCount * this.level // Lower score for Mini
                 specialEvent = 't-spin-mini'
                 isDifficult = true // Mini usually counts for B2B
-            } else if (spinType === 'all-spin') {
+            } else if (spinType && spinType.endsWith('-spin')) {
+                // Generic Spin (J-Spin, L-Spin, etc.)
                 roundScore = 400 * Math.max(1, rowCount) * this.level
-                specialEvent = 'all-spin'
+                specialEvent = spinType
                 isDifficult = true // Let's reward All-Spin as difficult
             } else {
                 const points = [0, 100, 300, 500, 800]
