@@ -3,8 +3,14 @@
     <!-- 左侧：游戏主区域 -->
     <div class="game-area">
       <canvas ref="gameCanvas" width="300" height="660"></canvas>
-      <div v-if="combo > 1" class="combo-display" :key="combo">
-        <span class="combo-count">{{ combo }}</span> 连击!
+      <Transition name="combo">
+        <div v-if="combo > 1" class="combo-display" :key="combo">
+          <span class="combo-count">{{ combo }}</span> COMBO!
+        </div>
+      </Transition>
+      <!-- 分数鼓励提示 -->
+      <div v-if="showEncouragement" class="encouragement-display">
+        {{ encouragementText }}
       </div>
       <div v-if="isPaused" id="pause-overlay">
         <span>已暂停</span>
@@ -136,281 +142,23 @@
     </div>
   </div>
 </template>
-
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import { TetrisEngine } from './game/TetrisEngine'
-import { initUser, checkUsername, createUser, updateUser, getLeaderboard, getCurrentUser } from './api/userScore'
+import { ref } from 'vue'
+import { useGameLogic } from './composables/useGameLogic'
 
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
 const holdCanvas = ref(null)
-let engine = null
 
-// 移动端控制逻辑
-let touchInterval = null
-let touchTimeout = null
-
-function startMobileAction(action) {
-  if (!engine || engine.isGameOver) return
-  
-  // 立即执行一次
-  performAction(action)
-  
-  // 硬降落和暂存不需要长按重复
-  if (action === 'hardDrop' || action === 'hold') return
-
-  // 清除之前的定时器
-  stopMobileAction()
-
-  // 设置长按重复 (延迟200ms后，每80ms重复一次)
-  touchTimeout = setTimeout(() => {
-    touchInterval = setInterval(() => {
-      performAction(action)
-    }, 80)
-  }, 200)
-}
-
-function stopMobileAction() {
-  if (touchTimeout) {
-    clearTimeout(touchTimeout)
-    touchTimeout = null
-  }
-  if (touchInterval) {
-    clearInterval(touchInterval)
-    touchInterval = null
-  }
-}
-
-function performAction(action) {
-  if (!engine || engine.isGameOver) return
-  
-  // 简单的震动反馈
-  if (navigator.vibrate) navigator.vibrate(10)
-
-  switch(action) {
-    case 'left': engine.move(-1); break;
-    case 'right': engine.move(1); break;
-    case 'rotate': engine.rotate(); break;
-    case 'drop': engine.drop(true); break;
-    case 'hardDrop': engine.hardDrop(); break;
-    case 'hold': engine.hold(); break;
-  }
-}
-
-
-// 游戏状态
-const score = ref(0)
-const lines = ref(0)
-const level = ref(1)
-const combo = ref(0)
-const isPaused = ref(false)
-const startBtnText = ref('开始游戏')
-
-// 排行榜
-const leaderboard = ref([])
-
-// 模态框状态
-const showModal = ref(false)
-const modalTitle = ref('游戏结束')
-const finalScore = ref(0)
-const showForm = ref(false)
-const showSubmitBtn = ref(false)
-const showRestartBtn = ref(false)
-const playerName = ref('')
-const playerMsg = ref('')
-const isSubmitting = ref(false)
-const submitBtnText = ref('保存记录')
-
-// 排行榜显示状态
-const showLeaderboard = ref(false)
-
-// 初始化
-onMounted(() => {
-  // 并行执行初始化，不阻塞游戏加载
-  initUser()
-  refreshLeaderboard()
-
-  engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, {
-    onScore: (stats) => {
-      score.value = stats.score
-      lines.value = stats.lines
-      level.value = stats.level
-      
-      // 如果连击数变化，更新连击显示
-      if (stats.combo !== undefined) {
-        combo.value = stats.combo
-        
-        // 如果连击中断，延迟一小会儿再隐藏，避免闪烁
-        if (stats.combo === 0) {
-          setTimeout(() => {
-            if (combo.value === 0) { // 再次确认，防止快速连击被覆盖
-               // 实际上 combo.value 已经是 0 了，Vue 会自动处理 v-if
-            }
-          }, 100)
-        }
-      }
-    },
-    onGameOver: (final) => {
-      finalScore.value = final
-      handleGameOver(final)
-    }
-  })
-
-  window.addEventListener('keydown', handleKeydown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-})
-
-async function refreshLeaderboard() {
-  leaderboard.value = await getLeaderboard()
-}
-
-function toggleLeaderboard() {
-  showLeaderboard.value = !showLeaderboard.value
-}
-
-function handleStartBtn() {
-  if (engine.isGameOver) {
-    startGame()
-  } else if (!engine.animationId && !engine.isPaused) {
-    // 还没开始
-    startGame()
-  } else {
-    // 暂停/继续
-    isPaused.value = engine.pause()
-    startBtnText.value = isPaused.value ? '继续游戏' : '暂停游戏'
-    document.activeElement.blur()
-  }
-}
-
-function startGame() {
-  if (engine.sound) engine.sound.init()
-  engine.start()
-  startBtnText.value = '暂停游戏'
-  // 移除焦点防止空格触发按钮
-  document.activeElement.blur()
-}
-
-function handleKeydown(e) {
-  if (showModal.value) return
-  
-  // 阻止方向键和空格键的默认滚动行为
-  if ([32, 37, 38, 39, 40].includes(e.keyCode)) {
-    e.preventDefault()
-  }
-  
-  if (e.keyCode === 80) { // P
-    if (engine.isGameOver) return
-    isPaused.value = engine.pause()
-    startBtnText.value = isPaused.value ? '继续游戏' : '暂停游戏'
-    return
-  }
-
-  if (engine.isPaused || engine.isGameOver) return
-
-  if (e.keyCode === 37) engine.move(-1)
-  else if (e.keyCode === 39) engine.move(1)
-  else if (e.keyCode === 40) engine.drop(true)
-  else if (e.keyCode === 38) engine.rotate()
-  else if (e.keyCode === 32) engine.hardDrop()
-  else if (e.keyCode === 67 || e.keyCode === 16) engine.hold() // C or Shift
-}
-
-async function handleGameOver(scoreVal) {
-  showModal.value = true
-  showForm.value = false
-  showSubmitBtn.value = false
-  showRestartBtn.value = false
-  modalTitle.value = '计算中...'
-
-  const user = getCurrentUser()
-  
-  if (user) {
-    // 老用户
-    if (scoreVal > user.score) {
-      modalTitle.value = '正在更新分数...'
-      const success = await updateUser(scoreVal)
-      if (success) {
-        modalTitle.value = '新纪录已保存！'
-        user.score = scoreVal
-        refreshLeaderboard()
-      } else {
-        modalTitle.value = '分数更新失败'
-      }
-    } else {
-      modalTitle.value = '游戏结束'
-    }
-    showRestartBtn.value = true
-  } else {
-    // 新用户
-    if (scoreVal > 0) {
-      modalTitle.value = '创造新纪录！'
-      showForm.value = true
-      showSubmitBtn.value = true
-      playerName.value = ''
-      playerMsg.value = ''
-    } else {
-      modalTitle.value = '游戏结束'
-      showRestartBtn.value = true
-    }
-  }
-}
-
-async function handleSubmit() {
-  if (!playerName.value.trim()) {
-    alert('请输入名字')
-    return
-  }
-
-  isSubmitting.value = true
-  submitBtnText.value = '检查中...'
-
-  const isDup = await checkUsername(playerName.value)
-  if (isDup) {
-    alert('名字已被占用')
-    isSubmitting.value = false
-    submitBtnText.value = '保存记录'
-    return
-  }
-
-  submitBtnText.value = '保存中...'
-  const success = await createUser(playerName.value, playerMsg.value || '无言以对', finalScore.value)
-  
-  if (success) {
-    modalTitle.value = '注册成功'
-    showForm.value = false
-    showSubmitBtn.value = false
-    showRestartBtn.value = true
-    refreshLeaderboard()
-  } else {
-    alert('保存失败')
-  }
-  
-  isSubmitting.value = false
-  submitBtnText.value = '保存记录'
-}
-
-function handleRestart() {
-  showModal.value = false
-  startGame()
-}
-
-function handleCancelSave() {
-  if (showForm.value) {
-    // 放弃保存，切换到普通结束状态
-    showForm.value = false
-    showSubmitBtn.value = false
-    showRestartBtn.value = true
-    modalTitle.value = '游戏结束'
-  } else {
-    // 如果本来就不是保存状态，点击叉号关闭弹窗
-    showModal.value = false
-    startBtnText.value = '重新开始'
-  }
-}
+const {
+  score, lines, level, combo, isPaused, startBtnText,
+  leaderboard, showLeaderboard, toggleLeaderboard,
+  showModal, modalTitle, finalScore, showForm, showSubmitBtn, showRestartBtn,
+  playerName, playerMsg, isSubmitting, submitBtnText,
+  encouragementText, showEncouragement,
+  handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
+  startMobileAction, stopMobileAction
+} = useGameLogic(gameCanvas, nextCanvas, holdCanvas)
 </script>
 
 <style scoped>

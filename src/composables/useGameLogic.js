@@ -1,0 +1,314 @@
+import { ref, onMounted, onUnmounted } from 'vue'
+import { TetrisEngine } from '../game/TetrisEngine'
+import { initUser, checkUsername, createUser, updateUser, getLeaderboard, getCurrentUser } from '../api/userScore'
+
+export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
+  // --- 分数鼓励配置 ---
+  const SCORE_MILESTONES = [
+    { score: 100, text: '初来乍到' },
+    { score: 300, text: '菜鸟上路' },
+    { score: 600, text: '初出茅庐' },
+    { score: 1000, text: '得心应手' },
+    { score: 1500, text: '渐入佳境' },
+    { score: 2000, text: '新锐之秀' },
+    { score: 3500, text: '炉火纯青' },
+    { score: 5000, text: '一方豪杰' },
+    { score: 7500, text: '名动一方' },
+    { score: 10000, text: '登堂入室' },
+    { score: 15000, text: '出类拔萃' },
+    { score: 22000, text: '独当一面' },
+    { score: 30000, text: '超凡大师' },
+    { score: 40000, text: '威震八方' },
+    { score: 50000, text: '一代宗师' },
+    { score: 70000, text: '登封造极' },
+    { score: 100000, text: '独孤求败' }
+  ]
+
+  let engine = null
+
+  // 游戏状态
+  const score = ref(0)
+  const lines = ref(0)
+  const level = ref(1)
+  const combo = ref(0)
+  const isPaused = ref(false)
+  const startBtnText = ref('开始游戏')
+
+  // 鼓励系统状态
+  const encouragementText = ref('')
+  const showEncouragement = ref(false)
+  const triggeredMilestones = new Set()
+  let encouragementTimeout = null
+  let comboTimeout = null
+
+  // 排行榜
+  const leaderboard = ref([])
+  const showLeaderboard = ref(false)
+
+  // 模态框状态
+  const showModal = ref(false)
+  const modalTitle = ref('游戏结束')
+  const finalScore = ref(0)
+  const showForm = ref(false)
+  const showSubmitBtn = ref(false)
+  const showRestartBtn = ref(false)
+  const playerName = ref('')
+  const playerMsg = ref('')
+  const isSubmitting = ref(false)
+  const submitBtnText = ref('保存记录')
+
+  // 移动端控制逻辑
+  let touchInterval = null
+  let touchTimeout = null
+
+  // 初始化
+  onMounted(() => {
+    initUser()
+    refreshLeaderboard()
+
+    engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, {
+      onScore: (stats) => {
+        score.value = stats.score
+        lines.value = stats.lines
+        level.value = stats.level
+        
+        checkMilestones(score.value)
+
+        if (stats.combo !== undefined) {
+          combo.value = stats.combo
+          
+          // 清除之前的定时器
+          if (comboTimeout) {
+            clearTimeout(comboTimeout)
+            comboTimeout = null
+          }
+
+          // 如果有连击，设置定时器自动消失
+          if (stats.combo > 0) {
+            comboTimeout = setTimeout(() => {
+              combo.value = 0
+            }, 2000) // 2秒后自动消失
+          }
+        }
+      },
+      onGameOver: (final) => {
+        finalScore.value = final
+        handleGameOver(final)
+      }
+    })
+
+    window.addEventListener('keydown', handleKeydown)
+  })
+
+  onUnmounted(() => {
+    window.removeEventListener('keydown', handleKeydown)
+  })
+
+  async function refreshLeaderboard() {
+    leaderboard.value = await getLeaderboard()
+  }
+
+  function toggleLeaderboard() {
+    showLeaderboard.value = !showLeaderboard.value
+  }
+
+  function handleStartBtn() {
+    if (engine.isGameOver) {
+      startGame()
+    } else if (!engine.animationId && !engine.isPaused) {
+      startGame()
+    } else {
+      isPaused.value = engine.pause()
+      startBtnText.value = isPaused.value ? '继续游戏' : '暂停游戏'
+      document.activeElement.blur()
+    }
+  }
+
+  function startGame() {
+    if (engine.sound) engine.sound.init()
+    engine.start()
+    startBtnText.value = '暂停游戏'
+    triggeredMilestones.clear()
+    showEncouragement.value = false
+    document.activeElement.blur()
+  }
+
+  function checkMilestones(currentScore) {
+    for (const milestone of SCORE_MILESTONES) {
+      if (currentScore >= milestone.score && !triggeredMilestones.has(milestone.score)) {
+        showEncouragementText(milestone.text)
+        triggeredMilestones.add(milestone.score)
+      }
+    }
+  }
+
+  function showEncouragementText(text) {
+    encouragementText.value = text
+    showEncouragement.value = true
+    
+    if (encouragementTimeout) clearTimeout(encouragementTimeout)
+    
+    encouragementTimeout = setTimeout(() => {
+      showEncouragement.value = false
+    }, 3000)
+  }
+
+  function handleKeydown(e) {
+    if (showModal.value) return
+    
+    if ([32, 37, 38, 39, 40].includes(e.keyCode)) {
+      e.preventDefault()
+    }
+    
+    if (e.keyCode === 80) { // P
+      if (engine.isGameOver) return
+      isPaused.value = engine.pause()
+      startBtnText.value = isPaused.value ? '继续游戏' : '暂停游戏'
+      return
+    }
+
+    if (engine.isPaused || engine.isGameOver) return
+
+    if (e.keyCode === 37) engine.move(-1)
+    else if (e.keyCode === 39) engine.move(1)
+    else if (e.keyCode === 40) engine.drop(true)
+    else if (e.keyCode === 38) engine.rotate()
+    else if (e.keyCode === 32) engine.hardDrop()
+    else if (e.keyCode === 67 || e.keyCode === 16) engine.hold() // C or Shift
+  }
+
+  async function handleGameOver(scoreVal) {
+    showModal.value = true
+    showForm.value = false
+    showSubmitBtn.value = false
+    showRestartBtn.value = false
+    modalTitle.value = '计算中...'
+
+    const user = getCurrentUser()
+    
+    if (user) {
+      if (scoreVal > user.score) {
+        modalTitle.value = '正在更新分数...'
+        const success = await updateUser(scoreVal)
+        if (success) {
+          modalTitle.value = '新纪录已保存！'
+          user.score = scoreVal
+          refreshLeaderboard()
+        } else {
+          modalTitle.value = '分数更新失败'
+        }
+      } else {
+        modalTitle.value = '游戏结束'
+      }
+      showRestartBtn.value = true
+    } else {
+      if (scoreVal > 0) {
+        modalTitle.value = '创造新纪录！'
+        showForm.value = true
+        showSubmitBtn.value = true
+        playerName.value = ''
+        playerMsg.value = ''
+      } else {
+        modalTitle.value = '游戏结束'
+        showRestartBtn.value = true
+      }
+    }
+  }
+
+  async function handleSubmit() {
+    if (!playerName.value.trim()) {
+      alert('请输入名字')
+      return
+    }
+
+    isSubmitting.value = true
+    submitBtnText.value = '检查中...'
+
+    const isDup = await checkUsername(playerName.value)
+    if (isDup) {
+      alert('名字已被占用')
+      isSubmitting.value = false
+      submitBtnText.value = '保存记录'
+      return
+    }
+
+    submitBtnText.value = '保存中...'
+    const success = await createUser(playerName.value, playerMsg.value || '无言以对', finalScore.value)
+    
+    if (success) {
+      modalTitle.value = '注册成功'
+      showForm.value = false
+      showSubmitBtn.value = false
+      showRestartBtn.value = true
+      refreshLeaderboard()
+    } else {
+      alert('保存失败')
+    }
+    
+    isSubmitting.value = false
+    submitBtnText.value = '保存记录'
+  }
+
+  function handleRestart() {
+    showModal.value = false
+    startGame()
+  }
+
+  function handleCancelSave() {
+    if (showForm.value) {
+      showForm.value = false
+      showSubmitBtn.value = false
+      showRestartBtn.value = true
+      modalTitle.value = '游戏结束'
+    } else {
+      showModal.value = false
+      startBtnText.value = '重新开始'
+    }
+  }
+
+  function startMobileAction(action) {
+    if (!engine || engine.isGameOver) return
+    performAction(action)
+    if (action === 'hardDrop' || action === 'hold') return
+    stopMobileAction()
+    touchTimeout = setTimeout(() => {
+      touchInterval = setInterval(() => {
+        performAction(action)
+      }, 80)
+    }, 200)
+  }
+
+  function stopMobileAction() {
+    if (touchTimeout) {
+      clearTimeout(touchTimeout)
+      touchTimeout = null
+    }
+    if (touchInterval) {
+      clearInterval(touchInterval)
+      touchInterval = null
+    }
+  }
+
+  function performAction(action) {
+    if (!engine || engine.isGameOver) return
+    if (navigator.vibrate) navigator.vibrate(10)
+    switch(action) {
+      case 'left': engine.move(-1); break;
+      case 'right': engine.move(1); break;
+      case 'rotate': engine.rotate(); break;
+      case 'drop': engine.drop(true); break;
+      case 'hardDrop': engine.hardDrop(); break;
+      case 'hold': engine.hold(); break;
+    }
+  }
+
+  return {
+    score, lines, level, combo, isPaused, startBtnText,
+    leaderboard, showLeaderboard, toggleLeaderboard,
+    showModal, modalTitle, finalScore, showForm, showSubmitBtn, showRestartBtn,
+    playerName, playerMsg, isSubmitting, submitBtnText,
+    encouragementText, showEncouragement,
+    handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
+    startMobileAction, stopMobileAction
+  }
+}

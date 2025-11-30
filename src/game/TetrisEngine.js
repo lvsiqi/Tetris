@@ -41,6 +41,7 @@ export class TetrisEngine {
         
         this.sound = new SoundManager()
         this.particles = [] // 粒子系统
+        this.shockwaves = [] // 冲击波系统
 
         this.board = []
         this.score = 0
@@ -57,6 +58,9 @@ export class TetrisEngine {
         this.isPaused = false
         this.isGameOver = false
         this.animationId = null
+        
+        // 7-Bag 随机池
+        this.bag = []
 
         this.resetBoard()
         // 初始化时就生成一个预览方块，让界面不空
@@ -78,6 +82,15 @@ export class TetrisEngine {
         this.dropInterval = 1000
         this.isPaused = false
         this.isGameOver = false
+        
+        // 重置暂存区
+        this.holdPiece = null
+        this.canHold = true
+        this.drawHoldPiece() // 立即清空暂存区画布
+        
+        // 重置随机池
+        this.bag = []
+
         this.callbacks.onScore({ score: 0, lines: 0, level: 1, combo: 0 })
         
         // 如果已经有预览方块（比如初始化时生成的），就用它作为当前方块
@@ -106,7 +119,7 @@ export class TetrisEngine {
     }
 
     createPiece() {
-        // 5% 概率生成炸弹方块
+        // 5% 概率生成炸弹方块 (独立于 7-Bag 机制)
         if (Math.random() < 0.05) {
             return {
                 matrix: [[8]],
@@ -116,7 +129,12 @@ export class TetrisEngine {
             }
         }
 
-        const typeId = Math.floor(Math.random() * 7) + 1
+        // 7-Bag 机制：保证每7个方块里包含所有7种形状
+        if (this.bag.length === 0) {
+            this.fillBag()
+        }
+
+        const typeId = this.bag.pop()
         const shape = SHAPES[typeId]
         // Deep copy shape
         const matrix = shape.map(row => [...row])
@@ -126,6 +144,17 @@ export class TetrisEngine {
             x: Math.floor((COLS - matrix[0].length) / 2),
             y: 0
         }
+    }
+
+    fillBag() {
+        // 创建包含 1-7 的数组
+        const pieces = [1, 2, 3, 4, 5, 6, 7]
+        // Fisher-Yates 洗牌算法
+        for (let i = pieces.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+        }
+        this.bag = pieces
     }
 
     update(time = 0) {
@@ -140,6 +169,7 @@ export class TetrisEngine {
         }
 
         this.updateParticles()
+        this.updateShockwaves()
         this.draw()
         this.animationId = requestAnimationFrame(this.update.bind(this))
     }
@@ -151,8 +181,9 @@ export class TetrisEngine {
         // Board
         this.drawMatrix(this.board, { x: 0, y: 0 }, this.ctx)
 
-        // Particles
+        // Particles & Shockwaves
         this.drawParticles()
+        this.drawShockwaves()
 
         // Current Piece
         if (this.currentPiece) {
@@ -172,38 +203,88 @@ export class TetrisEngine {
             const p = this.particles[i]
             p.x += p.vx
             p.y += p.vy
+            p.vy += 0.5 // 重力
             p.life -= 0.02
+            
+            // 简单的地面碰撞
+            if (p.y > this.canvas.height) {
+                p.y = this.canvas.height
+                p.vy *= -0.5
+            }
+
             if (p.life <= 0) {
                 this.particles.splice(i, 1)
             }
         }
     }
 
+    updateShockwaves() {
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+            const s = this.shockwaves[i]
+            s.radius += s.speed
+            s.life -= 0.05
+            if (s.life <= 0) {
+                this.shockwaves.splice(i, 1)
+            }
+        }
+    }
+
     drawParticles() {
+        this.ctx.save()
+        this.ctx.globalCompositeOperation = 'lighter' // 混合模式，让粒子发光
         this.particles.forEach(p => {
             this.ctx.globalAlpha = p.life
             this.ctx.fillStyle = p.color
-            this.ctx.beginPath()
-            this.ctx.arc(p.x, p.y, 3, 0, Math.PI * 2)
-            this.ctx.fill()
-            this.ctx.globalAlpha = 1.0
+            
+            // 绘制旋转的方块碎片
+            const size = p.size || 4
+            this.ctx.translate(p.x, p.y)
+            this.ctx.rotate(p.life * 10) // 旋转效果
+            this.ctx.fillRect(-size/2, -size/2, size, size)
+            this.ctx.setTransform(1, 0, 0, 1, 0, 0) // 重置变换
         })
+        this.ctx.restore()
+    }
+
+    drawShockwaves() {
+        this.ctx.save()
+        this.ctx.globalCompositeOperation = 'lighter'
+        this.shockwaves.forEach(s => {
+            this.ctx.beginPath()
+            this.ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2)
+            this.ctx.strokeStyle = `rgba(255, 255, 255, ${s.life})`
+            this.ctx.lineWidth = 5 * s.life
+            this.ctx.stroke()
+        })
+        this.ctx.restore()
     }
 
     createExplosion(y) {
+        // 消除行的特效：横向爆发
         for (let x = 0; x < COLS; x++) {
             const color = COLORS[this.board[y][x]] || '#ffffff'
-            for (let i = 0; i < 5; i++) {
+            // 增加粒子数量
+            for (let i = 0; i < 12; i++) {
                 this.particles.push({
                     x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
                     y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
-                    vx: (Math.random() - 0.5) * 10,
-                    vy: (Math.random() - 0.5) * 10,
-                    life: 1.0,
-                    color: color
+                    vx: (Math.random() - 0.5) * 15, // 横向速度大
+                    vy: (Math.random() - 1.2) * 10, // 主要是向上的冲力
+                    life: 1.0 + Math.random() * 0.5,
+                    color: color,
+                    size: Math.random() * 5 + 2
                 })
             }
         }
+        
+        // 添加一道横向闪光
+        this.shockwaves.push({
+            x: this.canvas.width / 2,
+            y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
+            radius: 10,
+            speed: 20, // 快速扩散
+            life: 1.0
+        })
     }
 
     drawMatrix(matrix, offset, context, isGhost = false) {
@@ -350,9 +431,9 @@ export class TetrisEngine {
                 } else {
                     this.sound.move()
                 }
-            } else if (isLanded && this.dropInterval > 500) {
+            } else if (isLanded && this.dropInterval > 600) {
                 // 自然下落触底后，缩短锁定延迟，优化音效体验
-                this.dropCounter = this.dropInterval - 500
+                this.dropCounter = this.dropInterval - 600
             }
         }
     }
@@ -496,16 +577,29 @@ export class TetrisEngine {
 
     createBlockExplosion(x, y, colorIndex) {
         const color = COLORS[colorIndex] || '#ffffff'
-        for (let i = 0; i < 8; i++) {
+        // 炸弹爆炸：更剧烈，四散飞溅
+        for (let i = 0; i < 30; i++) {
+            const speed = Math.random() * 15 + 5
+            const angle = Math.random() * Math.PI * 2
             this.particles.push({
                 x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
                 y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
-                vx: (Math.random() - 0.5) * 15,
-                vy: (Math.random() - 0.5) * 15,
-                life: 1.2,
-                color: color
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1.0 + Math.random() * 0.5,
+                color: Math.random() > 0.5 ? '#ffaa00' : '#ffffff', // 火花颜色
+                size: Math.random() * 6 + 3
             })
         }
+        
+        // 冲击波
+        this.shockwaves.push({
+            x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
+            y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
+            radius: 10,
+            speed: 15,
+            life: 1.0
+        })
     }
 
     arenaSweep() {
