@@ -466,12 +466,22 @@ export class TetrisEngine {
         if (this.collide(this.board, this.currentPiece)) {
             this.currentPiece.y--
             
-            // Check T-Spin before merge
-            const isTSpin = this.checkTSpin()
+            // Check Spins before merge (must be done before piece is added to board)
+            let spinLabel = null
+            if (this.lastMoveWasRotate) {
+                if (this.currentPiece.type === 6) { // T-Piece
+                    if (this.checkTSpin()) spinLabel = 't-spin'
+                } else {
+                    if (this.isImmobile()) {
+                        const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z']
+                        spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
+                    }
+                }
+            }
             
             this.merge(this.board, this.currentPiece)
             this.sound.drop()
-            this.arenaSweep(isTSpin)
+            this.arenaSweep(spinLabel)
             this.currentPiece = this.nextPiece
             this.nextPiece = this.createPiece()
             this.canHold = true
@@ -542,7 +552,7 @@ export class TetrisEngine {
         })
     }
 
-    arenaSweep(isTSpin = false) {
+    arenaSweep(spinLabel = null) {
         let rowCount = 0
         outer: for (let y = this.board.length - 1; y >= 0; --y) {
             for (let x = 0; x < this.board[y].length; ++x) {
@@ -559,26 +569,12 @@ export class TetrisEngine {
             rowCount++
         }
         
-        // Spin Detection
-        let spinType = null
-        if (this.lastMoveWasRotate) {
-            if (this.currentPiece.type === 6) { // T-Piece
-                if (this.checkTSpin()) {
-                    spinType = 't-spin'
-                    // Mini T-Spin detection (Simplified: if T-Spin but clears < 2 lines, call it Mini for variety, 
-                    // though real rules are more complex involving wall kicks)
-                    // For high playability, let's just reward T-Spin heavily, but maybe add "Mini" text for 1 line
-                    if (rowCount === 1) spinType = 't-spin-mini' 
-                }
-            } else if (this.isImmobile()) {
-                const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z']
-                const name = typeNames[this.currentPiece.type]
-                spinType = name ? `${name}-spin` : 'all-spin'
-            }
+        // Refine Spin Type (e.g. Mini T-Spin)
+        let spinType = spinLabel
+        if (spinType === 't-spin' && rowCount === 1) {
+            // Simplified Mini detection
+            spinType = 't-spin-mini'
         }
-
-        // Override isTSpin param with robust detection
-        if (spinType === 't-spin' || spinType === 't-spin-mini') isTSpin = true
 
         if (rowCount > 0 || spinType) {
             if (rowCount > 0) {
@@ -839,90 +835,6 @@ export class TetrisEngine {
             speed: 15,
             life: 1.0
         })
-    }
-
-    arenaSweep(isTSpin = false) {
-        let rowCount = 0
-        outer: for (let y = this.board.length - 1; y >= 0; --y) {
-            for (let x = 0; x < this.board[y].length; ++x) {
-                if (this.board[y][x] === 0) {
-                    continue outer
-                }
-            }
-            
-            this.createExplosion(y)
-
-            const row = this.board.splice(y, 1)[0].fill(0)
-            this.board.unshift(row)
-            ++y
-            rowCount++
-        }
-        
-        if (rowCount > 0 || isTSpin) {
-            if (rowCount > 0) {
-                this.combo += rowCount
-                this.sound.clear(rowCount)
-            }
-            
-            let roundScore = 0
-            let specialEvent = null
-
-            if (isTSpin) {
-                // T-Spin Scoring: 0: 400, 1: 800, 2: 1200, 3: 1600
-                const tSpinPoints = [400, 800, 1200, 1600]
-                roundScore = (tSpinPoints[rowCount] || 1600) * this.level
-                specialEvent = 't-spin'
-                this.createConfetti()
-                if (this.sound) this.sound.milestone()
-            } else {
-                const points = [0, 100, 300, 500, 800]
-                roundScore = points[rowCount] * this.level
-            }
-            
-            // 连击加分
-            if (this.combo > 1 && rowCount > 0) {
-                roundScore += 50 * this.combo * this.level
-            }
-
-            this.score += roundScore
-            this.lines += rowCount
-            this.level = Math.floor(this.lines / 10) + 1
-            this.dropInterval = Math.max(100, 1000 - (this.level - 1) * 100)
-            
-            // Tetris (4行消除)
-            if (rowCount >= 4 && !isTSpin) {
-                specialEvent = 'tetris'
-                this.createConfetti()
-                if (this.sound) this.sound.milestone()
-            }
-            
-            // Perfect Clear (全清)
-            const isPerfectClear = this.board.every(row => row.every(cell => cell === 0))
-            if (isPerfectClear) {
-                specialEvent = 'perfect'
-                this.createConfetti()
-                if (this.sound) this.sound.milestone()
-                this.score += 2000 * this.level // 全清额外奖励
-            }
-
-            this.callbacks.onScore({
-                score: this.score,
-                lines: this.lines,
-                level: this.level,
-                combo: this.combo,
-                event: specialEvent
-            })
-        } else {
-            if (this.combo > 0) {
-                this.combo = 0
-                this.callbacks.onScore({
-                    score: this.score,
-                    lines: this.lines,
-                    level: this.level,
-                    combo: 0
-                })
-            }
-        }
     }
 
     gameOver() {
