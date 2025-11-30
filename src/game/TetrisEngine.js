@@ -201,20 +201,69 @@ export class TetrisEngine {
     updateParticles() {
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const p = this.particles[i]
-            p.x += p.vx
-            p.y += p.vy
-            p.vy += 0.5 // 重力
-            p.life -= 0.02
             
-            // 简单的地面碰撞
-            if (p.y > this.canvas.height) {
-                p.y = this.canvas.height
-                p.vy *= -0.5
+            if (p.type === 'confetti') {
+                // 彩带特殊的运动逻辑
+                p.x += p.vx + Math.sin(p.y * 0.05) * 2 // 飘落效果
+                p.y += p.vy
+                p.life -= 0.01
+            } else {
+                // 普通粒子逻辑
+                p.x += p.vx
+                p.y += p.vy
+                p.vy += 0.5 // 重力
+                p.life -= 0.02
+                
+                // 简单的地面碰撞
+                if (p.y > this.canvas.height) {
+                    p.y = this.canvas.height
+                    p.vy *= -0.5
+                }
             }
 
             if (p.life <= 0) {
                 this.particles.splice(i, 1)
             }
+        }
+    }
+
+    drawParticles() {
+        this.ctx.save()
+        this.ctx.globalCompositeOperation = 'lighter' // 混合模式，让粒子发光
+        this.particles.forEach(p => {
+            this.ctx.globalAlpha = Math.min(p.life, 1.0)
+            this.ctx.fillStyle = p.color
+            
+            // 绘制旋转的方块碎片
+            const size = p.size || 4
+            this.ctx.translate(p.x, p.y)
+            
+            if (p.type === 'confetti') {
+                this.ctx.rotate(p.y * 0.1) // 彩带旋转
+                this.ctx.fillRect(-size/2, -size/4, size, size/2) // 长条形
+            } else {
+                this.ctx.rotate(p.life * 10) // 旋转效果
+                this.ctx.fillRect(-size/2, -size/2, size, size)
+            }
+            
+            this.ctx.setTransform(1, 0, 0, 1, 0, 0) // 重置变换
+        })
+        this.ctx.restore()
+    }
+
+    createConfetti() {
+        // 全屏彩带特效
+        for (let i = 0; i < 50; i++) {
+            this.particles.push({
+                x: Math.random() * this.canvas.width,
+                y: -10, // 从屏幕上方开始
+                vx: (Math.random() - 0.5) * 2, // 左右轻微飘动
+                vy: Math.random() * 3 + 2, // 下落速度
+                life: 3.0, // 存活时间长
+                color: `hsl(${Math.random() * 360}, 100%, 50%)`, // 彩虹色
+                size: Math.random() * 6 + 4,
+                type: 'confetti' // 标记为彩带
+            })
         }
     }
 
@@ -227,23 +276,6 @@ export class TetrisEngine {
                 this.shockwaves.splice(i, 1)
             }
         }
-    }
-
-    drawParticles() {
-        this.ctx.save()
-        this.ctx.globalCompositeOperation = 'lighter' // 混合模式，让粒子发光
-        this.particles.forEach(p => {
-            this.ctx.globalAlpha = p.life
-            this.ctx.fillStyle = p.color
-            
-            // 绘制旋转的方块碎片
-            const size = p.size || 4
-            this.ctx.translate(p.x, p.y)
-            this.ctx.rotate(p.life * 10) // 旋转效果
-            this.ctx.fillRect(-size/2, -size/2, size, size)
-            this.ctx.setTransform(1, 0, 0, 1, 0, 0) // 重置变换
-        })
-        this.ctx.restore()
     }
 
     drawShockwaves() {
@@ -635,11 +667,31 @@ export class TetrisEngine {
             this.level = Math.floor(this.lines / 10) + 1
             this.dropInterval = Math.max(100, 1000 - (this.level - 1) * 100)
             
+            // 特殊事件检测
+            let specialEvent = null
+            
+            // Tetris (4行消除)
+            if (rowCount >= 4) {
+                specialEvent = 'tetris'
+                this.createConfetti()
+                if (this.sound) this.sound.milestone()
+            }
+            
+            // Perfect Clear (全清)
+            const isPerfectClear = this.board.every(row => row.every(cell => cell === 0))
+            if (isPerfectClear) {
+                specialEvent = 'perfect'
+                this.createConfetti()
+                if (this.sound) this.sound.milestone()
+                this.score += 2000 * this.level // 全清额外奖励
+            }
+
             this.callbacks.onScore({
                 score: this.score,
                 lines: this.lines,
                 level: this.level,
-                combo: this.combo
+                combo: this.combo,
+                event: specialEvent
             })
         } else {
             if (this.combo > 0) {

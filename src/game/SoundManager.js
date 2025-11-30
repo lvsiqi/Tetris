@@ -134,4 +134,35 @@ export class SoundManager {
         noiseGain.connect(this.ctx.destination)
         noise.start()
     }
+
+    milestone() {
+        if (!this.enabled) return
+        this.init()
+        if (this.ctx.state === 'suspended') this.ctx.resume()
+
+        const now = this.ctx.currentTime
+        // 播放一个大调三和弦 (C Major: C4, E4, G4, C5)
+        const notes = [523.25, 659.25, 783.99, 1046.50]
+        
+        notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator()
+            const gain = this.ctx.createGain()
+            
+            osc.type = 'sine'
+            osc.frequency.value = freq
+            
+            // 依次播放，形成琶音
+            const startTime = now + i * 0.1
+            
+            gain.gain.setValueAtTime(0, startTime)
+            gain.gain.linearRampToValueAtTime(0.1, startTime + 0.05)
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.8)
+            
+            osc.connect(gain)
+            gain.connect(this.ctx.destination)
+            
+            osc.start(startTime)
+            osc.stop(startTime + 0.8)
+        })
+    }
 }

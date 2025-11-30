@@ -74,6 +74,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         
         checkMilestones(score.value)
 
+        // 处理特殊事件显示的文字
+        if (stats.event === 'tetris') {
+          showEncouragementText('TETRIS!')
+        } else if (stats.event === 'perfect') {
+          showEncouragementText('PERFECT CLEAR!')
+        }
+
         if (stats.combo !== undefined) {
           combo.value = stats.combo
           
@@ -138,6 +145,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       if (currentScore >= milestone.score && !triggeredMilestones.has(milestone.score)) {
         showEncouragementText(milestone.text)
         triggeredMilestones.add(milestone.score)
+        // 播放里程碑音效
+        if (engine && engine.sound) engine.sound.milestone()
+        // 触发全屏彩带
+        if (engine) engine.createConfetti()
       }
     }
   }

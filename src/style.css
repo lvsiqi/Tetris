@@ -13,6 +13,7 @@
     margin: 0;
     padding: 0;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    touch-action: manipulation; /* 防止双击放大 */
 }
 
 body {
@@ -675,8 +676,21 @@ canvas {
 
     .d-pad {
         position: relative;
-        width: 144px;
-        height: 144px;
+        width: 120px;
+        height: 120px;
+        filter: drop-shadow(0 4px 0 #111);
+    }
+
+    /* 十字键中心填充 */
+    .d-pad::before {
+        content: '';
+        position: absolute;
+        top: 40px;
+        left: 40px;
+        width: 40px;
+        height: 40px;
+        background: #333;
+        z-index: 1;
     }
 
     .action-pad {
@@ -701,6 +715,9 @@ canvas {
         display: flex;
         justify-content: center;
         align-items: center;
+        touch-action: none; /* 确保按钮可以快速连击，不触发浏览器手势 */
+        user-select: none;
+        -webkit-user-select: none;
     }
     
     .btn-control:active {
@@ -708,22 +725,44 @@ canvas {
         box-shadow: 0 0 0 rgba(0,0,0,0.5);
     }
 
-    /* D-Pad Layout - Cross Shape with Empty Center */
+    /* 十字键样式覆盖 */
+    .d-pad .btn-control {
+        width: 40px;
+        height: 40px;
+        border-radius: 0;
+        background: #333;
+        border: none;
+        box-shadow: inset 1px 1px 2px rgba(255,255,255,0.2), inset -1px -1px 2px rgba(0,0,0,0.5);
+        color: #aaa;
+        z-index: 2;
+    }
+
+    .d-pad .btn-control:active {
+        background: #222;
+        box-shadow: inset 2px 2px 5px rgba(0,0,0,0.8);
+        transform: none;
+    }
+
+    /* D-Pad Layout - Connected Cross */
     .btn-control.up { 
         top: 0; 
-        left: 50px; 
+        left: 40px; 
+        border-radius: 4px 4px 0 0;
     }
     .btn-control.left { 
-        top: 50px; 
+        top: 40px; 
         left: 0; 
+        border-radius: 4px 0 0 4px;
     }
     .btn-control.right { 
-        top: 50px; 
-        left: 100px; 
+        top: 40px; 
+        left: 80px; 
+        border-radius: 0 4px 4px 0;
     }
     .btn-control.down { 
-        top: 100px; 
-        left: 50px; 
+        top: 80px; 
+        left: 40px; 
+        border-radius: 0 0 4px 4px;
     }
     
     /* Remove center filler */
