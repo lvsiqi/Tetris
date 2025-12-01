@@ -81,7 +81,7 @@ canvas {
     left: 50%;
     transform: translate(-50%, -50%) rotate(-5deg);
     font-family: 'Marker Felt', 'Chalkboard SE', 'Comic Sans MS', sans-serif;
-    font-size: 2.2rem;
+    font-size: calc(2.2rem * var(--combo-scale, 1));
     font-weight: 900;
     color: #ffeb3b;
     text-shadow: 2px 2px 0 #000;
@@ -89,10 +89,16 @@ canvas {
     z-index: 5;
     white-space: nowrap;
     font-style: italic;
+    transition: font-size 0.1s;
 }
 
 .combo-enter-active {
     animation: combo-pop 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+/* 高连击时的震动入场动画 */
+.shake-effect.combo-enter-active {
+    animation: combo-pop-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
 }
 
 .combo-leave-active {
@@ -113,12 +119,20 @@ canvas {
 
 .combo-count {
     font-size: 3rem;
-    color: #ff5722;
+    color: var(--combo-color, #ff5722);
     margin-right: 5px;
     text-shadow: 3px 3px 0 #fff, 5px 5px 0 #000;
     vertical-align: middle;
     display: inline-block;
     transform: translateY(-8px);
+}
+
+/* 超高连击文字发光 */
+.high-combo .combo-count {
+    text-shadow: 
+        0 0 10px var(--combo-color),
+        0 0 20px var(--combo-color),
+        3px 3px 0 #fff;
 }
 
 .encouragement-display {
@@ -171,6 +185,14 @@ canvas {
     0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 0; }
     50% { transform: translate(-50%, -50%) scale(1.2) rotate(5deg); opacity: 1; }
     70% { transform: translate(-50%, -50%) scale(0.9) rotate(-5deg); }
+    100% { transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
+}
+
+@keyframes combo-pop-shake {
+    0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 0; }
+    40% { transform: translate(-50%, -50%) scale(1.2) rotate(5deg); opacity: 1; }
+    60% { transform: translate(-52%, -52%) scale(1.1) rotate(-8deg); }
+    80% { transform: translate(-48%, -48%) scale(1.05) rotate(-2deg); }
     100% { transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
 }
 

@@ -4,7 +4,14 @@
     <div class="game-area">
       <canvas ref="gameCanvas" width="300" height="660"></canvas>
       <Transition name="combo">
-        <div v-if="combo > 1" class="combo-display" :key="combo">
+        <div v-if="combo > 1" 
+             class="combo-display" 
+             :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
+             :style="{ 
+               '--combo-scale': Math.min(1 + (combo - 1) * 0.1, 1.8), 
+               '--combo-color': getComboColor(combo) 
+             }"
+             :key="combo">
           <span class="combo-count">{{ combo }}</span> COMBO!
         </div>
       </Transition>
@@ -169,6 +176,19 @@ const holdCanvas = ref(null)
 // 禁止右键菜单（防止移动端长按弹出菜单）
 const preventContextMenu = (e) => {
   e.preventDefault()
+}
+
+const getComboColor = (c) => {
+  const colors = [
+    '#ff5722', // 2: Orange Red
+    '#ff9800', // 3: Orange
+    '#ffeb3b', // 4: Yellow
+    '#00e676', // 5: Green
+    '#00bcd4', // 6: Cyan
+    '#d500f9', // 7: Purple
+    '#ff1744'  // 8+: Red
+  ]
+  return colors[Math.min(c - 2, colors.length - 1)]
 }
 
 onMounted(() => {

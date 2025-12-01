@@ -779,6 +779,12 @@ export class TetrisEngine {
             // Combo Bonus
             if (this.combo > 1 && rowCount > 0) {
                 roundScore += 50 * this.combo * this.level
+                
+                // Combo ≥ 8 时触发彩带庆祝
+                if (this.combo >= 8) {
+                    this.createConfetti()
+                    if (this.sound) this.sound.milestone()
+                }
             }
 
             this.score += roundScore
