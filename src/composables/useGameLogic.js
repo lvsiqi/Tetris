@@ -41,6 +41,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   // 鼓励系统状态
   const encouragementText = ref('')
   const showEncouragement = ref(false)
+  const encouragementLevel = ref(1) // 1: 普通, 2: 进阶, 3: 高级, 4: 史诗, 5: 传说
   const triggeredMilestones = new Set()
   let encouragementTimeout = null
   let comboTimeout = null
@@ -71,7 +72,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   const keyState = {
     37: { pressed: false, timer: 0, lastActive: 0 }, // Left
     39: { pressed: false, timer: 0, lastActive: 0 }, // Right
-    40: { pressed: false, timer: 0, lastActive: 0 }  // Down
+    40: { pressed: false, timer: 0, lastActive: 0 }, // Down
+    38: { pressed: false, timer: 0, lastActive: 0 }, // Up (Rotate CW)
+    88: { pressed: false, timer: 0, lastActive: 0 }, // X (Rotate CW)
+    90: { pressed: false, timer: 0, lastActive: 0 }  // Z (Rotate CCW)
   }
   let inputAnimationFrameId = null
 
@@ -91,18 +95,38 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         // 处理特殊事件显示的文字
         if (stats.event) {
           let text = ''
-          if (stats.event.includes('b2b')) text += 'B2B '
-          
-          if (stats.event.includes('tetris')) text += 'TETRIS!'
-          else if (stats.event.includes('perfect')) text += 'PERFECT CLEAR!'
-          else if (stats.event.includes('t-spin-mini')) text += 'T-SPIN MINI!'
-          else if (stats.event.includes('t-spin')) text += 'T-SPIN!'
-          else if (stats.event.includes('-spin')) {
-             const spinName = stats.event.split(' ').find(s => s.endsWith('-spin'))
-             if (spinName) text += spinName.toUpperCase() + '!'
+          let evtLevel = 2
+
+          if (stats.event.includes('b2b')) {
+            text += 'B2B '
+            evtLevel = 4
           }
           
-          if (text) showEncouragementText(text)
+          if (stats.event.includes('tetris')) {
+            text += 'TETRIS!'
+            evtLevel = Math.max(evtLevel, 3)
+          }
+          else if (stats.event.includes('perfect')) {
+            text += 'PERFECT CLEAR!'
+            evtLevel = 5
+          }
+          else if (stats.event.includes('t-spin-mini')) {
+            text += 'T-SPIN MINI!'
+            evtLevel = Math.max(evtLevel, 2)
+          }
+          else if (stats.event.includes('t-spin')) {
+            text += 'T-SPIN!'
+            evtLevel = Math.max(evtLevel, 3)
+          }
+          else if (stats.event.includes('-spin')) {
+             const spinName = stats.event.split(' ').find(s => s.endsWith('-spin'))
+             if (spinName) {
+               text += spinName.toUpperCase() + '!'
+               evtLevel = Math.max(evtLevel, 3)
+             }
+          }
+          
+          if (text) showEncouragementText(text, evtLevel)
         }
 
         if (stats.combo !== undefined) {
@@ -171,6 +195,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     // 处理软降
     processKey(40, () => engine.drop(true))
 
+    // 处理旋转 (长按持续旋转)
+    processKey(38, () => engine.rotate(1))
+    processKey(88, () => engine.rotate(1))
+    processKey(90, () => engine.rotate(-1))
+
     inputAnimationFrameId = requestAnimationFrame(inputLoop)
   }
 
@@ -204,20 +233,29 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   }
 
   function checkMilestones(currentScore) {
-    for (const milestone of SCORE_MILESTONES) {
+    for (let i = 0; i < SCORE_MILESTONES.length; i++) {
+      const milestone = SCORE_MILESTONES[i]
       if (currentScore >= milestone.score && !triggeredMilestones.has(milestone.score)) {
-        showEncouragementText(milestone.text)
+        // 根据里程碑等级设置特效强度
+        let level = 1
+        if (i >= 16) level = 5      // 60000+
+        else if (i >= 12) level = 4 // 20000+
+        else if (i >= 8) level = 3  // 5000+
+        else if (i >= 4) level = 2  // 1500+
+        
+        showEncouragementText(milestone.text, level)
         triggeredMilestones.add(milestone.score)
         // 播放里程碑音效
         if (engine && engine.sound) engine.sound.milestone()
         // 触发全屏彩带
-        if (engine) engine.createConfetti()
+        if (engine && engine.particleSystem) engine.particleSystem.createConfetti()
       }
     }
   }
 
-  function showEncouragementText(text) {
+  function showEncouragementText(text, level = 1) {
     encouragementText.value = text
+    encouragementLevel.value = level
     showEncouragement.value = true
     
     if (encouragementTimeout) clearTimeout(encouragementTimeout)
@@ -256,13 +294,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
 
     const code = e.keyCode
 
-    // 瞬时动作 (旋转、硬降、暂存)
-    if (code === 38 || code === 88) engine.rotate(1) // Up or X (CW)
-    else if (code === 90) engine.rotate(-1) // Z (CCW)
-    else if (code === 32) engine.hardDrop()
+    // 瞬时动作 (硬降、暂存)
+    if (code === 32) engine.hardDrop()
     else if (code === 67 || code === 16) engine.hold() // C or Shift
     
-    // 持续动作 (左右移动、软降) - 记录状态并立即触发一次
+    // 持续动作 (移动、旋转、软降) - 记录状态并立即触发一次
     if (keyState[code]) {
       keyState[code].pressed = true
       keyState[code].timer = performance.now()
@@ -271,6 +307,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       if (code === 37) engine.move(-1)
       else if (code === 39) engine.move(1)
       else if (code === 40) engine.drop(true)
+      else if (code === 38 || code === 88) engine.rotate(1)
+      else if (code === 90) engine.rotate(-1)
     }
   }
 
@@ -433,7 +471,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     leaderboard, showLeaderboard, toggleLeaderboard,
     showModal, modalTitle, finalScore, showForm, showSubmitBtn, showRestartBtn,
     playerName, playerMsg, isSubmitting, submitBtnText,
-    encouragementText, showEncouragement,
+    encouragementText, showEncouragement, encouragementLevel,
     handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
     startMobileAction, stopMobileAction,
     getRankByScore

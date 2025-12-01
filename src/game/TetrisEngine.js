@@ -1,114 +1,56 @@
 import { SoundManager } from './SoundManager'
-
-export const COLS = 10
-export const ROWS = 22
-export const BLOCK_SIZE = 30
-export const NEXT_BLOCK_SIZE = 25
-
-export const COLORS = [
-    null,
-    '#00f0f0', // I - Cyan
-    '#0000f0', // J - Blue
-    '#f0a000', // L - Orange
-    '#f0f000', // O - Yellow
-    '#00f000', // S - Green
-    '#a000f0', // T - Purple
-    '#f00000', // Z - Red
-    '#ff00ff'  // Bomb - Magenta
-]
-
-const SHAPES = [
-    [],
-    [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]], // I
-    [[2, 0, 0], [2, 2, 2], [0, 0, 0]], // J
-    [[0, 0, 3], [3, 3, 3], [0, 0, 0]], // L
-    [[4, 4], [4, 4]], // O
-    [[0, 5, 5], [5, 5, 0], [0, 0, 0]], // S
-    [[0, 6, 0], [6, 6, 6], [0, 0, 0]], // T
-    [[7, 7, 0], [0, 7, 7], [0, 0, 0]], // Z
-    [[8]] // Bomb
-]
-
-// SRS Wall Kick Data (Standard)
-// Adapted for Y-Down coordinate system (Y values inverted from standard SRS)
-const JLSTZ_KICKS = {
-    '0-1': [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]],
-    '1-0': [[0,0], [1,0], [1,1], [0,-2], [1,-2]],
-    '1-2': [[0,0], [1,0], [1,1], [0,-2], [1,-2]],
-    '2-1': [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]],
-    '2-3': [[0,0], [1,0], [1,-1], [0,2], [1,2]],
-    '3-2': [[0,0], [-1,0], [-1,1], [0,-2], [-1,-2]],
-    '3-0': [[0,0], [-1,0], [-1,1], [0,-2], [-1,-2]],
-    '0-3': [[0,0], [1,0], [1,-1], [0,2], [1,2]]
-}
-
-const I_KICKS = {
-    '0-1': [[0,0], [-2,0], [1,0], [-2,1], [1,-2]],
-    '1-0': [[0,0], [2,0], [-1,0], [2,-1], [-1,2]],
-    '1-2': [[0,0], [-1,0], [2,0], [-1,-2], [2,1]],
-    '2-1': [[0,0], [1,0], [-2,0], [1,2], [-2,-1]],
-    '2-3': [[0,0], [2,0], [-1,0], [2,-1], [-1,2]],
-    '3-2': [[0,0], [-2,0], [1,0], [-2,1], [1,-2]],
-    '3-0': [[0,0], [1,0], [-2,0], [1,2], [-2,-1]],
-    '0-3': [[0,0], [-1,0], [2,0], [-1,-2], [2,1]]
-}
+import { ParticleSystem } from './ParticleSystem'
+import { TetrisRenderer } from './TetrisRenderer'
+import { 
+    COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, COLORS 
+} from './constants'
 
 export class TetrisEngine {
     constructor(canvas, nextCanvas, holdCanvas, callbacks = {}) {
-        this.canvas = canvas
-        this.ctx = canvas.getContext('2d')
-        this.nextCanvas = nextCanvas
-        this.nextCtx = nextCanvas.getContext('2d')
-        this.holdCanvas = holdCanvas
-        this.holdCtx = holdCanvas.getContext('2d')
-        this.callbacks = callbacks
+        // 1. 渲染系统
+        this.renderer = new TetrisRenderer(canvas, nextCanvas, holdCanvas)
         
-        this.scaleCanvas(this.canvas)
-        this.scaleCanvas(this.nextCanvas, NEXT_BLOCK_SIZE)
-        this.scaleCanvas(this.holdCanvas, NEXT_BLOCK_SIZE)
+        // 2. 粒子系统 (对象池优化)
+        this.particleSystem = new ParticleSystem()
+        
+        // 3. 音效系统
+        this.sound = new SoundManager()
+        
+        this.callbacks = callbacks
 
+        // 游戏状态
         this.board = this.createMatrix(COLS, ROWS)
         this.bag = []
         this.currentPiece = null
         this.nextPiece = null
         this.holdPiece = null
         this.canHold = true
-        this.lastMoveWasRotate = false // Track rotation for T-Spin
+        this.lastMoveWasRotate = false
         
         this.score = 0
         this.lines = 0
         this.level = 1
         this.combo = 0
-        this.b2b = false // Back-to-Back status
+        this.b2b = false
         
-        this.sound = new SoundManager()
-        this.particles = [] // 粒子系统
-        this.shockwaves = [] // 冲击波系统
-        this.lockEffects = [] // 锁定特效系统
-
         this.dropCounter = 0
         this.dropInterval = 1000
-        this.lockDelayCounter = 0 // 锁定延迟计时器
+        this.lockDelayCounter = 0
+        
+        // 游戏循环控制
         this.lastTime = 0
+        this.accumulator = 0
+        this.timeStep = 1000 / 60 // 60 FPS Logic Update
         this.isPaused = false
         this.isGameOver = false
         this.animationId = null
         
         this.resetBoard()
-        // 初始化时就生成一个预览方块，让界面不空
         this.nextPiece = this.createPiece()
-        this.draw()
-    }
-
-    scaleCanvas(canvas, blockSize = BLOCK_SIZE) {
-        // 设置画布内部分辨率
-        if (canvas === this.canvas) {
-            canvas.width = COLS * BLOCK_SIZE
-            canvas.height = ROWS * BLOCK_SIZE
-        } else {
-            canvas.width = 4 * blockSize
-            canvas.height = 4 * blockSize
-        }
+        
+        // 初始渲染
+        this.renderer.drawNextPiece(this.nextPiece)
+        this.renderer.render(this, this.particleSystem)
     }
 
     createMatrix(w, h) {
@@ -121,11 +63,14 @@ export class TetrisEngine {
 
     resetBoard() {
         this.board = Array.from({ length: ROWS }, () => Array(COLS).fill(0))
+        this.renderer.markDirty()
     }
 
     start() {
         if (this.animationId) cancelAnimationFrame(this.animationId)
         this.resetBoard()
+        this.particleSystem.clear()
+        
         this.score = 0
         this.lines = 0
         this.level = 1
@@ -134,24 +79,22 @@ export class TetrisEngine {
         this.isPaused = false
         this.isGameOver = false
         
-        // 重置暂存区
         this.holdPiece = null
         this.canHold = true
-        this.drawHoldPiece() // 立即清空暂存区画布
+        this.renderer.drawHoldPiece(null)
         
-        // 重置随机池
         this.bag = []
-
         this.callbacks.onScore({ score: 0, lines: 0, level: 1, combo: 0 })
         
-        // 如果已经有预览方块（比如初始化时生成的），就用它作为当前方块
-        // 否则生成新的
         this.currentPiece = this.nextPiece || this.createPiece()
         this.nextPiece = this.createPiece()
+        this.renderer.drawNextPiece(this.nextPiece)
         
-        this.lastTime = 0
+        this.lastTime = performance.now()
+        this.accumulator = 0
         this.dropCounter = 0
-        this.update()
+        
+        this.update(this.lastTime)
     }
 
     pause() {
@@ -160,11 +103,10 @@ export class TetrisEngine {
         if (this.isPaused) {
             this.sound.pause()
             cancelAnimationFrame(this.animationId)
-            this.draw() // Redraw to show pause overlay if handled by canvas, but here handled by Vue
         } else {
             this.sound.resume()
             this.lastTime = performance.now()
-            this.update()
+            this.update(this.lastTime)
         }
         return this.isPaused
     }
@@ -214,340 +156,51 @@ export class TetrisEngine {
         this.bag = pieces
     }
 
+    // 优化后的游戏循环：解耦渲染与逻辑
     update(time = 0) {
         if (this.isPaused || this.isGameOver) return
 
         const deltaTime = time - this.lastTime
         this.lastTime = time
+        this.accumulator += deltaTime
 
-        this.dropCounter += deltaTime
+        // 固定步长更新逻辑
+        while (this.accumulator >= this.timeStep) {
+            this.updateLogic(this.timeStep)
+            // 粒子系统也使用固定步长更新，保证在不同刷新率下速度一致
+            this.particleSystem.update()
+            this.accumulator -= this.timeStep
+        }
+
+        // 渲染
+        this.renderer.render(this, this.particleSystem)
+        
+        this.animationId = requestAnimationFrame(this.update.bind(this))
+    }
+
+    updateLogic(dt) {
+        this.dropCounter += dt
         if (this.dropCounter > this.dropInterval) {
             this.drop()
         }
 
-        // 锁定延迟逻辑 (Standard Lock Delay)
         if (this.isLanded()) {
-            this.lockDelayCounter += deltaTime
+            this.lockDelayCounter += dt
             if (this.lockDelayCounter > 500) {
-                this.drop(false, true) // 强制锁定
+                this.drop(false, true)
             }
         } else {
             this.lockDelayCounter = 0
         }
-
-        this.updateParticles()
-        this.updateShockwaves()
-        this.updateLockEffects()
-        this.draw()
-        this.animationId = requestAnimationFrame(this.update.bind(this))
     }
 
-    updateLockEffects() {
-        for (let i = this.lockEffects.length - 1; i >= 0; i--) {
-            const effect = this.lockEffects[i]
-            effect.life -= 0.02 // 减慢动画速度 (原0.05 -> 0.02)，让闪烁更柔和
-            if (effect.life <= 0) {
-                this.lockEffects.splice(i, 1)
-            }
-        }
-    }
 
-    draw() {
-        // Clear
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
 
-        // Board
-        this.drawMatrix(this.board, { x: 0, y: 0 }, this.ctx)
-        
-        // Lock Effects (Overlay on board)
-        this.drawLockEffects()
 
-        // Particles & Shockwaves
-        this.drawParticles()
-        this.drawShockwaves()
 
-        // Current Piece
-        if (this.currentPiece) {
-            this.drawMatrix(this.currentPiece.matrix, { x: this.currentPiece.x, y: this.currentPiece.y }, this.ctx)
-            this.drawGhostPiece()
-        }
 
-        // Next Piece
-        this.drawNextPiece()
-        
-        // Hold Piece
-        this.drawHoldPiece()
-    }
 
-    drawLockEffects() {
-        if (this.lockEffects.length === 0) return
-        
-        this.ctx.save()
-        this.ctx.globalCompositeOperation = 'lighter' // 叠加高亮模式
-        
-        this.lockEffects.forEach(effect => {
-            const alpha = Math.max(0, effect.life)
-            const x = effect.x * BLOCK_SIZE
-            const y = effect.y * BLOCK_SIZE
-            
-            // 1. 方块本体高亮闪烁 (白色叠加) - 降低透明度
-            this.ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.25})`
-            this.ctx.fillRect(x, y, BLOCK_SIZE, BLOCK_SIZE)
-            
-            // 2. 边框向外扩散波动效果 - 降低透明度
-            const scale = 1 + (1 - alpha) * 0.4 // 1.0 -> 1.4
-            const offset = (scale - 1) * BLOCK_SIZE / 2
-            
-            this.ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.4})`
-            this.ctx.lineWidth = 2
-            this.ctx.strokeRect(
-                x - offset,
-                y - offset,
-                BLOCK_SIZE + offset * 2,
-                BLOCK_SIZE + offset * 2
-            )
-        })
-        
-        this.ctx.restore()
-    }
 
-    updateParticles() {
-        for (let i = this.particles.length - 1; i >= 0; i--) {
-            const p = this.particles[i]
-            
-            if (p.type === 'confetti') {
-                // 彩带特殊的运动逻辑
-                p.x += p.vx + Math.sin(p.y * 0.05) * 2 // 飘落效果
-                p.y += p.vy
-                p.life -= 0.01
-            } else {
-                // 普通粒子逻辑
-                p.x += p.vx
-                p.y += p.vy
-                p.vy += 0.5 // 重力
-                p.life -= 0.02
-                
-                // 简单的地面碰撞
-                if (p.y > this.canvas.height) {
-                    p.y = this.canvas.height
-                    p.vy *= -0.5
-                }
-            }
-
-            if (p.life <= 0) {
-                this.particles.splice(i, 1)
-            }
-        }
-    }
-
-    drawParticles() {
-        this.ctx.save()
-        this.ctx.globalCompositeOperation = 'lighter' // 混合模式，让粒子发光
-        this.particles.forEach(p => {
-            this.ctx.globalAlpha = Math.min(p.life, 1.0)
-            this.ctx.fillStyle = p.color
-            
-            // 绘制旋转的方块碎片
-            const size = p.size || 4
-            this.ctx.translate(p.x, p.y)
-            
-            if (p.type === 'confetti') {
-                this.ctx.rotate(p.y * 0.1) // 彩带旋转
-                this.ctx.fillRect(-size/2, -size/4, size, size/2) // 长条形
-            } else {
-                this.ctx.rotate(p.life * 10) // 旋转效果
-                this.ctx.fillRect(-size/2, -size/2, size, size)
-            }
-            
-            this.ctx.setTransform(1, 0, 0, 1, 0, 0) // 重置变换
-        })
-        this.ctx.restore()
-    }
-
-    createConfetti() {
-        // 全屏彩带特效
-        for (let i = 0; i < 50; i++) {
-            this.particles.push({
-                x: Math.random() * this.canvas.width,
-                y: -10, // 从屏幕上方开始
-                vx: (Math.random() - 0.5) * 2, // 左右轻微飘动
-                vy: Math.random() * 3 + 2, // 下落速度
-                life: 3.0, // 存活时间长
-                color: `hsl(${Math.random() * 360}, 100%, 50%)`, // 彩虹色
-                size: Math.random() * 6 + 4,
-                type: 'confetti' // 标记为彩带
-            })
-        }
-    }
-
-    updateShockwaves() {
-        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
-            const s = this.shockwaves[i]
-            s.radius += s.speed
-            s.life -= 0.05
-            if (s.life <= 0) {
-                this.shockwaves.splice(i, 1)
-            }
-        }
-    }
-
-    drawShockwaves() {
-        this.ctx.save()
-        this.ctx.globalCompositeOperation = 'lighter'
-        this.shockwaves.forEach(s => {
-            this.ctx.beginPath()
-            this.ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2)
-            this.ctx.strokeStyle = `rgba(255, 255, 255, ${s.life})`
-            this.ctx.lineWidth = 5 * s.life
-            this.ctx.stroke()
-        })
-        this.ctx.restore()
-    }
-
-    createExplosion(y) {
-        // 消除行的特效：横向爆发
-        for (let x = 0; x < COLS; x++) {
-            const color = COLORS[this.board[y][x]] || '#ffffff'
-            // 增加粒子数量
-            for (let i = 0; i < 12; i++) {
-                this.particles.push({
-                    x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
-                    y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
-                    vx: (Math.random() - 0.5) * 15, // 横向速度大
-                    vy: (Math.random() - 1.2) * 10, // 主要是向上的冲力
-                    life: 1.0 + Math.random() * 0.5,
-                    color: color,
-                    size: Math.random() * 5 + 2
-                })
-            }
-        }
-        
-        // 添加一道横向闪光
-        this.shockwaves.push({
-            x: this.canvas.width / 2,
-            y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
-            radius: 10,
-            speed: 20, // 快速扩散
-            life: 1.0
-        })
-    }
-
-    drawMatrix(matrix, offset, context, isGhost = false) {
-        matrix.forEach((row, y) => {
-            row.forEach((value, x) => {
-                if (value !== 0) {
-                    if (value === 8 && !isGhost) {
-                        // 炸弹闪烁效果
-                        const time = Date.now()
-                        context.fillStyle = (Math.floor(time / 150) % 2 === 0) ? '#ffffff' : COLORS[value]
-                    } else {
-                        context.fillStyle = isGhost ? 'rgba(255, 255, 255, 0.2)' : COLORS[value]
-                    }
-
-                    context.fillRect(
-                        (x + offset.x) * BLOCK_SIZE,
-                        (y + offset.y) * BLOCK_SIZE,
-                        BLOCK_SIZE - 1,
-                        BLOCK_SIZE - 1
-                    )
-                    
-                    if (!isGhost) {
-                        context.lineWidth = 2
-                        context.strokeStyle = 'rgba(255, 255, 255, 0.5)'
-                        context.strokeRect(
-                            (x + offset.x) * BLOCK_SIZE,
-                            (y + offset.y) * BLOCK_SIZE,
-                            BLOCK_SIZE - 1,
-                            BLOCK_SIZE - 1
-                        )
-                    }
-                }
-            })
-        })
-    }
-
-    drawNextPiece() {
-        this.nextCtx.fillStyle = '#16213e'
-        this.nextCtx.fillRect(0, 0, this.nextCanvas.width, this.nextCanvas.height)
-        
-        if (this.nextPiece) {
-            const offsetX = (this.nextCanvas.width / NEXT_BLOCK_SIZE - this.nextPiece.matrix[0].length) / 2
-            const offsetY = (this.nextCanvas.height / NEXT_BLOCK_SIZE - this.nextPiece.matrix.length) / 2
-            
-            this.nextPiece.matrix.forEach((row, y) => {
-                row.forEach((value, x) => {
-                    if (value !== 0) {
-                        if (value === 8) {
-                            const time = Date.now()
-                            this.nextCtx.fillStyle = (Math.floor(time / 150) % 2 === 0) ? '#ffffff' : COLORS[value]
-                        } else {
-                            this.nextCtx.fillStyle = COLORS[value]
-                        }
-
-                        this.nextCtx.fillRect(
-                            (x + offsetX) * NEXT_BLOCK_SIZE,
-                            (y + offsetY) * NEXT_BLOCK_SIZE,
-                            NEXT_BLOCK_SIZE - 1,
-                            NEXT_BLOCK_SIZE - 1
-                        )
-                        this.nextCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
-                        this.nextCtx.strokeRect(
-                            (x + offsetX) * NEXT_BLOCK_SIZE,
-                            (y + offsetY) * NEXT_BLOCK_SIZE,
-                            NEXT_BLOCK_SIZE - 1,
-                            NEXT_BLOCK_SIZE - 1
-                        )
-                    }
-                })
-            })
-        }
-    }
-
-    drawHoldPiece() {
-        this.holdCtx.fillStyle = '#16213e'
-        this.holdCtx.fillRect(0, 0, this.holdCanvas.width, this.holdCanvas.height)
-        
-        if (this.holdPiece) {
-            const offsetX = (this.holdCanvas.width / NEXT_BLOCK_SIZE - this.holdPiece.matrix[0].length) / 2
-            const offsetY = (this.holdCanvas.height / NEXT_BLOCK_SIZE - this.holdPiece.matrix.length) / 2
-            
-            this.holdPiece.matrix.forEach((row, y) => {
-                row.forEach((value, x) => {
-                    if (value !== 0) {
-                        if (value === 8) {
-                            const time = Date.now()
-                            this.holdCtx.fillStyle = (Math.floor(time / 150) % 2 === 0) ? '#ffffff' : COLORS[value]
-                        } else {
-                            this.holdCtx.fillStyle = this.canHold ? COLORS[value] : '#666666'
-                        }
-
-                        this.holdCtx.fillRect(
-                            (x + offsetX) * NEXT_BLOCK_SIZE,
-                            (y + offsetY) * NEXT_BLOCK_SIZE,
-                            NEXT_BLOCK_SIZE - 1,
-                            NEXT_BLOCK_SIZE - 1
-                        )
-                        this.holdCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
-                        this.holdCtx.strokeRect(
-                            (x + offsetX) * NEXT_BLOCK_SIZE,
-                            (y + offsetY) * NEXT_BLOCK_SIZE,
-                            NEXT_BLOCK_SIZE - 1,
-                            NEXT_BLOCK_SIZE - 1
-                        )
-                    }
-                })
-            })
-        }
-    }
-
-    drawGhostPiece() {
-        const ghost = { ...this.currentPiece, matrix: this.currentPiece.matrix, y: this.currentPiece.y }
-        while (!this.collide(this.board, ghost)) {
-            ghost.y++
-        }
-        ghost.y--
-        this.drawMatrix(this.currentPiece.matrix, { x: ghost.x, y: ghost.y }, this.ctx, true)
-    }
 
     drop(isUserAction = false, forceLock = false) {
         this.currentPiece.y++
@@ -703,6 +356,10 @@ export class TetrisEngine {
     }
 
     arenaSweep(spinLabel = null) {
+        const pieceX = this.currentPiece.x
+        const pieceY = this.currentPiece.y
+        const pieceMatrix = this.currentPiece.matrix
+
         let rowCount = 0
         outer: for (let y = this.board.length - 1; y >= 0; --y) {
             for (let x = 0; x < this.board[y].length; ++x) {
@@ -711,7 +368,8 @@ export class TetrisEngine {
                 }
             }
             
-            this.createExplosion(y)
+            this.particleSystem.createRowExplosion(y, this.board[y])
+            this.renderer.markDirty()
 
             const row = this.board.splice(y, 1)[0].fill(0)
             this.board.unshift(row)
@@ -782,7 +440,7 @@ export class TetrisEngine {
                 
                 // Combo ≥ 8 时触发彩带庆祝
                 if (this.combo >= 8) {
-                    this.createConfetti()
+                    this.particleSystem.createConfetti()
                     if (this.sound) this.sound.milestone()
                 }
             }
@@ -794,15 +452,34 @@ export class TetrisEngine {
             
             // Effects
             if (specialEvent) {
-                this.createConfetti()
+                this.particleSystem.createConfetti()
                 if (this.sound) this.sound.milestone()
+                
+                // Spin 特效：在方块位置产生爆炸
+                if (spinType) {
+                    pieceMatrix.forEach((row, py) => {
+                        row.forEach((val, px) => {
+                            if (val !== 0) {
+                                // 确保颜色存在
+                                const color = COLORS[val]
+                                if (color) {
+                                    this.particleSystem.createBlockExplosion(
+                                        pieceX + px, 
+                                        pieceY + py, 
+                                        color
+                                    )
+                                }
+                            }
+                        })
+                    })
+                }
             }
             
             // Perfect Clear (全清)
             const isPerfectClear = this.board.every(row => row.every(cell => cell === 0))
             if (isPerfectClear) {
                 specialEvent = 'perfect'
-                this.createConfetti()
+                this.particleSystem.createConfetti()
                 if (this.sound) this.sound.milestone()
                 this.score += 2000 * this.level
             }
@@ -1014,11 +691,7 @@ export class TetrisEngine {
                         }
                         
                         // 添加锁定特效
-                        this.lockEffects.push({
-                            x: boardX,
-                            y: boardY,
-                            life: 1.0 // 初始生命值
-                        })
+                        this.particleSystem.addLockEffect(boardX, boardY)
                     } else if (boardY < 0) {
                         // 溢出屏幕上方，标记为游戏结束
                         isOffScreen = true
@@ -1031,6 +704,9 @@ export class TetrisEngine {
             this.gameOver()
             return
         }
+        
+        // Mark renderer dirty because board changed
+        this.renderer.markDirty()
         
         if (bombs.length > 0) {
             this.triggerExplosion(bombs)
@@ -1046,41 +722,17 @@ export class TetrisEngine {
                     const nx = b.x + dx
                     if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS) {
                         if (this.board[ny][nx] !== 0) {
-                            this.createBlockExplosion(nx, ny, this.board[ny][nx])
+                            this.particleSystem.createBlockExplosion(nx, ny, COLORS[this.board[ny][nx]])
                             this.board[ny][nx] = 0
                         }
                     }
                 }
             }
         })
+        this.renderer.markDirty()
     }
 
-    createBlockExplosion(x, y, colorIndex) {
-        const color = COLORS[colorIndex] || '#ffffff'
-        // 炸弹爆炸：更剧烈，四散飞溅
-        for (let i = 0; i < 30; i++) {
-            const speed = Math.random() * 15 + 5
-            const angle = Math.random() * Math.PI * 2
-            this.particles.push({
-                x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
-                y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed,
-                life: 1.0 + Math.random() * 0.5,
-                color: Math.random() > 0.5 ? '#ffaa00' : '#ffffff', // 火花颜色
-                size: Math.random() * 6 + 3
-            })
-        }
-        
-        // 冲击波
-        this.shockwaves.push({
-            x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
-            y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
-            radius: 10,
-            speed: 15,
-            life: 1.0
-        })
-    }
+
 
     gameOver() {
         this.isGameOver = true

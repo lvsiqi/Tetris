@@ -140,21 +140,64 @@ canvas {
     top: 30%;
     left: 50%;
     transform: translate(-50%, -50%) skewX(-10deg);
-    font-size: 3rem;
     font-family: 'Impact', 'Arial Black', sans-serif;
     font-style: italic;
     font-weight: 900;
-    color: #fff;
-    text-shadow: 
-        0 0 5px #00f0ff,
-        0 0 10px #00f0ff,
-        0 0 20px #00f0ff,
-        0 0 40px #00f0ff;
     pointer-events: none;
     z-index: 6;
     white-space: nowrap;
-    animation: encouragement-flash 3s ease-out forwards;
     letter-spacing: 2px;
+}
+
+/* Level 1: Basic (Blue/White) */
+.encouragement-display.level-1 {
+    font-size: 2.5rem;
+    color: #fff;
+    text-shadow: 0 0 10px #00f0ff;
+    animation: encouragement-flash 3s ease-out forwards;
+}
+
+/* Level 2: Advanced (Cyan/Green) */
+.encouragement-display.level-2 {
+    font-size: 3rem;
+    color: #e0ffff;
+    text-shadow: 
+        0 0 10px #00ffaa,
+        0 0 20px #00ffaa;
+    animation: encouragement-flash 3s ease-out forwards;
+}
+
+/* Level 3: Expert (Gold/Orange) */
+.encouragement-display.level-3 {
+    font-size: 3.5rem;
+    color: #fffde7;
+    text-shadow: 
+        0 0 10px #ffd700,
+        0 0 20px #ffd700,
+        0 0 40px #ff8c00;
+    animation: encouragement-flash-shake 3s ease-out forwards;
+}
+
+/* Level 4: Master (Purple/Pink) */
+.encouragement-display.level-4 {
+    font-size: 4rem;
+    color: #ffe0ff;
+    text-shadow: 
+        0 0 10px #ff00ff,
+        0 0 20px #ff00ff,
+        0 0 40px #800080,
+        2px 2px 0 #fff;
+    animation: encouragement-flash-shake 3s ease-out forwards;
+}
+
+/* Level 5: Legendary (Rainbow/Fire) */
+.encouragement-display.level-5 {
+    font-size: 4.5rem;
+    background: linear-gradient(to bottom, #fff, #ffeb3b, #ff5722);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 10px rgba(255, 87, 34, 0.8));
+    animation: encouragement-flash-extreme 3s ease-out forwards;
 }
 
 @keyframes encouragement-flash {
@@ -179,6 +222,26 @@ canvas {
         transform: translate(-50%, -50%) scale(1.5) skewX(-10deg);
         filter: blur(10px);
     }
+}
+
+@keyframes encouragement-flash-shake {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); }
+    10% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) skewX(-10deg); }
+    15% { transform: translate(-52%, -52%) scale(1.1) skewX(-10deg) rotate(-3deg); }
+    20% { transform: translate(-48%, -48%) scale(1.1) skewX(-10deg) rotate(3deg); }
+    25% { transform: translate(-50%, -50%) scale(1) skewX(-10deg) rotate(0deg); }
+    80% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-10deg); filter: brightness(1.2); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) skewX(-10deg); filter: blur(10px); }
+}
+
+@keyframes encouragement-flash-extreme {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); }
+    10% { opacity: 1; transform: translate(-50%, -50%) scale(1.5) skewX(-10deg); }
+    15% { transform: translate(-55%, -55%) scale(1.3) skewX(-10deg) rotate(-5deg); filter: hue-rotate(0deg); }
+    20% { transform: translate(-45%, -45%) scale(1.3) skewX(-10deg) rotate(5deg); filter: hue-rotate(90deg); }
+    25% { transform: translate(-50%, -50%) scale(1.2) skewX(-10deg) rotate(0deg); filter: hue-rotate(180deg); }
+    80% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-10deg); filter: brightness(1.5) hue-rotate(360deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(2) skewX(-10deg); filter: blur(20px); }
 }
 
 @keyframes combo-pop {
@@ -566,7 +629,7 @@ canvas {
         box-shadow: none;
         background: #000;
         padding: 0;
-        overflow: hidden;
+        overflow: visible;
         position: relative;
         
         /* Flex layout for perfect bottom alignment */
@@ -955,4 +1018,27 @@ canvas {
     .btn-control.pause {
         display: none; /* Remove pause button */
     }
+
+    /* Mobile Combo & Encouragement Fixes */
+    .combo-display {
+        font-size: calc(1.8rem * var(--combo-scale, 1));
+        width: 100vw;
+        text-align: center;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-5deg);
+        pointer-events: none;
+    }
+
+    .encouragement-display {
+        width: 100vw;
+        text-align: center;
+        left: 50%;
+        transform: translate(-50%, -50%) skewX(-10deg);
+    }
+    
+    .encouragement-display.level-1 { font-size: 1.8rem; }
+    .encouragement-display.level-2 { font-size: 2.0rem; }
+    .encouragement-display.level-3 { font-size: 2.2rem; }
+    .encouragement-display.level-4 { font-size: 2.5rem; }
+    .encouragement-display.level-5 { font-size: 2.8rem; }
 }

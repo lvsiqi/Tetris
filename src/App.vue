@@ -16,7 +16,9 @@
         </div>
       </Transition>
       <!-- 分数鼓励提示 -->
-      <div v-if="showEncouragement" class="encouragement-display">
+      <div v-if="showEncouragement" 
+           class="encouragement-display"
+           :class="`level-${encouragementLevel}`">
         {{ encouragementText }}
       </div>
       <div v-if="isPaused" id="pause-overlay">
@@ -204,7 +206,7 @@ const {
   leaderboard, showLeaderboard, toggleLeaderboard,
   showModal, modalTitle, finalScore, showForm, showSubmitBtn, showRestartBtn,
   playerName, playerMsg, isSubmitting, submitBtnText,
-  encouragementText, showEncouragement,
+  encouragementText, showEncouragement, encouragementLevel,
   handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
   startMobileAction, stopMobileAction,
   getRankByScore
