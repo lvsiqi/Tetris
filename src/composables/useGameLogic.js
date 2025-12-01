@@ -65,6 +65,16 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   let touchInterval = null
   let touchTimeout = null
 
+  // 自定义输入处理 (DAS/ARR)
+  const DAS = 130 // Delayed Auto Shift (ms) - 初始延迟
+  const ARR = 25  // Auto Repeat Rate (ms) - 重复间隔
+  const keyState = {
+    37: { pressed: false, timer: 0, lastActive: 0 }, // Left
+    39: { pressed: false, timer: 0, lastActive: 0 }, // Right
+    40: { pressed: false, timer: 0, lastActive: 0 }  // Down
+  }
+  let inputAnimationFrameId = null
+
   // 初始化
   onMounted(() => {
     initUser()
@@ -119,11 +129,50 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     })
 
     window.addEventListener('keydown', handleKeydown)
+    window.addEventListener('keyup', handleKeyup)
+    inputAnimationFrameId = requestAnimationFrame(inputLoop)
   })
 
   onUnmounted(() => {
     window.removeEventListener('keydown', handleKeydown)
+    window.removeEventListener('keyup', handleKeyup)
+    if (inputAnimationFrameId) cancelAnimationFrame(inputAnimationFrameId)
   })
+
+  function inputLoop(time) {
+    if (!engine || engine.isPaused || engine.isGameOver) {
+      inputAnimationFrameId = requestAnimationFrame(inputLoop)
+      return
+    }
+
+    const processKey = (code, action) => {
+      const key = keyState[code]
+      if (key.pressed) {
+        const now = performance.now()
+        if (now - key.timer > DAS) {
+          if (now - key.lastActive > ARR) {
+            action()
+            key.lastActive = now
+          }
+        }
+      }
+    }
+
+    // 处理左右移动
+    if (keyState[37].pressed && keyState[39].pressed) {
+      // 如果同时按下，优先处理最后按下的（简单的 Last Input Priority 近似）
+      if (keyState[37].timer > keyState[39].timer) processKey(37, () => engine.move(-1))
+      else processKey(39, () => engine.move(1))
+    } else {
+      processKey(37, () => engine.move(-1))
+      processKey(39, () => engine.move(1))
+    }
+
+    // 处理软降
+    processKey(40, () => engine.drop(true))
+
+    inputAnimationFrameId = requestAnimationFrame(inputLoop)
+  }
 
   async function refreshLeaderboard() {
     leaderboard.value = await getLeaderboard()
@@ -203,14 +252,32 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     }
 
     if (engine.isPaused || engine.isGameOver) return
+    if (e.repeat) return // 忽略系统自动重复，使用自定义 inputLoop
 
-    if (e.keyCode === 37) engine.move(-1)
-    else if (e.keyCode === 39) engine.move(1)
-    else if (e.keyCode === 40) engine.drop(true)
-    else if (e.keyCode === 38 || e.keyCode === 88) engine.rotate(1) // Up or X (CW)
-    else if (e.keyCode === 90) engine.rotate(-1) // Z (CCW)
-    else if (e.keyCode === 32) engine.hardDrop()
-    else if (e.keyCode === 67 || e.keyCode === 16) engine.hold() // C or Shift
+    const code = e.keyCode
+
+    // 瞬时动作 (旋转、硬降、暂存)
+    if (code === 38 || code === 88) engine.rotate(1) // Up or X (CW)
+    else if (code === 90) engine.rotate(-1) // Z (CCW)
+    else if (code === 32) engine.hardDrop()
+    else if (code === 67 || code === 16) engine.hold() // C or Shift
+    
+    // 持续动作 (左右移动、软降) - 记录状态并立即触发一次
+    if (keyState[code]) {
+      keyState[code].pressed = true
+      keyState[code].timer = performance.now()
+      keyState[code].lastActive = performance.now()
+      
+      if (code === 37) engine.move(-1)
+      else if (code === 39) engine.move(1)
+      else if (code === 40) engine.drop(true)
+    }
+  }
+
+  function handleKeyup(e) {
+    if (keyState[e.keyCode]) {
+      keyState[e.keyCode].pressed = false
+    }
   }
 
   async function handleGameOver(scoreVal) {
@@ -324,11 +391,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     performAction(action)
     if (action === 'hardDrop' || action === 'hold') return
     stopMobileAction()
+    
+    // 使用与键盘一致的 DAS/ARR 参数
     touchTimeout = setTimeout(() => {
       touchInterval = setInterval(() => {
         performAction(action)
-      }, 80)
-    }, 200)
+      }, ARR) // 25ms
+    }, DAS) // 130ms
   }
 
   function stopMobileAction() {
