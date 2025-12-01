@@ -998,23 +998,39 @@ export class TetrisEngine {
 
     merge(arena, player) {
         const bombs = []
+        let isOffScreen = false
+
         player.matrix.forEach((row, y) => {
             row.forEach((value, x) => {
                 if (value !== 0) {
-                    arena[y + player.y][x + player.x] = value
-                    if (value === 8) {
-                        bombs.push({x: x + player.x, y: y + player.y})
+                    const boardY = y + player.y
+                    const boardX = x + player.x
+
+                    // 严格检查边界，防止数组越界报错
+                    if (boardY >= 0 && boardY < ROWS && boardX >= 0 && boardX < COLS) {
+                        arena[boardY][boardX] = value
+                        if (value === 8) {
+                            bombs.push({x: boardX, y: boardY})
+                        }
+                        
+                        // 添加锁定特效
+                        this.lockEffects.push({
+                            x: boardX,
+                            y: boardY,
+                            life: 1.0 // 初始生命值
+                        })
+                    } else if (boardY < 0) {
+                        // 溢出屏幕上方，标记为游戏结束
+                        isOffScreen = true
                     }
-                    
-                    // 添加锁定特效
-                    this.lockEffects.push({
-                        x: x + player.x,
-                        y: y + player.y,
-                        life: 1.0 // 初始生命值
-                    })
                 }
             })
         })
+        
+        if (isOffScreen) {
+            this.gameOver()
+            return
+        }
         
         if (bombs.length > 0) {
             this.triggerExplosion(bombs)
