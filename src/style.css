@@ -14,6 +14,7 @@
     padding: 0;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     touch-action: manipulation; /* 防止双击放大 */
+    -webkit-tap-highlight-color: transparent; /* 移除点击高亮 */
 }
 
 body {
@@ -23,6 +24,16 @@ body {
     justify-content: center;
     align-items: center;
     min-height: 100vh;
+    /* 禁止长按菜单和文本选择 */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* 允许输入框选择文本 */
+input, textarea {
+    -webkit-user-select: text;
+    user-select: text;
 }
 
 .container {

@@ -159,12 +159,25 @@
   </div>
 </template>
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useGameLogic } from './composables/useGameLogic'
 
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
 const holdCanvas = ref(null)
+
+// 禁止右键菜单（防止移动端长按弹出菜单）
+const preventContextMenu = (e) => {
+  e.preventDefault()
+}
+
+onMounted(() => {
+  document.addEventListener('contextmenu', preventContextMenu)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('contextmenu', preventContextMenu)
+})
 
 const {
   score, lines, level, combo, isPaused, startBtnText,

@@ -412,7 +412,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   }
 
   function performAction(action) {
-    if (!engine || engine.isGameOver) return
+    // 增加检查：如果引擎不存在、游戏结束、暂停中、或者当前没有方块（游戏未开始），则不执行操作
+    if (!engine || engine.isGameOver || engine.isPaused || !engine.currentPiece) return
+    
     if (navigator.vibrate) navigator.vibrate(10)
     switch(action) {
       case 'left': engine.move(-1); break;
