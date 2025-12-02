@@ -76,15 +76,34 @@ export class ParticleSystem {
 
     createConfetti() {
         // 简单的庆祝彩带
-        for (let i = 0; i < 50; i++) {
+        const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff', '#ffffff'];
+        
+        // 增加数量：70 -> 80
+        for (let i = 0; i < 80; i++) {
             const p = this.particlePool.get()
+            
+            // 从屏幕上方随机位置落下
             p.x = Math.random() * (COLS * BLOCK_SIZE)
-            p.y = 0
-            p.vx = (Math.random() - 0.5) * 5
-            p.vy = Math.random() * 5 + 2
-            p.life = 2.0
-            p.color = `hsl(${Math.random() * 360}, 100%, 50%)`
-            p.size = Math.random() * 4 + 2
+            // 初始位置调整：在游戏区域顶部的 10% 范围内随机生成
+            // 确保完全在屏幕内 (y > 0)，且靠近顶部
+            p.y = Math.random() * (ROWS * BLOCK_SIZE * 0.1);
+            
+            p.vx = (Math.random() - 0.5) * 2; // 增加一点初始水平随机速度
+            p.vy = Math.random() * 4 + 6; // 基础下落速度增加，让飘落更快
+            
+            p.life = 4.0 
+            
+            p.color = colors[Math.floor(Math.random() * colors.length)];
+            p.size = Math.random() * 4 + 6 
+            
+            // 3D 翻转与摆动属性 - 增加随机性
+            p.tilt = Math.floor(Math.random() * 10) - 10;
+            p.tiltAngleIncremental = (Math.random() * 0.07) + 0.03; // 摆动速度
+            p.tiltAngle = Math.random() * Math.PI; // 随机初始相位，防止同步摆动
+            
+            // 新增：独立的摆动幅度，有的摆得大，有的摆得小
+            p.swayAmplitude = Math.random() * 3 + 1; 
+            
             p.type = 'confetti' // 标记类型
             
             this.particles.push(p)
@@ -138,11 +157,27 @@ export class ParticleSystem {
             const p = this.particles[i]
             
             if (p.type === 'confetti') {
-                // 彩带：低重力，飘落效果
-                p.x += p.vx + Math.sin(p.y * 0.05) * 2
-                p.y += p.vy
-                p.vy += 0.05 // 极低重力
-                p.life -= 0.01 // 寿命更长
+                // 彩带：模拟空气动力学
+                p.tiltAngle += p.tiltAngleIncremental;
+                
+                // 物理运动：
+                // 1. 垂直下落：速度随摆动角度变化，模拟纸片切风时的阻力变化
+                // 当纸片水平时(cos接近0)，阻力大下落慢；垂直时(cos接近1)，阻力小下落快
+                const airResistance = Math.abs(Math.cos(p.tiltAngle));
+                p.y += (1 + airResistance + p.vy) * 0.7; 
+                
+                // 2. 水平摆动：使用独立的摆动幅度
+                // 叠加一个缓慢的随机漂移
+                p.x += Math.sin(p.tiltAngle) * (p.swayAmplitude || 2) + p.vx;
+
+                // 3. 阻力衰减初始水平速度
+                p.vx *= 0.98;
+
+                // 简单的边界检查，防止飘出太远
+                if (p.x > COLS * BLOCK_SIZE + 20) p.x = -20;
+                if (p.x < -20) p.x = COLS * BLOCK_SIZE + 20;
+
+                p.life -= 0.01 
             } else {
                 // 普通粒子：正常物理
                 p.x += p.vx
@@ -230,13 +265,19 @@ export class ParticleSystem {
             
             // 保存当前状态以便进行变换
             ctx.save()
-            ctx.translate(p.x, p.y)
             
             if (p.type === 'confetti') {
-                // 彩带：旋转的长条形
-                ctx.rotate(p.y * 0.1) 
-                ctx.fillRect(-size/2, -size/4, size, size/2)
+                // 彩带：模拟 3D 翻转
+                // 长条形：长度固定，宽度随旋转变化 (绕长轴旋转)
+                const length = p.size;
+                const width = (p.size * 0.3) * Math.abs(Math.cos(p.tiltAngle)); 
+                
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.tiltAngle); // 整体旋转
+                
+                ctx.fillRect(-width / 2, -length / 2, width, length);
             } else {
+                ctx.translate(p.x, p.y)
                 // 普通粒子：旋转的方块
                 ctx.rotate(p.life * 10) 
                 ctx.fillRect(-size/2, -size/2, size, size)
