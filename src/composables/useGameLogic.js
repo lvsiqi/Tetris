@@ -193,7 +193,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     }
 
     // 处理软降
-    processKey(40, () => engine.drop(true))
+    // 优化：保留 DAS (130ms) 以便支持点按微调，但触发长按后忽略 ARR，每帧执行实现高速软降 (约 60Hz)
+    if (keyState[40].pressed) {
+      if (performance.now() - keyState[40].timer > DAS) {
+        engine.drop(true)
+      }
+    }
 
     inputAnimationFrameId = requestAnimationFrame(inputLoop)
   }
@@ -430,9 +435,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     
     // 使用与键盘一致的 DAS/ARR 参数
     touchTimeout = setTimeout(() => {
+      // 软降使用更快的频率 (约60Hz)，其他保持 ARR
+      const interval = action === 'drop' ? 16 : ARR
       touchInterval = setInterval(() => {
         performAction(action)
-      }, ARR) // 25ms
+      }, interval)
     }, DAS) // 130ms
   }
 
