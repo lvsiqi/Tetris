@@ -65,6 +65,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   // 移动端控制逻辑
   let touchInterval = null
   let touchTimeout = null
+  let mobileRafId = null
 
   // 自定义输入处理 (DAS/ARR)
   const DAS = 130 // Delayed Auto Shift (ms) - 初始延迟
@@ -435,11 +436,19 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     
     // 使用与键盘一致的 DAS/ARR 参数
     touchTimeout = setTimeout(() => {
-      // 软降使用更快的频率 (约60Hz)，其他保持 ARR
-      const interval = action === 'drop' ? 16 : ARR
-      touchInterval = setInterval(() => {
-        performAction(action)
-      }, interval)
+      if (action === 'drop') {
+        // 软降：使用 requestAnimationFrame 实现每帧执行 (最快速度，与键盘逻辑一致)
+        const loop = () => {
+          performAction(action)
+          mobileRafId = requestAnimationFrame(loop)
+        }
+        loop()
+      } else {
+        // 其他操作 (移动)：保持 ARR 节奏
+        touchInterval = setInterval(() => {
+          performAction(action)
+        }, ARR)
+      }
     }, DAS) // 130ms
   }
 
@@ -451,6 +460,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     if (touchInterval) {
       clearInterval(touchInterval)
       touchInterval = null
+    }
+    if (mobileRafId) {
+      cancelAnimationFrame(mobileRafId)
+      mobileRafId = null
     }
   }
 
