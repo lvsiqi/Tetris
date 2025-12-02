@@ -121,7 +121,7 @@ export class TetrisRenderer {
         ghost.y--
 
         this.ctx.save()
-        this.ctx.globalAlpha = 0.2
+        this.ctx.globalAlpha = 0.4
         this.drawMatrix(this.ctx, ghost.matrix, { x: ghost.x, y: ghost.y })
         this.ctx.restore()
     }
