@@ -195,11 +195,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     // 处理软降
     processKey(40, () => engine.drop(true))
 
-    // 处理旋转 (长按持续旋转)
-    processKey(38, () => engine.rotate(1))
-    processKey(88, () => engine.rotate(1))
-    processKey(90, () => engine.rotate(-1))
-
     inputAnimationFrameId = requestAnimationFrame(inputLoop)
   }
 
@@ -427,7 +422,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   function startMobileAction(action) {
     if (!engine || engine.isGameOver) return
     performAction(action)
-    if (action === 'hardDrop' || action === 'hold') return
+    
+    // 瞬时动作或旋转动作，不启用自动重复 (DAS/ARR)
+    if (action === 'hardDrop' || action === 'hold' || action.includes('rotate')) return
+    
     stopMobileAction()
     
     // 使用与键盘一致的 DAS/ARR 参数
