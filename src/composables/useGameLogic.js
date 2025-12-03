@@ -1,5 +1,6 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { TetrisEngine } from '../game/TetrisEngine'
+import { DAS, ARR } from '../game/constants'
 import { initUser, checkUsername, createUser, updateUser, getLeaderboard, getCurrentUser } from '../api/userScore'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
@@ -68,8 +69,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   let mobileRafId = null
 
   // 自定义输入处理 (DAS/ARR)
-  const DAS = 130 // Delayed Auto Shift (ms) - 初始延迟
-  const ARR = 25  // Auto Repeat Rate (ms) - 重复间隔
+  // DAS/ARR constants imported from game/constants.js
   const keyState = {
     37: { pressed: false, timer: 0, lastActive: 0 }, // Left
     39: { pressed: false, timer: 0, lastActive: 0 }, // Right

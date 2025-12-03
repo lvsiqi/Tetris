@@ -1,4 +1,3 @@
-
 export const COLS = 10
 export const ROWS = 22
 export const BLOCK_SIZE = 30
@@ -27,6 +26,14 @@ export const SHAPES = [
     [[7, 7, 0], [0, 7, 7], [0, 0, 0]], // Z
     [[8]] // Bomb
 ]
+
+// Game Configuration
+export const LOCK_DELAY_MS = 500
+export const DEFAULT_DROP_INTERVAL = 1000
+export const FPS = 60
+export const DAS = 130
+export const ARR = 25
+export const MAX_LOCK_RESETS = 15
 
 // SRS Wall Kick Data (Standard)
 // Adapted for Y-Down coordinate system (Y values inverted from standard SRS)

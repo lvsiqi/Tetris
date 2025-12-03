@@ -39,8 +39,8 @@ export class TetrisRenderer {
     }
 
     render(game, particleSystem) {
-        // 1. 如果静态层脏了，或者有炸弹(需要闪烁动画)，重绘静态层
-        if (this.isDirty || this.hasBombs) {
+        // 1. 仅当静态层脏了才重绘 (炸弹不再导致重绘)
+        if (this.isDirty) {
             this.renderStaticLayer(game.board)
             this.isDirty = false
         }
@@ -50,6 +50,10 @@ export class TetrisRenderer {
 
         // 3. 绘制静态层到主画布
         this.ctx.drawImage(this.staticCanvas, 0, 0)
+
+        // 3.5 绘制炸弹 (动态闪烁效果，独立于静态层)
+        // 仅绘制 board 中的炸弹 (type === 8)
+        this.drawMatrix(this.ctx, game.board, { x: 0, y: 0 }, BLOCK_SIZE, (val) => val === 8)
 
         // 4. 绘制动态元素 (当前方块、幽灵方块)
         if (game.currentPiece) {
@@ -73,17 +77,27 @@ export class TetrisRenderer {
     renderStaticLayer(board) {
         this.staticCtx.clearRect(0, 0, this.staticCanvas.width, this.staticCanvas.height)
         
-        // Check for bombs to enable continuous rendering
-        this.hasBombs = board.some(row => row.includes(8))
-
-        // 绘制已锁定的方块
-        this.drawMatrix(this.staticCtx, board, { x: 0, y: 0 })
+        // 绘制已锁定的方块，但跳过炸弹 (type 8)
+        // 炸弹由主循环每一帧单独绘制以实现动画效果
+        this.drawMatrix(this.staticCtx, board, { x: 0, y: 0 }, BLOCK_SIZE, (val) => val !== 8)
     }
 
-    drawMatrix(ctx, matrix, offset, blockSize = BLOCK_SIZE) {
+    // 增量绘制：仅将新锁定的方块绘制到静态层，避免全量重绘
+    drawStaticPiece(piece) {
+        this.drawMatrix(this.staticCtx, piece.matrix, { x: piece.x, y: piece.y }, BLOCK_SIZE, (val) => val !== 8)
+    }
+
+    drawMatrix(ctx, matrix, offset, blockSize = BLOCK_SIZE, filter = null) {
+        // 提取公共样式设置，减少循环内的状态切换开销
+        ctx.lineWidth = 2
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
+
         matrix.forEach((row, y) => {
             row.forEach((value, x) => {
                 if (value !== 0) {
+                    // 如果提供了过滤器且不满足条件，则跳过
+                    if (filter && !filter(value)) return
+
                     // 绘制方块
                     if (value === 8) {
                         const time = Date.now()
@@ -92,37 +106,25 @@ export class TetrisRenderer {
                         ctx.fillStyle = COLORS[value] || '#ffffff'
                     }
 
-                    ctx.fillRect(
-                        (x + offset.x) * blockSize,
-                        (y + offset.y) * blockSize,
-                        blockSize,
-                        blockSize
-                    )
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+
+                    ctx.fillRect(px, py, blockSize, blockSize)
                     
                     // 绘制高光/阴影效果 (简单的斜面效果)
-                    ctx.lineWidth = 2
-                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
-                    ctx.strokeRect(
-                        (x + offset.x) * blockSize,
-                        (y + offset.y) * blockSize,
-                        blockSize,
-                        blockSize
-                    )
+                    ctx.strokeRect(px, py, blockSize, blockSize)
                 }
             })
         })
     }
 
     drawGhostPiece(game) {
-        const ghost = { ...game.currentPiece, y: game.currentPiece.y }
-        while (!game.collide(game.board, ghost)) {
-            ghost.y++
-        }
-        ghost.y--
+        // 优化：直接使用引擎计算好的 ghostY，避免重复计算
+        if (game.ghostY === undefined) return // 安全检查
 
         this.ctx.save()
         this.ctx.globalAlpha = 0.4
-        this.drawMatrix(this.ctx, ghost.matrix, { x: ghost.x, y: ghost.y })
+        this.drawMatrix(this.ctx, game.currentPiece.matrix, { x: game.currentPiece.x, y: game.ghostY })
         this.ctx.restore()
     }
 

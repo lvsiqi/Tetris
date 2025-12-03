@@ -2,7 +2,8 @@ import { SoundManager } from './SoundManager'
 import { ParticleSystem } from './ParticleSystem'
 import { TetrisRenderer } from './TetrisRenderer'
 import { 
-    COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, COLORS 
+    COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, COLORS,
+    LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS
 } from './constants'
 
 export class TetrisEngine {
@@ -34,22 +35,26 @@ export class TetrisEngine {
         this.b2b = false
         
         this.dropCounter = 0
-        this.dropInterval = 1000
+        this.dropInterval = DEFAULT_DROP_INTERVAL
         this.lockDelayCounter = 0
         
         // 游戏循环控制
         this.lastTime = 0
         this.accumulator = 0
-        this.timeStep = 1000 / 60 // 60 FPS Logic Update
+        this.timeStep = 1000 / FPS // 60 FPS Logic Update
         this.isPaused = false
         this.isGameOver = false
         this.animationId = null
         
+        this.ghostY = 0 // 缓存幽灵方块 Y 坐标
+
         this.resetBoard()
-        this.nextPiece = this.createPiece()
+        this.nextPiece = null
+        this.currentPiece = null
+        this.ghostY = 0
         
         // 初始渲染
-        this.renderer.drawNextPiece(this.nextPiece)
+        this.renderer.drawNextPiece(null)
         this.renderer.render(this, this.particleSystem)
     }
 
@@ -75,7 +80,7 @@ export class TetrisEngine {
         this.lines = 0
         this.level = 1
         this.combo = 0
-        this.dropInterval = 1000
+        this.dropInterval = DEFAULT_DROP_INTERVAL
         this.isPaused = false
         this.isGameOver = false
         
@@ -88,6 +93,7 @@ export class TetrisEngine {
         
         this.currentPiece = this.nextPiece || this.createPiece()
         this.nextPiece = this.createPiece()
+        this.updateGhost() // 更新幽灵方块
         this.renderer.drawNextPiece(this.nextPiece)
         
         this.lastTime = performance.now()
@@ -186,7 +192,7 @@ export class TetrisEngine {
 
         if (this.isLanded()) {
             this.lockDelayCounter += dt
-            if (this.lockDelayCounter > 500) {
+            if (this.lockDelayCounter > LOCK_DELAY_MS) {
                 this.drop(false, true)
             }
         } else {
@@ -194,13 +200,17 @@ export class TetrisEngine {
         }
     }
 
-
-
-
-
-
-
-
+    // 计算并更新幽灵方块位置
+    updateGhost() {
+        if (!this.currentPiece) return
+        
+        // 从当前位置开始向下探测
+        let dy = 0
+        while (!this.collide(this.board, this.currentPiece, 0, dy + 1)) {
+            dy++
+        }
+        this.ghostY = this.currentPiece.y + dy
+    }
 
     drop(isUserAction = false, forceLock = false) {
         this.currentPiece.y++
@@ -209,9 +219,9 @@ export class TetrisEngine {
             
             // 只有在以下情况才锁定：
             // 1. 强制锁定 (forceLock) - 如硬降
-            // 2. 锁定延迟超时 (lockDelayCounter > 500)
+            // 2. 锁定延迟超时 (lockDelayCounter > LOCK_DELAY_MS)
             // 注意：软降 (isUserAction) 不再直接锁定，允许滑动 (Standard Rule)
-            if (forceLock || this.lockDelayCounter > 500) {
+            if (forceLock || this.lockDelayCounter > LOCK_DELAY_MS) {
                 // Check Spins before merge (must be done before piece is added to board)
                 let spinLabel = null
                 if (this.lastMoveWasRotate) {
@@ -230,6 +240,7 @@ export class TetrisEngine {
                 this.arenaSweep(spinLabel)
                 this.currentPiece = this.nextPiece
                 this.nextPiece = this.createPiece()
+                this.updateGhost() // 新方块生成，更新幽灵方块
                 this.canHold = true
                 this.lastMoveWasRotate = false
                 this.lockDelayCounter = 0 // 重置锁定延迟
@@ -255,8 +266,8 @@ export class TetrisEngine {
                 }
             }
             
-            const ghost = { ...this.currentPiece, y: this.currentPiece.y + 1 }
-            const isLanded = this.collide(this.board, ghost)
+            // 优化：使用 collide 检测下方碰撞，避免创建 ghost 对象
+            const isLanded = this.collide(this.board, this.currentPiece, 0, 1)
 
             if (isUserAction) {
                 if (isLanded) {
@@ -346,12 +357,7 @@ export class TetrisEngine {
         if (!this.lastMoveWasRotate) return false
 
         return moves.every(dir => {
-            const testPiece = {
-                ...this.currentPiece,
-                x: this.currentPiece.x + dir.x,
-                y: this.currentPiece.y + dir.y
-            }
-            return this.collide(this.board, testPiece)
+            return this.collide(this.board, this.currentPiece, dir.x, dir.y)
         })
     }
 
@@ -540,25 +546,24 @@ export class TetrisEngine {
         this.currentPiece.lockResetCount = 0
         this.currentPiece.lowestY = 0
         
+        this.updateGhost() // Hold 改变了当前方块，更新幽灵方块
+        
         this.canHold = false
         this.dropCounter = 0
     }
 
     hardDrop() {
-        let moved = false
-        while (!this.collide(this.board, this.currentPiece)) {
-            this.currentPiece.y++
-            moved = true
+        // 优化：直接使用计算好的 ghostY
+        if (this.ghostY > this.currentPiece.y) {
+            this.currentPiece.y = this.ghostY
+            this.lastMoveWasRotate = false
         }
-        this.currentPiece.y--
-        if (moved) this.lastMoveWasRotate = false
         this.drop(false, true) // 强制锁定
     }
 
     isLanded() {
         if (!this.currentPiece) return false
-        const ghost = { ...this.currentPiece, y: this.currentPiece.y + 1 }
-        return this.collide(this.board, ghost)
+        return this.collide(this.board, this.currentPiece, 0, 1)
     }
 
     move(dir) {
@@ -569,13 +574,14 @@ export class TetrisEngine {
         } else {
             this.sound.move()
             this.lastMoveWasRotate = false
+            this.updateGhost() // 移动成功，更新幽灵方块
             
             // Standard Lock Delay Rule:
             // Only reset timer if landed AND under limit (approx 15 moves)
             if (this.isLanded()) {
                 if (!wasLanded) this.sound.land() // 移动导致触底，播放音效
                 
-                if ((this.currentPiece.lockResetCount || 0) < 15) {
+                if ((this.currentPiece.lockResetCount || 0) < MAX_LOCK_RESETS) {
                     this.lockDelayCounter = 0 // 重置锁定延迟
                     this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
                 }
@@ -621,12 +627,13 @@ export class TetrisEngine {
                 this.currentPiece.lastKickIndex = kickIndex // Record kick index for T-Spin Mini detection
                 this.sound.rotate()
                 this.lastMoveWasRotate = true
+                this.updateGhost() // 旋转成功，更新幽灵方块
                 
                 // Standard Lock Delay Rule
                 if (this.isLanded()) {
                     if (!wasLanded) this.sound.land() // 旋转导致触底，播放音效
 
-                    if ((this.currentPiece.lockResetCount || 0) < 15) {
+                    if ((this.currentPiece.lockResetCount || 0) < MAX_LOCK_RESETS) {
                         this.lockDelayCounter = 0 // 重置锁定延迟
                         this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
                     }
@@ -651,13 +658,16 @@ export class TetrisEngine {
         }
     }
 
-    collide(arena, player) {
-        const [m, o] = [player.matrix, player]
+    collide(arena, player, offsetX = 0, offsetY = 0) {
+        const m = player.matrix
+        const px = player.x + offsetX
+        const py = player.y + offsetY
+        
         for (let y = 0; y < m.length; ++y) {
             for (let x = 0; x < m[y].length; ++x) {
                 if (m[y][x] !== 0) {
-                    const ny = y + o.y
-                    const nx = x + o.x
+                    const ny = y + py
+                    const nx = x + px
                     
                     // 1. 底部越界检查
                     if (ny >= ROWS) return true
@@ -705,8 +715,9 @@ export class TetrisEngine {
             return
         }
         
-        // Mark renderer dirty because board changed
-        this.renderer.markDirty()
+        // 优化：使用增量绘制代替全量重绘
+        // 只有当发生消行或炸弹爆炸时（由 arenaSweep 或 triggerExplosion 处理），才需要全量重绘
+        this.renderer.drawStaticPiece(player)
         
         if (bombs.length > 0) {
             this.triggerExplosion(bombs)
@@ -731,8 +742,6 @@ export class TetrisEngine {
         })
         this.renderer.markDirty()
     }
-
-
 
     gameOver() {
         this.isGameOver = true
