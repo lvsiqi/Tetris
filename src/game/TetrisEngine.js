@@ -2,7 +2,7 @@ import { SoundManager } from './SoundManager'
 import { ParticleSystem } from './ParticleSystem'
 import { TetrisRenderer } from './TetrisRenderer'
 import { 
-    COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, COLORS,
+    COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, KICKS_180, COLORS,
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS
 } from './constants'
 
@@ -27,6 +27,7 @@ export class TetrisEngine {
         this.holdPiece = null
         this.canHold = true
         this.lastMoveWasRotate = false
+        this.lastMoveWasRotate180 = false
         
         this.score = 0
         this.lines = 0
@@ -315,6 +316,9 @@ export class TetrisEngine {
         if (occupied < 3) return false
 
         // Determine if it's a Mini T-Spin
+        // 180 Spin Rule: Any 180 spin that fits is a proper T-Spin (never Mini)
+        if (this.lastMoveWasRotate180) return 't-spin'
+
         // Standard Rule:
         // If the 5th kick (index 4) was used, it's a proper T-Spin (not Mini)
         if (this.currentPiece.lastKickIndex === 4) return 't-spin'
@@ -557,6 +561,7 @@ export class TetrisEngine {
         if (this.ghostY > this.currentPiece.y) {
             this.currentPiece.y = this.ghostY
             this.lastMoveWasRotate = false
+            this.lastMoveWasRotate180 = false
         }
         this.drop(false, true) // 强制锁定
     }
@@ -574,6 +579,7 @@ export class TetrisEngine {
         } else {
             this.sound.move()
             this.lastMoveWasRotate = false
+            this.lastMoveWasRotate180 = false
             this.updateGhost() // 移动成功，更新幽灵方块
             
             // Standard Lock Delay Rule:
@@ -602,7 +608,10 @@ export class TetrisEngine {
         this.rotateMatrix(clone.matrix, dir)
         
         let kicks = null
-        if (p.type === 1) { // I
+        if (dir === 2) {
+            // 180 Rotate Kicks
+            kicks = KICKS_180[`${p.rotation}-${newRotation}`]
+        } else if (p.type === 1) { // I
             kicks = I_KICKS[`${p.rotation}-${newRotation}`]
         } else if (p.type === 4 || p.type === 8) {
             // O and Bomb: No kicks, just (0,0)
@@ -627,6 +636,7 @@ export class TetrisEngine {
                 this.currentPiece.lastKickIndex = kickIndex // Record kick index for T-Spin Mini detection
                 this.sound.rotate()
                 this.lastMoveWasRotate = true
+                this.lastMoveWasRotate180 = (dir === 2)
                 this.updateGhost() // 旋转成功，更新幽灵方块
                 
                 // Standard Lock Delay Rule
@@ -646,6 +656,13 @@ export class TetrisEngine {
     }
 
     rotateMatrix(matrix, dir = 1) {
+        if (dir === 2) {
+            // 180 degree rotation: Flip both horizontally and vertically
+            matrix.reverse()
+            matrix.forEach(row => row.reverse())
+            return
+        }
+        
         for (let y = 0; y < matrix.length; ++y) {
             for (let x = 0; x < y; ++x) {
                 [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]]

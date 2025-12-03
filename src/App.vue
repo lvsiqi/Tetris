@@ -58,6 +58,7 @@
         <p>← → : 移动</p>
         <p>↑ / X : 顺时针旋转</p>
         <p>Z : 逆时针旋转</p>
+        <p>A : 180度旋转</p>
         <p>↓ : 加速下落</p>
         <p>空格 : 直接落底</p>
         <p>C / Shift : 暂存</p>
@@ -154,11 +155,24 @@
           @touchend.prevent="stopMobileAction"
           @touchcancel.prevent="stopMobileAction"
         >→</button>
+        
+        <button class="btn-control rotate-180 left-side" 
+          @touchstart.prevent="startMobileAction('rotate180')" 
+          @touchend.prevent="stopMobileAction"
+          @touchcancel.prevent="stopMobileAction"
+        >↶</button>
+
         <button class="btn-control down" 
           @touchstart.prevent="startMobileAction('drop')" 
           @touchend.prevent="stopMobileAction"
           @touchcancel.prevent="stopMobileAction"
         >↓</button>
+
+        <button class="btn-control rotate-180 right-side" 
+          @touchstart.prevent="startMobileAction('rotate180')" 
+          @touchend.prevent="stopMobileAction"
+          @touchcancel.prevent="stopMobileAction"
+        >↷</button>
       </div>
       <div class="action-pad">
         <button class="btn-control hold" @touchstart.prevent="startMobileAction('hold')">⇄</button>

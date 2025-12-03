@@ -980,6 +980,20 @@ canvas {
         left: 60px; 
         border-radius: 0 0 6px 6px;
     }
+
+    .btn-control.rotate-180.left-side {
+        top: 120px;
+        left: 0;
+        border-radius: 0 0 0 6px;
+        font-size: 20px;
+    }
+
+    .btn-control.rotate-180.right-side {
+        top: 120px;
+        left: 120px;
+        border-radius: 0 0 6px 0;
+        font-size: 20px;
+    }
     
     /* Remove center filler */
     .d-pad::after {

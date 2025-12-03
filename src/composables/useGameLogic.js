@@ -76,7 +76,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     40: { pressed: false, timer: 0, lastActive: 0 }, // Down
     38: { pressed: false, timer: 0, lastActive: 0 }, // Up (Rotate CW)
     88: { pressed: false, timer: 0, lastActive: 0 }, // X (Rotate CW)
-    90: { pressed: false, timer: 0, lastActive: 0 }  // Z (Rotate CCW)
+    90: { pressed: false, timer: 0, lastActive: 0 }, // Z (Rotate CCW)
+    65: { pressed: false, timer: 0, lastActive: 0 }  // A (Rotate 180)
   }
   let inputAnimationFrameId = null
 
@@ -279,7 +280,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     if (showModal.value) return
     
     // Prevent default scrolling/browser actions for game keys
-    if ([32, 37, 38, 39, 40, 88, 90].includes(e.keyCode)) {
+    if ([32, 37, 38, 39, 40, 88, 90, 65].includes(e.keyCode)) {
       e.preventDefault()
     }
     
@@ -310,6 +311,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       else if (code === 40) engine.drop(true)
       else if (code === 38 || code === 88) engine.rotate(1)
       else if (code === 90) engine.rotate(-1)
+      else if (code === 65) engine.rotate(2)
     }
   }
 
@@ -478,6 +480,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       case 'rotate': engine.rotate(1); break;
       case 'rotateCW': engine.rotate(1); break;
       case 'rotateCCW': engine.rotate(-1); break;
+      case 'rotate180': engine.rotate(2); break;
       case 'drop': engine.drop(true); break;
       case 'hardDrop': engine.hardDrop(); break;
       case 'hold': engine.hold(); break;
