@@ -237,6 +237,10 @@ export class TetrisEngine {
                 }
                 
                 this.merge(this.board, this.currentPiece)
+                
+                // 如果 merge 导致游戏结束 (Lock Out)，立即停止
+                if (this.isGameOver) return
+
                 this.sound.drop()
                 this.arenaSweep(spinLabel)
                 this.currentPiece = this.nextPiece
@@ -273,7 +277,9 @@ export class TetrisEngine {
             if (isUserAction) {
                 if (isLanded) {
                     this.sound.land() // 软降触底播放音效
-                    this.drop(true) // 递归调用以锁定
+                    // 软降触底不应立即锁定，而是重置 dropCounter 并允许滑动
+                    // 只有硬降才强制锁定
+                    this.dropCounter = 0 
                 } else {
                     this.sound.move()
                 }
@@ -693,6 +699,7 @@ export class TetrisEngine {
                     if (nx < 0 || nx >= COLS) return true
                     
                     // 3. 堆叠碰撞检查 (忽略上方越界的情况，因为方块可以从上方进入)
+                    // 修复：确保 ny >= 0，防止访问负索引导致错误，但允许方块在屏幕上方存在
                     if (ny >= 0 && arena[ny][nx] !== 0) return true
                 }
             }
@@ -727,17 +734,17 @@ export class TetrisEngine {
             })
         })
         
-        if (isOffScreen) {
-            this.gameOver()
-            return
-        }
-        
         // 优化：使用增量绘制代替全量重绘
         // 只有当发生消行或炸弹爆炸时（由 arenaSweep 或 triggerExplosion 处理），才需要全量重绘
         this.renderer.drawStaticPiece(player)
         
         if (bombs.length > 0) {
             this.triggerExplosion(bombs)
+        }
+
+        if (isOffScreen) {
+            this.gameOver()
+            return
         }
     }
 

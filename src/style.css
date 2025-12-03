@@ -43,7 +43,7 @@ input, textarea {
     background-color: rgba(255, 255, 255, 0.05);
     border-radius: 15px;
     box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
-    /* align-items: flex-start; Removed to allow stretching */
+    align-items: flex-start; /* Prevent game area from stretching */
 }
 
 /* 游戏区域 */
@@ -310,6 +310,11 @@ canvas {
 .stat-item .value {
     font-weight: bold;
     color: #4ecca3;
+}
+
+.controls-box {
+    max-height: 220px;
+    overflow-y: auto;
 }
 
 .controls-box p {

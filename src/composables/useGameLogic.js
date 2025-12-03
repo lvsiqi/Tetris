@@ -1,6 +1,6 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { TetrisEngine } from '../game/TetrisEngine'
-import { DAS, ARR } from '../game/constants'
+import { InputManager } from '../game/InputManager'
 import { initUser, checkUsername, createUser, updateUser, getLeaderboard, getCurrentUser } from '../api/userScore'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
@@ -63,23 +63,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   const isSubmitting = ref(false)
   const submitBtnText = ref('保存记录')
 
-  // 移动端控制逻辑
-  let touchInterval = null
-  let touchTimeout = null
-  let mobileRafId = null
-
-  // 自定义输入处理 (DAS/ARR)
-  // DAS/ARR constants imported from game/constants.js
-  const keyState = {
-    37: { pressed: false, timer: 0, lastActive: 0 }, // Left
-    39: { pressed: false, timer: 0, lastActive: 0 }, // Right
-    40: { pressed: false, timer: 0, lastActive: 0 }, // Down
-    38: { pressed: false, timer: 0, lastActive: 0 }, // Up (Rotate CW)
-    88: { pressed: false, timer: 0, lastActive: 0 }, // X (Rotate CW)
-    90: { pressed: false, timer: 0, lastActive: 0 }, // Z (Rotate CCW)
-    65: { pressed: false, timer: 0, lastActive: 0 }  // A (Rotate 180)
-  }
-  let inputAnimationFrameId = null
+  let inputManager = null
 
   // 初始化
   onMounted(() => {
@@ -154,56 +138,19 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       }
     })
 
-    window.addEventListener('keydown', handleKeydown)
-    window.addEventListener('keyup', handleKeyup)
-    inputAnimationFrameId = requestAnimationFrame(inputLoop)
+    inputManager = new InputManager(engine, {
+      onPause: () => {
+        if (engine.isGameOver) return
+        isPaused.value = engine.pause()
+        startBtnText.value = isPaused.value ? '继续游戏' : '暂停游戏'
+      }
+    })
+    inputManager.attach()
   })
 
   onUnmounted(() => {
-    window.removeEventListener('keydown', handleKeydown)
-    window.removeEventListener('keyup', handleKeyup)
-    if (inputAnimationFrameId) cancelAnimationFrame(inputAnimationFrameId)
+    if (inputManager) inputManager.detach()
   })
-
-  function inputLoop(time) {
-    if (!engine || engine.isPaused || engine.isGameOver) {
-      inputAnimationFrameId = requestAnimationFrame(inputLoop)
-      return
-    }
-
-    const processKey = (code, action) => {
-      const key = keyState[code]
-      if (key.pressed) {
-        const now = performance.now()
-        if (now - key.timer > DAS) {
-          if (now - key.lastActive > ARR) {
-            action()
-            key.lastActive = now
-          }
-        }
-      }
-    }
-
-    // 处理左右移动
-    if (keyState[37].pressed && keyState[39].pressed) {
-      // 如果同时按下，优先处理最后按下的（简单的 Last Input Priority 近似）
-      if (keyState[37].timer > keyState[39].timer) processKey(37, () => engine.move(-1))
-      else processKey(39, () => engine.move(1))
-    } else {
-      processKey(37, () => engine.move(-1))
-      processKey(39, () => engine.move(1))
-    }
-
-    // 处理软降
-    // 优化：保留 DAS (130ms) 以便支持点按微调，但触发长按后忽略 ARR，每帧执行实现高速软降 (约 60Hz)
-    if (keyState[40].pressed) {
-      if (performance.now() - keyState[40].timer > DAS) {
-        engine.drop(true)
-      }
-    }
-
-    inputAnimationFrameId = requestAnimationFrame(inputLoop)
-  }
 
   async function refreshLeaderboard() {
     leaderboard.value = await getLeaderboard()
@@ -274,51 +221,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       }
     }
     return '新手上路'
-  }
-
-  function handleKeydown(e) {
-    if (showModal.value) return
-    
-    // Prevent default scrolling/browser actions for game keys
-    if ([32, 37, 38, 39, 40, 88, 90, 65].includes(e.keyCode)) {
-      e.preventDefault()
-    }
-    
-    if (e.keyCode === 80) { // P
-      if (engine.isGameOver) return
-      isPaused.value = engine.pause()
-      startBtnText.value = isPaused.value ? '继续游戏' : '暂停游戏'
-      return
-    }
-
-    if (engine.isPaused || engine.isGameOver) return
-    if (e.repeat) return // 忽略系统自动重复，使用自定义 inputLoop
-
-    const code = e.keyCode
-
-    // 瞬时动作 (硬降、暂存)
-    if (code === 32) engine.hardDrop()
-    else if (code === 67 || code === 16) engine.hold() // C or Shift
-    
-    // 持续动作 (移动、旋转、软降) - 记录状态并立即触发一次
-    if (keyState[code]) {
-      keyState[code].pressed = true
-      keyState[code].timer = performance.now()
-      keyState[code].lastActive = performance.now()
-      
-      if (code === 37) engine.move(-1)
-      else if (code === 39) engine.move(1)
-      else if (code === 40) engine.drop(true)
-      else if (code === 38 || code === 88) engine.rotate(1)
-      else if (code === 90) engine.rotate(-1)
-      else if (code === 65) engine.rotate(2)
-    }
-  }
-
-  function handleKeyup(e) {
-    if (keyState[e.keyCode]) {
-      keyState[e.keyCode].pressed = false
-    }
   }
 
   async function handleGameOver(scoreVal) {
@@ -428,63 +330,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   }
 
   function startMobileAction(action) {
-    if (!engine || engine.isGameOver) return
-    performAction(action)
-    
-    // 瞬时动作或旋转动作，不启用自动重复 (DAS/ARR)
-    if (action === 'hardDrop' || action === 'hold' || action.includes('rotate')) return
-    
-    stopMobileAction()
-    
-    // 使用与键盘一致的 DAS/ARR 参数
-    touchTimeout = setTimeout(() => {
-      if (action === 'drop') {
-        // 软降：使用 requestAnimationFrame 实现每帧执行 (最快速度，与键盘逻辑一致)
-        const loop = () => {
-          performAction(action)
-          mobileRafId = requestAnimationFrame(loop)
-        }
-        loop()
-      } else {
-        // 其他操作 (移动)：保持 ARR 节奏
-        touchInterval = setInterval(() => {
-          performAction(action)
-        }, ARR)
-      }
-    }, DAS) // 130ms
+    if (inputManager) inputManager.startMobileAction(action)
   }
 
   function stopMobileAction() {
-    if (touchTimeout) {
-      clearTimeout(touchTimeout)
-      touchTimeout = null
-    }
-    if (touchInterval) {
-      clearInterval(touchInterval)
-      touchInterval = null
-    }
-    if (mobileRafId) {
-      cancelAnimationFrame(mobileRafId)
-      mobileRafId = null
-    }
-  }
-
-  function performAction(action) {
-    // 增加检查：如果引擎不存在、游戏结束、暂停中、或者当前没有方块（游戏未开始），则不执行操作
-    if (!engine || engine.isGameOver || engine.isPaused || !engine.currentPiece) return
-    
-    if (navigator.vibrate) navigator.vibrate(10)
-    switch(action) {
-      case 'left': engine.move(-1); break;
-      case 'right': engine.move(1); break;
-      case 'rotate': engine.rotate(1); break;
-      case 'rotateCW': engine.rotate(1); break;
-      case 'rotateCCW': engine.rotate(-1); break;
-      case 'rotate180': engine.rotate(2); break;
-      case 'drop': engine.drop(true); break;
-      case 'hardDrop': engine.hardDrop(); break;
-      case 'hold': engine.hold(); break;
-    }
+    if (inputManager) inputManager.stopMobileAction()
   }
 
   return {
