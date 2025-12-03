@@ -2,32 +2,11 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { TetrisEngine } from '../game/TetrisEngine'
 import { InputManager } from '../game/InputManager'
 import { initUser, checkUsername, createUser, updateUser, getLeaderboard, getCurrentUser } from '../api/userScore'
+import { SCORE_MILESTONES } from '../game/gameConfig'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   // --- 分数鼓励配置 ---
-  const SCORE_MILESTONES = [
-    { score: 100, text: '初出茅庐' },
-    { score: 300, text: '菜鸟上路' },
-    { score: 600, text: '牛刀小试' },
-    { score: 1000, text: '得心应手' },
-    { score: 1500, text: '渐入佳境' },
-    { score: 2000, text: '新锐之秀' },
-    { score: 3000, text: '驾轻就熟' },
-    { score: 4000, text: '炉火纯青' },
-    { score: 5000, text: '小有名气' },
-    { score: 7000, text: '一方豪杰' },
-    { score: 10000, text: '登堂入室' },
-    { score: 15000, text: '独当一面' },
-    { score: 20000, text: '名动一方' },
-    { score: 30000, text: '威震八方' },
-    { score: 40000, text: '名动天下' },
-    { score: 50000, text: '一代宗师' },
-    { score: 60000, text: '登封造极' },
-    { score: 70000, text: '震古烁今' },
-    { score: 80000, text: '绝世高手' },
-    { score: 90000, text: '独孤求败' },
-    { score: 100000, text: '不朽传奇' }
-  ]
+  // Moved to gameConfig.js
 
   let engine = null
 

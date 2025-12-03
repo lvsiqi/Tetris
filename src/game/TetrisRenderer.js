@@ -69,9 +69,13 @@ export class TetrisRenderer {
             particleSystem.draw(this.ctx)
         }
 
-        // 6. 绘制预览和暂存 (每一帧都绘制，确保状态同步)
-        this.drawNextPiece(game.nextPiece)
-        this.drawHoldPiece(game.holdPiece)
+        // 6. 绘制预览和暂存 (仅当需要时重绘)
+        if (game.nextDirty) {
+            this.drawNextPiece(game.nextPiece)
+        }
+        if (game.holdDirty) {
+            this.drawHoldPiece(game.holdPiece)
+        }
     }
     
     renderStaticLayer(board) {
@@ -88,34 +92,49 @@ export class TetrisRenderer {
     }
 
     drawMatrix(ctx, matrix, offset, blockSize = BLOCK_SIZE, filter = null) {
-        // 提取公共样式设置，减少循环内的状态切换开销
-        ctx.lineWidth = 2
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
+        // 批量渲染优化：按颜色分组
+        const batches = {}
+        const strokePath = new Path2D() // 统一描边路径
 
         matrix.forEach((row, y) => {
             row.forEach((value, x) => {
                 if (value !== 0) {
-                    // 如果提供了过滤器且不满足条件，则跳过
                     if (filter && !filter(value)) return
-
-                    // 绘制方块
-                    if (value === 8) {
-                        const time = Date.now()
-                        ctx.fillStyle = (Math.floor(time / 150) % 2 === 0) ? '#ffffff' : COLORS[value]
-                    } else {
-                        ctx.fillStyle = COLORS[value] || '#ffffff'
-                    }
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
 
-                    ctx.fillRect(px, py, blockSize, blockSize)
-                    
-                    // 绘制高光/阴影效果 (简单的斜面效果)
-                    ctx.strokeRect(px, py, blockSize, blockSize)
+                    // 1. 收集描边路径 (所有方块统一描边)
+                    strokePath.rect(px, py, blockSize, blockSize)
+
+                    // 2. 收集填充路径 (按颜色分组)
+                    let color
+                    if (value === 8) {
+                        // 炸弹特殊处理：动态颜色
+                        const time = Date.now()
+                        color = (Math.floor(time / 150) % 2 === 0) ? '#ffffff' : COLORS[value]
+                    } else {
+                        color = COLORS[value] || '#ffffff'
+                    }
+
+                    if (!batches[color]) {
+                        batches[color] = new Path2D()
+                    }
+                    batches[color].rect(px, py, blockSize, blockSize)
                 }
             })
         })
+
+        // 3. 批量绘制填充 (减少 fillStyle 切换和 draw calls)
+        for (const [color, path] of Object.entries(batches)) {
+            ctx.fillStyle = color
+            ctx.fill(path)
+        }
+
+        // 4. 统一绘制描边 (浮在所有填充之上，效果更清晰)
+        ctx.lineWidth = 2
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
+        ctx.stroke(strokePath)
     }
 
     drawGhostPiece(game) {

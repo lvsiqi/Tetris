@@ -6,6 +6,29 @@ import {
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS
 } from './constants'
 
+// 优化：使用 Class 定义 Piece，利用 V8 Hidden Class 优化属性访问
+class Piece {
+    constructor(type, matrix, x, y) {
+        this.type = type
+        this.matrix = matrix
+        this.x = x
+        this.y = y
+        this.rotation = 0
+        this.lockResetCount = 0
+        this.lowestY = 0
+        this.lastKickIndex = 0
+    }
+    
+    clone() {
+        const p = new Piece(this.type, this.matrix.map(row => [...row]), this.x, this.y)
+        p.rotation = this.rotation
+        p.lockResetCount = this.lockResetCount
+        p.lowestY = this.lowestY
+        p.lastKickIndex = this.lastKickIndex
+        return p
+    }
+}
+
 export class TetrisEngine {
     constructor(canvas, nextCanvas, holdCanvas, callbacks = {}) {
         // 1. 渲染系统
@@ -48,6 +71,10 @@ export class TetrisEngine {
         this.animationId = null
         
         this.ghostY = 0 // 缓存幽灵方块 Y 坐标
+        
+        // 渲染优化标记
+        this.nextDirty = true
+        this.holdDirty = true
 
         this.resetBoard()
         this.nextPiece = null
@@ -87,6 +114,7 @@ export class TetrisEngine {
         
         this.holdPiece = null
         this.canHold = true
+        this.holdDirty = true
         this.renderer.drawHoldPiece(null)
         
         this.bag = []
@@ -94,6 +122,8 @@ export class TetrisEngine {
         
         this.currentPiece = this.nextPiece || this.createPiece()
         this.nextPiece = this.createPiece()
+        this.nextDirty = true
+        
         this.updateGhost() // 更新幽灵方块
         this.renderer.drawNextPiece(this.nextPiece)
         
@@ -121,15 +151,12 @@ export class TetrisEngine {
     createPiece() {
         // 5% 概率生成炸弹方块 (独立于 7-Bag 机制)
         if (Math.random() < 0.05) {
-            return {
-                matrix: [[8]],
-                type: 8,
-                x: Math.floor(COLS / 2),
-                y: 0,
-                rotation: 0,
-                lockResetCount: 0,
-                lowestY: 0
-            }
+            return new Piece(
+                8,
+                [[8]],
+                Math.floor(COLS / 2),
+                0
+            )
         }
 
         // 7-Bag 机制：保证每7个方块里包含所有7种形状
@@ -141,15 +168,13 @@ export class TetrisEngine {
         const shape = SHAPES[typeId]
         // Deep copy shape
         const matrix = shape.map(row => [...row])
-        return {
+        
+        return new Piece(
+            typeId,
             matrix,
-            type: typeId,
-            x: Math.floor((COLS - matrix[0].length) / 2),
-            y: 0,
-            rotation: 0,
-            lockResetCount: 0,
-            lowestY: 0
-        }
+            Math.floor((COLS - matrix[0].length) / 2),
+            0
+        )
     }
 
     fillBag() {
@@ -181,6 +206,10 @@ export class TetrisEngine {
 
         // 渲染
         this.renderer.render(this, this.particleSystem)
+        
+        // 重置脏标记 (在 render 之后)
+        this.nextDirty = false
+        this.holdDirty = false
         
         this.animationId = requestAnimationFrame(this.update.bind(this))
     }
@@ -223,74 +252,92 @@ export class TetrisEngine {
             // 2. 锁定延迟超时 (lockDelayCounter > LOCK_DELAY_MS)
             // 注意：软降 (isUserAction) 不再直接锁定，允许滑动 (Standard Rule)
             if (forceLock || this.lockDelayCounter > LOCK_DELAY_MS) {
-                // Check Spins before merge (must be done before piece is added to board)
-                let spinLabel = null
-                if (this.lastMoveWasRotate) {
-                    if (this.currentPiece.type === 6) { // T-Piece
-                        spinLabel = this.checkTSpin() // Returns 't-spin', 't-spin-mini', or false
-                    } else {
-                        if (this.isImmobile()) {
-                            const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
-                            spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
-                        }
-                    }
-                }
-                
-                this.merge(this.board, this.currentPiece)
-                
-                // 如果 merge 导致游戏结束 (Lock Out)，立即停止
-                if (this.isGameOver) return
-
-                this.sound.drop()
-                this.arenaSweep(spinLabel)
-                this.currentPiece = this.nextPiece
-                this.nextPiece = this.createPiece()
-                this.updateGhost() // 新方块生成，更新幽灵方块
-                this.canHold = true
-                this.lastMoveWasRotate = false
-                this.lockDelayCounter = 0 // 重置锁定延迟
-                
-                if (this.collide(this.board, this.currentPiece)) {
-                    this.gameOver()
-                }
-                this.dropCounter = 0
+                this.lockPiece()
             } else {
                 // 触底但未锁定，等待锁定延迟
                 // 这里什么都不做，等待 update 循环中的 lockDelayCounter 触发
             }
         } else {
-            this.dropCounter = 0
-            this.lastMoveWasRotate = false // Reset rotation flag on move
-            
-            // Standard Rule: Reset lock counter ONLY when piece falls to a NEW lowest row
-            if (this.currentPiece) {
-                if (this.currentPiece.y > (this.currentPiece.lowestY || 0)) {
-                    this.currentPiece.lowestY = this.currentPiece.y
-                    this.currentPiece.lockResetCount = 0
-                    this.lockDelayCounter = 0 // 下落也重置锁定延迟
-                }
+            this.handleFalling(isUserAction)
+        }
+    }
+    
+    // 状态管理优化：提取下落逻辑
+    handleFalling(isUserAction) {
+        this.dropCounter = 0
+        this.lastMoveWasRotate = false // Reset rotation flag on move
+        
+        // Standard Rule: Reset lock counter ONLY when piece falls to a NEW lowest row
+        if (this.currentPiece) {
+            if (this.currentPiece.y > (this.currentPiece.lowestY || 0)) {
+                this.currentPiece.lowestY = this.currentPiece.y
+                this.currentPiece.lockResetCount = 0
+                this.lockDelayCounter = 0 // 下落也重置锁定延迟
             }
-            
-            // 优化：使用 collide 检测下方碰撞，避免创建 ghost 对象
-            const isLanded = this.collide(this.board, this.currentPiece, 0, 1)
+        }
+        
+        // 优化：使用 collide 检测下方碰撞，避免创建 ghost 对象
+        const isLanded = this.collide(this.board, this.currentPiece, 0, 1)
 
-            if (isUserAction) {
-                if (isLanded) {
-                    this.sound.land() // 软降触底播放音效
-                    // 软降触底不应立即锁定，而是重置 dropCounter 并允许滑动
-                    // 只有硬降才强制锁定
-                    this.dropCounter = 0 
-                } else {
-                    this.sound.move()
-                }
-            } else if (isLanded) {
-                // 自然下落触底
-                this.sound.land()
-                if (this.dropInterval > 600) {
-                    this.dropCounter = this.dropInterval - 600
+        if (isUserAction) {
+            if (isLanded) {
+                this.sound.land() // 软降触底播放音效
+                // 软降触底不应立即锁定，而是重置 dropCounter 并允许滑动
+                // 只有硬降才强制锁定
+                this.dropCounter = 0 
+            } else {
+                this.sound.move()
+            }
+        } else if (isLanded) {
+            // 自然下落触底
+            this.sound.land()
+            if (this.dropInterval > 600) {
+                this.dropCounter = this.dropInterval - 600
+            }
+        }
+    }
+
+    // 状态管理优化：提取锁定逻辑
+    lockPiece() {
+        // Check Spins before merge (must be done before piece is added to board)
+        let spinLabel = null
+        if (this.lastMoveWasRotate) {
+            if (this.currentPiece.type === 6) { // T-Piece
+                spinLabel = this.checkTSpin() // Returns 't-spin', 't-spin-mini', or false
+            } else {
+                if (this.isImmobile()) {
+                    const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
+                    spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
                 }
             }
         }
+        
+        this.merge(this.board, this.currentPiece)
+        
+        // 如果 merge 导致游戏结束 (Lock Out)，立即停止
+        if (this.isGameOver) return
+
+        this.sound.drop()
+        this.arenaSweep(spinLabel)
+        
+        this.spawnNextPiece()
+    }
+    
+    // 状态管理优化：提取生成新方块逻辑
+    spawnNextPiece() {
+        this.currentPiece = this.nextPiece
+        this.nextPiece = this.createPiece()
+        this.nextDirty = true // 标记 Next 画布需要重绘
+        
+        this.updateGhost() // 新方块生成，更新幽灵方块
+        this.canHold = true
+        this.lastMoveWasRotate = false
+        this.lockDelayCounter = 0 // 重置锁定延迟
+        
+        if (this.collide(this.board, this.currentPiece)) {
+            this.gameOver()
+        }
+        this.dropCounter = 0
     }
 
     checkTSpin() {
@@ -526,40 +573,26 @@ export class TetrisEngine {
         this.sound.move()
         
         if (this.holdPiece === null) {
-            this.holdPiece = {
-                matrix: this.currentPiece.matrix,
-                type: this.currentPiece.type
-            }
-            this.currentPiece = this.nextPiece
-            this.nextPiece = this.createPiece()
+            this.holdPiece = this.currentPiece.clone()
+            this.spawnNextPiece()
         } else {
-            const temp = {
-                matrix: this.currentPiece.matrix,
-                type: this.currentPiece.type
-            }
-            // Restore held piece, reset rotation
-            this.currentPiece = {
-                matrix: this.holdPiece.matrix,
-                type: this.holdPiece.type,
-                x: 0, y: 0,
-                rotation: 0,
-                lockResetCount: 0,
-                lowestY: 0
-            }
+            const temp = this.currentPiece.clone()
+            this.currentPiece = this.holdPiece
             this.holdPiece = temp
+            
+            // Reset position for the swapped piece
+            this.currentPiece.x = Math.floor((COLS - this.currentPiece.matrix[0].length) / 2)
+            this.currentPiece.y = 0
+            this.currentPiece.rotation = 0
+            this.currentPiece.lockResetCount = 0
+            this.currentPiece.lowestY = 0
+            
+            this.updateGhost()
+            this.dropCounter = 0
         }
         
-        // Reset position
-        this.currentPiece.x = Math.floor((COLS - this.currentPiece.matrix[0].length) / 2)
-        this.currentPiece.y = 0
-        this.currentPiece.rotation = 0 // Ensure rotation is reset
-        this.currentPiece.lockResetCount = 0
-        this.currentPiece.lowestY = 0
-        
-        this.updateGhost() // Hold 改变了当前方块，更新幽灵方块
-        
+        this.holdDirty = true // 标记 Hold 画布需要重绘
         this.canHold = false
-        this.dropCounter = 0
     }
 
     hardDrop() {
@@ -605,11 +638,10 @@ export class TetrisEngine {
         const wasLanded = this.isLanded()
         const p = this.currentPiece
         const newRotation = (p.rotation + dir + 4) % 4
-        const clone = {
-            ...p,
-            matrix: p.matrix.map(row => [...row]),
-            rotation: newRotation
-        }
+        
+        // 使用 clone 方法
+        const clone = p.clone()
+        clone.rotation = newRotation
         
         this.rotateMatrix(clone.matrix, dir)
         
