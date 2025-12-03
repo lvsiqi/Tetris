@@ -469,10 +469,10 @@ export class TetrisEngine {
                 isDifficult = true // Mini usually counts for B2B
             } else if (spinType && spinType.endsWith('-spin')) {
                 // Generic Spin (J-Spin, L-Spin, etc.)
-                // 只有消行才得分
+                specialEvent = spinType
+                // 只有消行才得分，但动作本身会触发特效
                 if (rowCount > 0) {
                     roundScore = SCORING.ALL_SPIN_PER_LINE * rowCount * scoreMultiplier
-                    specialEvent = spinType
                     isDifficult = true // Let's reward All-Spin as difficult
                 }
             } else {
