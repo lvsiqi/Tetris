@@ -110,6 +110,47 @@ export class ParticleSystem {
         }
     }
 
+    createHardDropTrail(piece, startY, endY) {
+        const matrix = piece.matrix;
+        const pieceX = piece.x;
+        
+        // 遍历方块矩阵
+        matrix.forEach((row, py) => {
+            row.forEach((value, px) => {
+                if (value !== 0) {
+                    const color = COLORS[value];
+                    const worldX = (pieceX + px) * BLOCK_SIZE;
+                    
+                    // 在路径上生成粒子
+                    const step = BLOCK_SIZE / 1.5; // 步长
+                    const startWorldY = (startY + py) * BLOCK_SIZE;
+                    const endWorldY = (endY + py) * BLOCK_SIZE;
+                    
+                    for (let y = startWorldY; y < endWorldY; y += step) {
+                        // 随机生成一些粒子
+                        if (Math.random() > 0.4) continue; 
+
+                        const p = this.particlePool.get();
+                        p.x = worldX + Math.random() * BLOCK_SIZE;
+                        p.y = y + Math.random() * BLOCK_SIZE;
+                        p.vx = (Math.random() - 0.5) * 1; // 轻微左右飘动
+                        p.vy = -Math.random() * 3 - 1; // 向上飘，模拟尾焰
+                        p.life = 0.4 + Math.random() * 0.3; // 短寿命
+                        
+                        // 彩虹色：随机选择一种鲜艳的颜色
+                        const rainbowColors = ['#ff0000', '#ff7f00', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#8b00ff'];
+                        p.color = rainbowColors[Math.floor(Math.random() * rainbowColors.length)];
+                        
+                        p.size = Math.random() * 4 + 2;
+                        p.type = 'trail'; 
+                        
+                        this.particles.push(p);
+                    }
+                }
+            });
+        });
+    }
+
     createRowExplosion(y, rowData) {
         // 消除行的特效：横向爆发
         // rowData is array of color indices
@@ -178,6 +219,11 @@ export class ParticleSystem {
                 if (p.x < -20) p.x = COLS * BLOCK_SIZE + 20;
 
                 p.life -= 0.01 
+            } else if (p.type === 'trail') {
+                // 尾迹粒子：向上飘，无重力
+                p.x += p.vx
+                p.y += p.vy
+                p.life -= 0.03 // 消失得快一点
             } else {
                 // 普通粒子：正常物理
                 p.x += p.vx
@@ -276,6 +322,10 @@ export class ParticleSystem {
                 ctx.rotate(p.tiltAngle); // 整体旋转
                 
                 ctx.fillRect(-width / 2, -length / 2, width, length);
+            } else if (p.type === 'trail') {
+                ctx.translate(p.x, p.y)
+                // 尾迹粒子：简单的圆形或矩形，不旋转
+                ctx.fillRect(-size/2, -size/2, size, size)
             } else {
                 ctx.translate(p.x, p.y)
                 // 普通粒子：旋转的方块

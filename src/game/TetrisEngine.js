@@ -3,7 +3,7 @@ import { ParticleSystem } from './ParticleSystem'
 import { TetrisRenderer } from './TetrisRenderer'
 import { 
     COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, KICKS_180, COLORS,
-    LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS
+    LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, SCORING, MAX_SPEED_LEVEL
 } from './constants'
 
 // 优化：使用 Class 定义 Piece，利用 V8 Hidden Class 优化属性访问
@@ -454,26 +454,29 @@ export class TetrisEngine {
             let roundScore = 0
             let specialEvent = null
             let isDifficult = false
+            
+            // 限制分数倍率上限，避免难度封顶后分数膨胀
+            const scoreMultiplier = Math.min(this.level, MAX_SPEED_LEVEL)
 
             // Base Score Calculation
             if (spinType === 't-spin') {
-                const tSpinPoints = [400, 800, 1200, 1600]
-                roundScore = (tSpinPoints[rowCount] || 1600) * this.level
+                roundScore = (SCORING.T_SPIN[rowCount] || SCORING.T_SPIN[3]) * scoreMultiplier
                 specialEvent = 't-spin'
                 isDifficult = true
             } else if (spinType === 't-spin-mini') {
-                const miniPoints = [100, 200, 400, 600] // Mini T-Spin scores are lower
-                roundScore = (miniPoints[rowCount] || 100) * this.level
+                roundScore = (SCORING.MINI_T_SPIN[rowCount] || SCORING.MINI_T_SPIN[0]) * scoreMultiplier
                 specialEvent = 't-spin-mini'
                 isDifficult = true // Mini usually counts for B2B
             } else if (spinType && spinType.endsWith('-spin')) {
                 // Generic Spin (J-Spin, L-Spin, etc.)
-                roundScore = 400 * Math.max(1, rowCount) * this.level
-                specialEvent = spinType
-                isDifficult = true // Let's reward All-Spin as difficult
+                // 只有消行才得分
+                if (rowCount > 0) {
+                    roundScore = SCORING.ALL_SPIN_PER_LINE * rowCount * scoreMultiplier
+                    specialEvent = spinType
+                    isDifficult = true // Let's reward All-Spin as difficult
+                }
             } else {
-                const points = [0, 100, 300, 500, 800]
-                roundScore = points[rowCount] * this.level
+                roundScore = SCORING.BASE[rowCount] * scoreMultiplier
                 if (rowCount === 4) {
                     specialEvent = 'tetris'
                     isDifficult = true
@@ -486,7 +489,7 @@ export class TetrisEngine {
             // Here we implement: If difficult move, maintain/increment B2B. If normal line clear, break B2B.
             if (isDifficult) {
                 if (this.b2b && rowCount > 0) {
-                    roundScore = Math.floor(roundScore * 1.5)
+                    roundScore = Math.floor(roundScore * SCORING.B2B_MULTIPLIER)
                     specialEvent = 'b2b ' + (specialEvent || '')
                 }
                 // T-Spin Zero maintains B2B but doesn't get the 1.5x bonus (since score is base)
@@ -499,7 +502,7 @@ export class TetrisEngine {
 
             // Combo Bonus
             if (this.combo > 1 && rowCount > 0) {
-                roundScore += 50 * this.combo * this.level
+                roundScore += SCORING.COMBO_MULTIPLIER * this.combo * scoreMultiplier
                 
                 // Combo ≥ 8 时触发彩带庆祝
                 if (this.combo >= 8) {
@@ -511,7 +514,19 @@ export class TetrisEngine {
             this.score += roundScore
             this.lines += rowCount
             this.level = Math.floor(this.lines / 10) + 1
-            this.dropInterval = Math.max(100, 1000 - (this.level - 1) * 100)
+            
+            // 优化速度曲线：
+            // Level 1-10: 1000ms -> 100ms (线性减少 100ms)
+            // Level 11-20: 100ms -> 20ms (线性减少 8ms)
+            // Level 20+: 20ms (锁定在极速)
+            if (this.level <= 10) {
+                this.dropInterval = 1000 - (this.level - 1) * 100
+            } else if (this.level <= MAX_SPEED_LEVEL) {
+                this.dropInterval = 100 - (this.level - 10) * 8
+            } else {
+                this.dropInterval = 20
+            }
+            this.dropInterval = Math.max(20, this.dropInterval)
             
             // Effects
             if (specialEvent) {
@@ -544,7 +559,7 @@ export class TetrisEngine {
                 specialEvent = 'perfect'
                 this.particleSystem.createConfetti()
                 if (this.sound) this.sound.milestone()
-                this.score += 2000 * this.level
+                this.score += SCORING.PERFECT_CLEAR * scoreMultiplier
             }
 
             this.callbacks.onScore({
@@ -598,6 +613,9 @@ export class TetrisEngine {
     hardDrop() {
         // 优化：直接使用计算好的 ghostY
         if (this.ghostY > this.currentPiece.y) {
+            // 触发硬降尾迹特效
+            this.particleSystem.createHardDropTrail(this.currentPiece, this.currentPiece.y, this.ghostY)
+            
             this.currentPiece.y = this.ghostY
             this.lastMoveWasRotate = false
             this.lastMoveWasRotate180 = false
