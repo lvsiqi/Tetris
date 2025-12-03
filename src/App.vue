@@ -2,7 +2,9 @@
   <div class="container">
     <!-- 左侧：游戏主区域 -->
     <div class="game-area">
-      <canvas ref="gameCanvas" width="300" height="660"></canvas>
+      <canvas ref="gameCanvas" width="300" height="600"></canvas>
+      
+      <!-- 特效层 (放回游戏区域，通过CSS控制溢出) -->
       <Transition name="combo">
         <div v-if="combo > 1" 
              class="combo-display" 
@@ -21,6 +23,7 @@
            :class="`level-${encouragementLevel}`">
         {{ encouragementText }}
       </div>
+
       <div v-if="isPaused" id="pause-overlay">
         <span>已暂停</span>
       </div>
@@ -129,57 +132,57 @@
       <div class="d-pad">
         <button class="btn-control rotate-ccw" 
           :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotateCCW'] }"
-          @touchstart.prevent="handleTouchStart('rotateCCW')" 
-          @touchend.prevent="handleTouchEnd('rotateCCW')"
-          @touchcancel.prevent="handleTouchEnd('rotateCCW')"
+          @touchstart="handleTouchStart('rotateCCW', null, $event)" 
+          @touchend="handleTouchEnd('rotateCCW', $event)"
+          @touchcancel="handleTouchEnd('rotateCCW', $event)"
         >↺</button>
         
         <button class="btn-control up" 
           :class="{ 'active': activeButtons['up'] }"
-          @touchstart.prevent="handleTouchStart('rotate', 'up')" 
-          @touchend.prevent="handleTouchEnd('up')"
-          @touchcancel.prevent="handleTouchEnd('up')"
+          @touchstart="handleTouchStart('rotate', 'up', $event)" 
+          @touchend="handleTouchEnd('up', $event)"
+          @touchcancel="handleTouchEnd('up', $event)"
         >↑</button>
 
         <button class="btn-control rotate-cw" 
           :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotateCW'] }"
-          @touchstart.prevent="handleTouchStart('rotateCW')" 
-          @touchend.prevent="handleTouchEnd('rotateCW')"
-          @touchcancel.prevent="handleTouchEnd('rotateCW')"
+          @touchstart="handleTouchStart('rotateCW', null, $event)" 
+          @touchend="handleTouchEnd('rotateCW', $event)"
+          @touchcancel="handleTouchEnd('rotateCW', $event)"
         >↻</button>
 
         <button class="btn-control left" 
           :class="{ 'active': activeButtons['left'] }"
-          @touchstart.prevent="handleTouchStart('left')" 
-          @touchend.prevent="handleTouchEnd('left')"
-          @touchcancel.prevent="handleTouchEnd('left')"
+          @touchstart="handleTouchStart('left', null, $event)" 
+          @touchend="handleTouchEnd('left', $event)"
+          @touchcancel="handleTouchEnd('left', $event)"
         >←</button>
         <button class="btn-control right" 
           :class="{ 'active': activeButtons['right'] }"
-          @touchstart.prevent="handleTouchStart('right')" 
-          @touchend.prevent="handleTouchEnd('right')"
-          @touchcancel.prevent="handleTouchEnd('right')"
+          @touchstart="handleTouchStart('right', null, $event)" 
+          @touchend="handleTouchEnd('right', $event)"
+          @touchcancel="handleTouchEnd('right', $event)"
         >→</button>
         
         <button class="btn-control rotate-180 left-side" 
           :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotate180_left'] }"
-          @touchstart.prevent="handleTouchStart('rotate180', 'rotate180_left')" 
-          @touchend.prevent="handleTouchEnd('rotate180_left')"
-          @touchcancel.prevent="handleTouchEnd('rotate180_left')"
+          @touchstart="handleTouchStart('rotate180', 'rotate180_left', $event)" 
+          @touchend="handleTouchEnd('rotate180_left', $event)"
+          @touchcancel="handleTouchEnd('rotate180_left', $event)"
         >↶</button>
 
         <button class="btn-control down" 
           :class="{ 'active': activeButtons['down'] }"
-          @touchstart.prevent="handleTouchStart('drop', 'down')" 
-          @touchend.prevent="handleTouchEnd('down')"
-          @touchcancel.prevent="handleTouchEnd('down')"
+          @touchstart="handleTouchStart('drop', 'down', $event)" 
+          @touchend="handleTouchEnd('down', $event)"
+          @touchcancel="handleTouchEnd('down', $event)"
         >↓</button>
 
         <button class="btn-control rotate-180 right-side" 
           :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotate180_right'] }"
-          @touchstart.prevent="handleTouchStart('rotate180', 'rotate180_right')" 
-          @touchend.prevent="handleTouchEnd('rotate180_right')"
-          @touchcancel.prevent="handleTouchEnd('rotate180_right')"
+          @touchstart="handleTouchStart('rotate180', 'rotate180_right', $event)" 
+          @touchend="handleTouchEnd('rotate180_right', $event)"
+          @touchcancel="handleTouchEnd('rotate180_right', $event)"
         >↷</button>
 
         <!-- 中心切换按钮 -->
@@ -190,15 +193,15 @@
       <div class="action-pad">
         <button class="btn-control hold" 
           :class="{ 'active': activeButtons['hold'] }"
-          @touchstart.prevent="handleTouchStart('hold')" 
-          @touchend.prevent="handleTouchEnd('hold')"
-          @touchcancel.prevent="handleTouchEnd('hold')"
+          @touchstart="handleTouchStart('hold', null, $event)" 
+          @touchend="handleTouchEnd('hold', $event)"
+          @touchcancel="handleTouchEnd('hold', $event)"
         >⇄</button>
         <button class="btn-control hard-drop" 
           :class="{ 'active': activeButtons['hardDrop'] }"
-          @touchstart.prevent="handleTouchStart('hardDrop')" 
-          @touchend.prevent="handleTouchEnd('hardDrop')"
-          @touchcancel.prevent="handleTouchEnd('hardDrop')"
+          @touchstart="handleTouchStart('hardDrop', null, $event)" 
+          @touchend="handleTouchEnd('hardDrop', $event)"
+          @touchcancel="handleTouchEnd('hardDrop', $event)"
         >⤓</button>
       </div>
     </div>
@@ -221,13 +224,25 @@ const toggleHardcoreMode = () => {
 // 按钮激活状态管理 (解决移动端 :active 不生效问题)
 const activeButtons = ref({})
 
-const handleTouchStart = (action, btnKey) => {
+const handleTouchStart = (action, btnKey, event) => {
+  // 兼容处理：如果第二个参数是事件对象（当 btnKey 为 null 或未传时）
+  let e = event
+  // 如果模板中只传了一个参数 handleTouchStart('action')，那么 btnKey 可能是 undefined，event 也是 undefined
+  // 如果模板传了 handleTouchStart('action', null, $event)，那么 btnKey 是 null，event 是 $event
+  
+  if (e && e.cancelable) {
+    e.preventDefault()
+  }
+  
   const key = btnKey || action
   activeButtons.value[key] = true
   startMobileAction(action)
 }
 
-const handleTouchEnd = (btnKey) => {
+const handleTouchEnd = (btnKey, event) => {
+  if (event && event.cancelable) {
+    event.preventDefault()
+  }
   if (btnKey) {
     activeButtons.value[btnKey] = false
   }

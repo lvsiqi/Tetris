@@ -15,10 +15,10 @@ export const SCORE_MILESTONES = [
     { score: 30000, text: '威震八方' },
     { score: 40000, text: '名动天下' },
     { score: 50000, text: '一代宗师' },
-    { score: 60000, text: '登封造极' },
+    { score: 60000, text: '登峰造极' },
     { score: 70000, text: '震古烁今' },
     { score: 80000, text: '绝世高手' },
     { score: 90000, text: '独孤求败' },
     { score: 100000, text: '不朽传奇' },
-    { score: 150000, text: 'Holy shit!'}
+    { score: 150000, text: 'Holy Shit!'}
 ]

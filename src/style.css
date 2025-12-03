@@ -1,10 +1,12 @@
 :root {
-    --bg-color: #1a1a2e;
-    --panel-bg: #16213e;
+    --bg-color: #0b0c15;
+    --panel-bg: rgba(22, 33, 62, 0.8);
     --text-color: #e94560;
     --accent-color: #0f3460;
+    --tech-cyan: #00f0ff;
+    --tech-gold: #ffd700;
     --highlight-color: #533483;
-    --grid-line: rgba(255, 255, 255, 0.05);
+    --grid-line: rgba(0, 240, 255, 0.1);
     --modal-bg: rgba(0, 0, 0, 0.85);
 }
 
@@ -17,8 +19,21 @@
     -webkit-tap-highlight-color: transparent; /* 移除点击高亮 */
 }
 
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden; /* 强制隐藏所有滚动条，防止页面被撑开 */
+    position: fixed; /* 锁定页面，防止移动端橡皮筋效果和意外滚动 */
+}
+
 body {
     background-color: var(--bg-color);
+    /* Sci-Fi Grid Background */
+    background-image: 
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    background-position: center center;
     color: #fff;
     display: flex;
     justify-content: center;
@@ -30,6 +45,19 @@ body {
     user-select: none;
 }
 
+/* Vignette effect */
+body::after {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at center, transparent 0%, #000 120%);
+    pointer-events: none;
+    z-index: -1;
+}
+
 /* 允许输入框选择文本 */
 input, textarea {
     -webkit-user-select: text;
@@ -39,20 +67,47 @@ input, textarea {
 .container {
     display: flex;
     gap: 20px;
-    padding: 20px;
-    background-color: rgba(255, 255, 255, 0.05);
-    border-radius: 15px;
-    box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+    padding: 25px;
+    background-color: rgba(10, 15, 30, 0.6);
+    border: 1px solid rgba(0, 240, 255, 0.2);
+    /* Tech Corners */
+    clip-path: polygon(
+        20px 0, 100% 0, 
+        100% calc(100% - 20px), calc(100% - 20px) 100%, 
+        0 100%, 0 20px
+    );
+    box-shadow: 
+        0 0 30px rgba(0, 0, 0, 0.8),
+        inset 0 0 50px rgba(0, 240, 255, 0.05);
     align-items: flex-start; /* Prevent game area from stretching */
+    position: relative;
+}
+
+/* Container Corner Accents */
+.container::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid transparent;
+    background: 
+        linear-gradient(135deg, var(--tech-cyan) 10px, transparent 0) top left,
+        linear-gradient(-135deg, var(--tech-cyan) 10px, transparent 0) bottom right;
+    background-size: 20px 20px;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    opacity: 0.6;
+    z-index: 1;
 }
 
 /* 游戏区域 */
 .game-area {
     position: relative;
-    border: 2px solid var(--text-color);
-    border-radius: 4px;
-    background-color: #000;
-    box-shadow: 0 0 15px rgba(233, 69, 96, 0.2);
+    border: 2px solid var(--tech-cyan);
+    border-radius: 2px;
+    background-color: #050505;
+    box-shadow: 
+        0 0 15px rgba(0, 240, 255, 0.2),
+        inset 0 0 20px rgba(0, 240, 255, 0.1);
     /* overflow: hidden;  允许特效文字溢出，制造弹出屏幕的效果 */
 }
 
@@ -267,6 +322,7 @@ canvas {
     flex-direction: column;
     gap: 10px;
     width: 200px;
+    height: 604px; /* 与游戏区域高度一致 (600px canvas + 4px border) */
 }
 
 .btn-group {
@@ -277,23 +333,54 @@ canvas {
 }
 
 .box {
-    background-color: var(--panel-bg);
+    background-color: rgba(22, 33, 62, 0.6);
     padding: 10px;
-    border-radius: 8px;
-    border: 1px solid var(--accent-color);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    /* Chamfered Box */
+    clip-path: polygon(
+        10px 0, 100% 0, 
+        100% calc(100% - 10px), calc(100% - 10px) 100%, 
+        0 100%, 0 10px
+    );
+    position: relative;
+}
+
+.box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 10px; height: 10px;
+    border-top: 2px solid var(--tech-cyan);
+    border-left: 2px solid var(--tech-cyan);
+    opacity: 0.5;
+}
+
+.box::after {
+    content: '';
+    position: absolute;
+    bottom: 0; right: 0;
+    width: 10px; height: 10px;
+    border-bottom: 2px solid var(--tech-cyan);
+    border-right: 2px solid var(--tech-cyan);
+    opacity: 0.5;
 }
 
 .box h3 {
     margin-bottom: 8px;
-    color: var(--text-color);
+    color: var(--tech-cyan);
     text-align: center;
-    font-size: 1rem;
+    font-size: 0.9rem;
+    font-family: 'Courier New', monospace;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-shadow: 0 0 5px rgba(0, 240, 255, 0.5);
 }
 
 .next-piece-box, .hold-piece-box {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     padding: 5px;
 }
 
@@ -305,63 +392,129 @@ canvas {
 .stat-item {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     margin-bottom: 8px;
     font-size: 0.9rem;
+    padding: 0 15px; /* 增加内边距，让内容不那么靠边 */
+    font-family: 'Courier New', monospace;
 }
 
 .stat-item .value {
     font-weight: bold;
-    color: #4ecca3;
+    color: var(--tech-cyan);
+    font-family: 'Courier New', monospace;
+    text-shadow: 0 0 5px rgba(0, 240, 255, 0.5);
+    font-size: 1.1rem;
 }
 
 .controls-box {
-    max-height: 220px;
+    flex: 1; /* 自适应剩余空间 */
+    min-height: 0; /* 允许缩小 */
     overflow-y: auto;
+    text-align: center; /* 文字居中 */
+    /* Custom Scrollbar for controls */
+    scrollbar-width: thin;
+    scrollbar-color: #444 transparent;
+}
+
+.controls-box::-webkit-scrollbar {
+    width: 4px;
+}
+.controls-box::-webkit-scrollbar-track {
+    background: transparent;
+}
+.controls-box::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 2px;
 }
 
 .controls-box p {
-    font-size: 0.8rem;
-    color: #ccc;
-    margin-bottom: 5px;
-    line-height: 1.4;
+    font-size: 0.75rem;
+    color: #aaa;
+    margin-bottom: 3px;
+    line-height: 1.3;
+    font-family: 'Courier New', monospace;
 }
 
 #start-btn {
-    padding: 15px;
-    background-color: var(--text-color);
+    padding: 0;
+    height: 45px;
+    line-height: 45px;
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
     color: white;
-    border: none;
-    border-radius: 8px;
+    border: 1px solid #ef5350;
     font-size: 1.2rem;
     cursor: pointer;
-    transition: transform 0.1s, background-color 0.2s;
+    transition: all 0.2s;
     font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    /* Tech Button Shape */
+    clip-path: polygon(
+        15px 0, 100% 0, 
+        100% calc(100% - 15px), calc(100% - 15px) 100%, 
+        0 100%, 0 15px
+    );
+    box-shadow: 0 0 10px rgba(211, 47, 47, 0.4);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
 }
 
 #start-btn:hover {
-    background-color: #c32a45;
-    transform: scale(1.02);
+    background: linear-gradient(135deg, #e53935 0%, #c62828 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 0 20px rgba(211, 47, 47, 0.6);
 }
 
 #start-btn:active {
-    transform: scale(0.98);
+    transform: translateY(1px);
+    filter: brightness(0.9);
 }
 
 /* 排行榜面板 */
 .leaderboard-panel {
     width: 380px;
-    background-color: var(--panel-bg);
+    background-color: rgba(22, 33, 62, 0.6);
     padding: 15px;
-    border-radius: 8px;
-    border: 1px solid var(--accent-color);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    height: 604px; /* 与游戏区域高度一致 */
+    display: flex;
+    flex-direction: column;
+    /* Tech Shape */
+    clip-path: polygon(
+        20px 0, 100% 0, 
+        100% calc(100% - 20px), calc(100% - 20px) 100%, 
+        0 100%, 0 20px
+    );
+    position: relative;
+}
+
+/* Leaderboard Corner Accents */
+.leaderboard-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid transparent;
+    background: 
+        linear-gradient(135deg, var(--tech-cyan) 10px, transparent 0) top left,
+        linear-gradient(-135deg, var(--tech-cyan) 10px, transparent 0) bottom right;
+    background-size: 20px 20px;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    opacity: 0.6;
+    z-index: 1;
 }
 
 .leaderboard-panel h3 {
-    color: #ffd700;
+    color: var(--tech-gold);
     text-align: center;
     margin-bottom: 15px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(0, 240, 255, 0.2);
     padding-bottom: 10px;
+    flex-shrink: 0;
+    font-family: 'Courier New', monospace;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
 }
 
 .leaderboard-header {
@@ -370,16 +523,33 @@ canvas {
     gap: 8px;
     padding: 8px 10px;
     font-weight: bold;
-    color: #888;
+    color: var(--tech-cyan);
     font-size: 0.8rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+    flex-shrink: 0;
+    background: rgba(0, 240, 255, 0.05);
+    font-family: 'Courier New', monospace;
 }
 
 #leaderboard-list {
     list-style: none;
     margin-top: 10px;
-    max-height: 500px;
+    flex: 1;
     overflow-y: auto;
+    /* Custom Scrollbar */
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent-color) transparent;
+}
+
+#leaderboard-list::-webkit-scrollbar {
+    width: 4px;
+}
+#leaderboard-list::-webkit-scrollbar-track {
+    background: rgba(0,0,0,0.2);
+}
+#leaderboard-list::-webkit-scrollbar-thumb {
+    background: var(--accent-color);
+    border-radius: 2px;
 }
 
 .leaderboard-item {
@@ -389,6 +559,22 @@ canvas {
     align-items: center;
     padding: 10px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 0.9rem;
+    transition: background-color 0.2s;
+}
+
+.leaderboard-item:hover {
+    background-color: rgba(0, 240, 255, 0.1);
+}
+
+.leaderboard-item .rank {
+    font-family: 'Courier New', monospace;
+}
+
+.leaderboard-item .p-score {
+    font-family: 'Courier New', monospace;
+    color: var(--tech-cyan);
+}   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     font-size: 0.9rem;
     transition: background-color 0.2s;
 }
@@ -491,25 +677,65 @@ canvas {
 
 .modal-content {
     position: relative;
-    background-color: var(--panel-bg);
+    /* Glassmorphism + Tech Background */
+    background: rgba(15, 20, 25, 0.95);
+    backdrop-filter: blur(10px);
     padding: 30px;
-    border-radius: 15px;
-    border: 2px solid var(--text-color);
-    width: 400px;
+    
+    /* Tech Border */
+    border: 1px solid #333;
+    box-shadow: 
+        0 0 30px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(255, 255, 255, 0.05),
+        inset 0 0 30px rgba(233, 69, 96, 0.1);
+        
+    /* Chamfered Corners */
+    clip-path: polygon(
+        20px 0, 100% 0, 
+        100% calc(100% - 20px), calc(100% - 20px) 100%, 
+        0 100%, 0 20px
+    );
+    
+    width: 90%;
+    max-width: 400px;
     text-align: center;
-    box-shadow: 0 0 30px rgba(233, 69, 96, 0.3);
+}
+
+/* Corner Accents for Modal */
+.modal-content::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid transparent;
+    background: 
+        linear-gradient(135deg, var(--text-color) 10px, transparent 0) top left,
+        linear-gradient(-135deg, var(--text-color) 10px, transparent 0) bottom right;
+    background-size: 20px 20px;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    opacity: 0.8;
+    z-index: 1;
 }
 
 .modal h2 {
-    color: var(--text-color);
+    color: #fff;
     margin-bottom: 20px;
     font-size: 2rem;
+    font-family: 'Courier New', monospace;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px var(--text-color);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-bottom: 10px;
 }
 
 #final-score-display {
-    font-size: 1.5rem;
+    font-size: 2.5rem;
     margin-bottom: 20px;
     color: #4ecca3;
+    font-family: 'Courier New', monospace;
+    font-weight: bold;
+    text-shadow: 0 0 15px rgba(78, 204, 163, 0.6);
 }
 
 .highlight {
@@ -517,64 +743,118 @@ canvas {
     font-weight: bold;
     margin-bottom: 15px;
     font-size: 1.1rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 0.8; text-shadow: 0 0 5px #ffd700; }
+    50% { opacity: 1; text-shadow: 0 0 20px #ffd700; }
+    100% { opacity: 0.8; text-shadow: 0 0 5px #ffd700; }
 }
 
 .form-group {
-    margin-bottom: 15px;
+    margin-bottom: 20px;
     text-align: left;
+    position: relative;
 }
 
 .form-group label {
     display: block;
-    margin-bottom: 5px;
-    color: #ccc;
-    font-size: 0.9rem;
+    margin-bottom: 8px;
+    color: #888;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
 }
 
 .form-group input {
     width: 100%;
-    padding: 10px;
-    border-radius: 5px;
-    border: 1px solid #555;
-    background-color: rgba(0, 0, 0, 0.3);
-    color: white;
-    font-size: 1rem;
+    padding: 12px 15px;
+    border-radius: 2px;
+    border: 1px solid #444;
+    background-color: rgba(0, 0, 0, 0.5);
+    color: #00f3ff;
+    font-size: 1.1rem;
+    font-family: 'Courier New', monospace;
+    transition: all 0.3s;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
 }
 
 .form-group input:focus {
     outline: none;
-    border-color: var(--text-color);
+    border-color: var(--accent-color);
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.2), inset 0 0 10px rgba(0,0,0,0.5);
+    background-color: rgba(0, 240, 255, 0.05);
 }
 
 .modal-buttons {
-    margin-top: 20px;
+    margin-top: 25px;
     display: flex;
-    gap: 10px;
+    gap: 15px;
     justify-content: center;
 }
 
 .modal-buttons button {
-    padding: 10px 20px;
+    padding: 12px 25px;
     border: none;
-    border-radius: 5px;
     cursor: pointer;
     font-weight: bold;
-    transition: opacity 0.2s;
+    font-family: 'Courier New', monospace;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    position: relative;
+    
+    /* Tech Button Shape */
+    clip-path: polygon(
+        10px 0, 100% 0, 
+        100% calc(100% - 10px), calc(100% - 10px) 100%, 
+        0 100%, 0 10px
+    );
+}
+
+#submit-score-btn {
+    background: linear-gradient(135deg, #00bfa5 0%, #00897b 100%);
+    color: #fff;
+    box-shadow: 0 4px 0 #004d40;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+
+#submit-score-btn:hover {
+    background: linear-gradient(135deg, #1de9b6 0%, #00bfa5 100%);
+    box-shadow: 0 4px 0 #004d40, 0 0 15px rgba(29, 233, 182, 0.4);
+}
+
+#submit-score-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 #004d40;
+}
+
+#restart-btn {
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+    color: #fff;
+    box-shadow: 0 4px 0 #7f0000;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+
+#restart-btn:hover {
+    background: linear-gradient(135deg, #ef5350 0%, #d32f2f 100%);
+    box-shadow: 0 4px 0 #7f0000, 0 0 15px rgba(239, 83, 80, 0.4);
+}
+
+#restart-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 #7f0000;
 }
 
 .modal-buttons button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-}
-
-#submit-score-btn {
-    background-color: #4ecca3;
-    color: #000;
-}
-
-#restart-btn {
-    background-color: var(--text-color);
-    color: #fff;
+    filter: grayscale(100%);
+    box-shadow: none;
+    transform: none;
 }
 
 .hidden {
@@ -616,37 +896,81 @@ canvas {
     .container {
         flex-direction: column;
         align-items: center;
-        padding: 0;
+        padding: 12px; /* 增加内边距，露出机身 */
         width: 100%;
         height: 100vh;
-        height: 100dvh; /* Use dynamic viewport height for mobile */
+        height: 100dvh;
         max-width: 100vw;
         margin: 0;
         justify-content: space-between;
-        overflow: hidden;
-        background-color: #000;
+        overflow: hidden; /* 关键：裁剪溢出屏幕的内容 */
+        position: relative; /* 确保作为绝对定位子元素的容器 */
+        z-index: 1;
+        
+        /* 仿真科幻掌机外壳 */
+        background-color: #1a1a1a;
+        background-image: radial-gradient(circle at 50% 30%, #2a2a2a, #111);
+        
+        /* 立体梯形边缘 */
+        border: 8px solid #333;
+        border-top-color: #444; /* 上亮 */
+        border-left-color: #3a3a3a; /* 左中 */
+        border-right-color: #222; /* 右暗 */
+        border-bottom-color: #111; /* 下最暗 */
+        border-radius: 24px; /* 大圆角机身 */
+        
+        /* 多重阴影打造厚度感和光效 */
+        box-shadow: 
+            inset 0 0 20px rgba(0,0,0,0.8), /* 内部凹陷感 */
+            0 0 0 2px #000, /* 黑色分割线 */
+            0 0 0 4px #4ecca3, /* 科幻能量光带 */
+            0 0 20px rgba(78, 204, 163, 0.4); /* 光带辉光 */
+            
+        box-sizing: border-box;
     }
 
     .game-area {
-        margin: 0;
+        margin: 5px 0;
         flex: 1;
         width: 100%;
         min-height: 0;
-        border: none;
-        box-shadow: none;
+        
+        /* 屏幕嵌入效果 - 恢复科幻嵌入感 */
         background: #000;
+        border: 2px solid #333;
+        border-radius: 8px;
+        
+        /* 深邃的内阴影 */
+        box-shadow: 
+            inset 0 0 15px rgba(0,0,0,0.9),
+            0 0 0 1px rgba(78, 204, 163, 0.2);
+            
         padding: 0;
-        overflow: visible;
+        /* overflow: hidden;  移除 hidden，允许特效溢出 */
         position: relative;
         
-        /* Flex layout for perfect bottom alignment */
         display: flex;
         flex-direction: column;
-        justify-content: flex-end;
+        justify-content: center;
         align-items: center;
     }
 
-    /* Add a subtle grid background for sci-fi effect */
+    /* 恢复扫描线 */
+    .game-area::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+        background-size: 100% 4px;
+        pointer-events: none;
+        z-index: 10;
+        opacity: 0.6;
+    }
+
+    /* 恢复网格背景 */
     .game-area::before {
         content: '';
         position: absolute;
@@ -655,39 +979,36 @@ canvas {
         width: 100%;
         height: 100%;
         background-image: 
-            linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-        background-size: 30px 30px;
+            linear-gradient(rgba(78, 204, 163, 0.1) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(78, 204, 163, 0.1) 1px, transparent 1px);
+        background-size: 40px 40px;
         pointer-events: none;
         z-index: 0;
     }
 
     .game-area canvas {
-        /* Reset absolute positioning */
         position: static;
         transform: none;
-        
         display: block;
         
-        /* Prioritize height to prevent vertical squashing */
+        /* 关键调整：高度撑满，宽度自适应 */
+        /* 由于行数减少到 20，比例变为 1:2，画面更宽，更容易贴边 */
         height: 100%;
         width: auto;
-        
-        /* Prevent width overflow on very narrow screens */
         max-width: 100%;
-        
-        /* Maintain exact game ratio */
-        aspect-ratio: 300 / 660;
-        
-        /* Use contain to prevent distortion if aspect ratio is forced to change */
+        aspect-ratio: 300 / 600; /* 更新比例为 10x30 : 20x30 */
         object-fit: contain;
         
-        /* Restore border with subtle style */
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-bottom: 2px solid rgba(78, 204, 163, 0.5); /* Highlight floor */
-        background: rgba(0, 0, 0, 0.3); /* Slight tint to distinguish area */
-        box-shadow: 0 0 15px rgba(0, 0, 0, 0.5) inset;
+        border: none;
+        background: transparent;
         
+        /* 优化：使用 box-shadow 模拟边框，完全不占用布局空间，解决底部缝隙问题 */
+        box-shadow: 
+            -2px 0 0 0 rgba(78, 204, 163, 0.5), /* 左侧实线 (模拟 border) */
+            2px 0 0 0 rgba(78, 204, 163, 0.5),  /* 右侧实线 (模拟 border) */
+            -4px 0 10px rgba(78, 204, 163, 0.3), /* 左侧光晕 */
+            4px 0 10px rgba(78, 204, 163, 0.3);  /* 右侧光晕 */
+            
         z-index: 1;
     }
 
@@ -699,11 +1020,50 @@ canvas {
         flex-wrap: nowrap;
         justify-content: space-between;
         align-items: center;
-        gap: 0;
+        gap: 8px;
         order: -1;
-        padding: 5px 10px;
-        background: var(--panel-bg);
-        border-bottom: 1px solid rgba(255,255,255,0.1);
+        padding: 6px 10px; /* 稍微减小 padding 以节省空间 */
+        
+        /* 机甲风背景：深色金属质感 */
+        background: linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%);
+        border: 1px solid #333;
+        border-top: 2px solid #4ecca3; /* 顶部能量条装饰 */
+        border-bottom: 1px solid #222;
+        border-radius: 0 0 8px 8px; /* 底部圆角 */
+        
+        /* 机械纹理背景 */
+        background-image: 
+            linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+            linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+        background-size: 10px 10px;
+        
+        box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        margin-bottom: 6px; /* 减少 margin，留更多空间给游戏区 */
+        position: relative;
+        z-index: 10;
+    }
+
+    /* 装饰角标：模拟机甲发光部件 */
+    .info-panel::before {
+        content: '';
+        position: absolute;
+        bottom: -1px;
+        left: 20px;
+        width: 20px;
+        height: 3px;
+        background: #4ecca3;
+        box-shadow: 0 0 5px #4ecca3;
+    }
+    
+    .info-panel::after {
+        content: '';
+        position: absolute;
+        bottom: -1px;
+        right: 20px;
+        width: 20px;
+        height: 3px;
+        background: #4ecca3;
+        box-shadow: 0 0 5px #4ecca3;
     }
 
     .box {
@@ -713,41 +1073,108 @@ canvas {
         min-width: auto;
     }
     
+    /* 预览框样式优化：全息投影底座风格 */
     .next-piece-box, .hold-piece-box {
         min-height: auto;
         display: flex;
         flex-direction: column;
         align-items: center;
         margin: 0;
-        padding: 0;
+        padding: 2px;
         transform: none;
+        
+        background: rgba(0, 0, 0, 0.4);
+        border: 1px solid #333;
+        border-radius: 4px;
+        
+        /* 切角效果 */
+        clip-path: polygon(
+            0 0, 
+            100% 0, 
+            100% calc(100% - 6px), 
+            calc(100% - 6px) 100%, 
+            0 100%
+        );
     }
     
     .next-piece-box canvas, .hold-piece-box canvas {
-        width: 50px;
-        height: 50px;
+        width: 45px; /* 稍微缩小一点，更精致 */
+        height: 45px;
+        filter: drop-shadow(0 0 2px rgba(255,255,255,0.2));
     }
     
     .next-piece-box h3, .hold-piece-box h3 {
         display: block;
         font-size: 0.6rem;
-        margin: 0;
-        margin-top: 2px;
-        order: 1;
-        color: rgba(255, 255, 255, 0.6);
-        font-weight: normal;
+        margin: 0 0 2px 0;
+        order: -1; /* 标题放上面 */
+        color: #4ecca3;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        text-shadow: 0 0 2px rgba(78, 204, 163, 0.5);
     }
 
+    /* 统计数据区：数字仪表盘风格 */
     .stats-box {
         display: flex;
         flex-direction: column;
         gap: 2px;
         font-size: 0.75rem;
-        min-width: 70px;
-        margin: 0;
+        min-width: 80px;
+        margin: 0 5px;
         justify-content: center;
+        flex: 1; /* 占据中间空间 */
+        
+        background: rgba(0,0,0,0.2);
+        border-left: 1px solid #333;
+        border-right: 1px solid #333;
+        padding: 0 8px;
     }
-    .stat-item { margin-bottom: 0; }
+    
+    .stat-item { 
+        margin-bottom: 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    
+    .stat-item:last-child {
+        border-bottom: none;
+    }
+    
+    .stat-item .label {
+        color: #888;
+        font-size: 0.6rem;
+        transform: scale(0.9);
+        transform-origin: left;
+    }
+    
+    .stat-item .value {
+        font-family: 'Courier New', Courier, monospace; /* 机械打字机风格 */
+        font-weight: bold;
+        font-size: 0.85rem;
+        letter-spacing: 1px;
+    }
+
+    /* 分数：核心数据 - 亮青色 */
+    .stat-item:nth-child(1) .value {
+        color: #00f3ff;
+        text-shadow: 0 0 2px rgba(0, 243, 255, 0.8), 0 0 8px rgba(0, 243, 255, 0.4);
+    }
+
+    /* 等级：警示级别 - 琥珀金 */
+    .stat-item:nth-child(2) .value {
+        color: #ffb300;
+        text-shadow: 0 0 2px rgba(255, 179, 0, 0.8), 0 0 8px rgba(255, 179, 0, 0.4);
+    }
+
+    /* 消除行：进度指标 - 荧光绿 */
+    .stat-item:nth-child(3) .value {
+        color: #00ff9d;
+        text-shadow: 0 0 2px rgba(0, 255, 157, 0.8), 0 0 8px rgba(0, 255, 157, 0.4);
+    }
 
     .controls-box { display: none; }
 
@@ -759,31 +1186,41 @@ canvas {
         margin-left: 5px;
     }
 
+    /* 按钮样式：机甲硬朗风格 */
     #start-btn, #rank-btn {
         display: block;
         padding: 0;
-        font-size: 0.7rem;
-        width: 70px;
-        height: 28px;
-        line-height: 28px;
-        border-radius: 14px;
+        font-size: 0.65rem;
+        width: 65px;
+        height: 26px;
+        line-height: 26px;
+        border-radius: 2px; /* 硬朗圆角 */
         text-align: center;
-        border: 1px solid rgba(255,255,255,0.2);
-        background: rgba(233, 69, 96, 0.8);
+        
+        /* 红色按钮 */
+        background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+        border: 1px solid #ef5350;
         color: white;
         font-weight: bold;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        
+        /* 按钮切角 */
+        clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+        transition: all 0.1s;
     }
     
     #rank-btn {
-        background: rgba(15, 52, 96, 0.8);
+        /* 蓝色按钮 */
+        background: linear-gradient(135deg, #1976d2 0%, #0d47a1 100%);
+        border: 1px solid #42a5f5;
     }
 
     #start-btn:active, #rank-btn:active {
         transform: scale(0.95);
+        filter: brightness(0.8);
     }
 
-    /* Leaderboard Modal Style */
+    /* Leaderboard Modal Style - Sci-Fi Mech Overhaul */
     .leaderboard-panel {
         display: none; /* Hidden by default */
         position: fixed;
@@ -791,16 +1228,59 @@ canvas {
         left: 50%;
         transform: translate(-50%, -50%);
         width: 75%;
-        max-width: 450px;
+        max-width: 360px;
         max-height: 80vh;
         z-index: 200;
-        background-color: var(--panel-bg);
-        border: 2px solid var(--text-color);
-        box-shadow: 0 0 50px rgba(0,0,0,0.8);
         
-        /* Flex layout for internal scrolling */
+        /* Glassmorphism + Tech Background */
+        background: rgba(15, 20, 25, 0.95);
+        backdrop-filter: blur(10px);
+        
+        /* Tech Border */
+        border: 1px solid #333;
+        box-shadow: 
+            0 0 30px rgba(0, 0, 0, 0.8),
+            0 0 0 1px rgba(255, 255, 255, 0.05),
+            inset 0 0 30px rgba(0, 240, 255, 0.05);
+            
+        /* Chamfered Corners */
+        clip-path: polygon(
+            20px 0, 100% 0, 
+            100% calc(100% - 20px), calc(100% - 20px) 100%, 
+            0 100%, 0 20px
+        );
+        
         flex-direction: column;
-        padding: 15px;
+        padding: 0; /* Reset padding for inner layout */
+    }
+    
+    /* Grid Pattern Overlay */
+    .leaderboard-panel::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: 
+            linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px),
+            linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px);
+        background-size: 20px 20px;
+        z-index: -1;
+        pointer-events: none;
+    }
+    
+    /* Corner Accents (Tech Markers) */
+    .leaderboard-panel::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border: 1px solid transparent;
+        /* Corner markers */
+        background: 
+            linear-gradient(135deg, var(--accent-color) 10px, transparent 0) top left,
+            linear-gradient(-135deg, var(--accent-color) 10px, transparent 0) bottom right;
+        background-size: 20px 20px;
+        background-repeat: no-repeat;
+        pointer-events: none;
+        opacity: 0.8;
     }
 
     .leaderboard-panel.mobile-show {
@@ -811,159 +1291,379 @@ canvas {
     .leaderboard-panel #leaderboard-list {
         flex: 1;
         overflow-y: auto;
+        overflow-x: hidden; /* Prevent horizontal scroll on list only */
         min-height: 0;
         max-height: none; /* Override desktop max-height */
-        margin-top: 10px;
-        border-bottom: 1px solid rgba(255,255,255,0.1);
+        margin: 0;
+        padding: 0 10px 10px 10px;
+        border-bottom: none;
+    }
+    
+    /* Custom Scrollbar */
+    .leaderboard-panel #leaderboard-list::-webkit-scrollbar {
+        width: 4px;
+    }
+    .leaderboard-panel #leaderboard-list::-webkit-scrollbar-track {
+        background: rgba(0,0,0,0.3);
+    }
+    .leaderboard-panel #leaderboard-list::-webkit-scrollbar-thumb {
+        background: #444;
+        border-radius: 2px;
+    }
+    .leaderboard-panel #leaderboard-list::-webkit-scrollbar-thumb:hover {
+        background: var(--accent-color);
     }
 
     .mobile-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding-bottom: 10px;
-        border-bottom: 1px solid rgba(255,255,255,0.1);
-        margin-bottom: 10px;
-        flex-shrink: 0; /* Prevent header from shrinking */
+        padding: 15px 20px;
+        border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+        background: linear-gradient(90deg, rgba(0, 240, 255, 0.1), transparent);
+        margin-bottom: 0;
+        flex-shrink: 0;
     }
     
+    .mobile-header h3 {
+        margin: 0;
+        color: #fff;
+        font-family: 'Courier New', monospace;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        font-size: 1.1rem;
+        text-shadow: 0 0 5px rgba(0, 240, 255, 0.5);
+        display: flex;
+        align-items: center;
+    }
+    
+    .mobile-header h3::before {
+        content: 'RANKING_DB //';
+        font-size: 0.6em;
+        color: var(--accent-color);
+        margin-right: 8px;
+        opacity: 0.8;
+    }
+
     .leaderboard-header {
         flex-shrink: 0; /* Prevent header from shrinking */
         display: grid;
-        grid-template-columns: 32px 1fr 68px 45px;
-        gap: 4px;
-        padding: 8px 10px;
-        font-size: 0.75rem;
+        /* Adjusted columns: Rank | Name | Badge | Score */
+        /* Increased Badge width to 85px to show full text */
+        grid-template-columns: 35px 1fr 85px 85px;
+        gap: 5px;
+        padding: 10px 20px;
+        font-size: 0.7rem;
+        color: #666;
         background: rgba(0,0,0,0.2);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
     }
     
     .leaderboard-item {
-        grid-template-columns: 32px 1fr 68px 45px;
-        gap: 4px;
-        padding: 10px 8px;
+        display: grid;
+        /* Match header columns */
+        grid-template-columns: 35px 1fr 85px 85px;
+        gap: 5px;
+        padding: 12px 10px;
         font-size: 0.85rem;
+        border-bottom: 1px solid rgba(255,255,255,0.03);
+        align-items: center;
+        transition: background 0.2s;
     }
     
-    .p-rank {
-        font-size: 0.6rem;
-        padding: 1px 3px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    .leaderboard-item:hover {
+        background: rgba(0, 240, 255, 0.05);
+    }
+    
+    .leaderboard-item .rank {
+        font-family: 'Courier New', monospace;
+        color: #888;
+        font-weight: bold;
         text-align: center;
+    }
+    
+    /* Top 3 Ranks */
+    .leaderboard-item:nth-child(1) .rank { color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.3); font-size: 1.1em; }
+    .leaderboard-item:nth-child(2) .rank { color: #e0e0e0; text-shadow: 0 0 10px rgba(224, 224, 224, 0.3); font-size: 1.05em; }
+    .leaderboard-item:nth-child(3) .rank { color: #cd7f32; text-shadow: 0 0 10px rgba(205, 127, 50, 0.3); font-size: 1.05em; }
+    
+    .leaderboard-item .p-score {
+        font-family: 'Courier New', monospace;
+        color: var(--accent-color);
+        text-align: right;
+        font-weight: bold;
+        letter-spacing: 0.5px;
+        white-space: nowrap; /* Prevent wrapping */
+        overflow: hidden; /* Clip if too long, though width should be enough */
+        text-overflow: ellipsis; /* Show dots if somehow still too long */
+    }
+    
+    /* Player Info Column */
+    .p-info {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        overflow: hidden;
     }
 
     .p-name {
-        font-size: 0.85rem;
+        font-size: 0.9rem;
+        color: #eee;
+        font-weight: bold;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .p-msg {
         font-size: 0.65rem;
-        margin-top: 1px;
+        color: #888;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
     }
     
-    .desktop-header { display: none; }
-    
-    .close-rank {
-        font-size: 24px;
-        color: #aaa;
-        cursor: pointer;
+    /* Rank Badge (e.g. Gold, Silver) */
+    .p-rank {
+        font-size: 0.6rem;
+        padding: 2px 6px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 2px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #ccc;
+        text-transform: uppercase;
     }
 
-    /* Compact Mobile Controls */
+    .desktop-header { display: none; }
+    
+    /* Close Button - Tech Style */
+    .close-rank {
+        font-size: 24px;
+        color: #666;
+        cursor: pointer;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border: 1px solid transparent;
+        transition: all 0.2s;
+        border-radius: 4px;
+    }
+    
+    .close-rank:hover {
+        color: #ff4444;
+        border-color: #ff4444;
+        background: rgba(255, 68, 68, 0.1);
+        box-shadow: 0 0 8px rgba(255, 68, 68, 0.4);
+        text-shadow: 0 0 5px #ff4444;
+    }
+    
+    .close-rank:active {
+        transform: scale(0.9);
+    }
+
+    /* Compact Mobile Controls - Sci-Fi Mech Style */
     .mobile-controls {
         display: flex;
         flex: 0 0 auto;
         flex-direction: row;
         justify-content: space-between;
-        align-items: center; /* Center vertically */
+        align-items: center;
         width: 100%;
-        max-width: 400px; /* Slightly wider */
-        padding: 10px 20px 20px 20px;
-        background: var(--panel-bg); /* Background for controls area */
-        border-top: 1px solid rgba(255,255,255,0.1);
+        max-width: 100%;
+        padding: 15px 10px;
+        background: transparent;
+        border-top: none;
+        position: relative;
+    }
+    
+    /* Tech decoration line */
+    .mobile-controls::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 10px;
+        right: 10px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, var(--accent-color), transparent);
+        box-shadow: 0 0 4px var(--accent-color);
+        opacity: 0.7;
     }
 
     .d-pad {
         position: relative;
         width: 180px;
         height: 180px;
-        filter: drop-shadow(0 4px 0 #111);
     }
 
-    /* 十字键中心填充 */
-    /* 移除伪元素填充，改用真实的切换按钮 */
-    .d-pad::before {
-        display: none;
-    }
-
-    /* 中心切换按钮 */
+    /* Center Switch - Reactor Core */
     .d-pad .btn-control.center-switch {
-        top: 60px;
-        left: 60px;
-        width: 60px;
-        height: 60px;
-        border-radius: 4px; /* 稍微圆角，与十字键融合 */
-        background: linear-gradient(to bottom, #3a3a3a, #2a2a2a);
-        border: 1px solid #222;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 0 0 1px #111; /* 模拟接缝 */
-        z-index: 4; /* 最高层级 */
+        top: 65px;
+        left: 65px;
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        /* 凸起球体效果：光源在左上，中心亮，边缘暗 */
+        background: radial-gradient(circle at 35% 35%, #555, #1a1a1a);
+        border: 1px solid #333;
+        /* 外部投影 + 顶部高光 + 底部反光 */
+        box-shadow: 
+            0 4px 8px rgba(0,0,0,0.6), 
+            inset 1px 1px 2px rgba(255,255,255,0.3),
+            inset -2px -2px 4px rgba(0,0,0,0.5);
+        z-index: 4;
         display: flex;
         justify-content: center;
         align-items: center;
         cursor: pointer;
     }
-
+    
     .d-pad .btn-control.center-switch:active {
-        background: #222;
-        box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
+        transform: scale(0.95);
+        background: radial-gradient(circle at 35% 35%, #333, #000);
+        border-color: var(--accent-color);
+        box-shadow: 
+            0 0 10px var(--accent-color), 
+            inset 2px 2px 5px rgba(0,0,0,0.8);
     }
 
     .switch-icon {
-        font-size: 24px;
-        color: #666;
-        text-shadow: 0 1px 0 rgba(255,255,255,0.1);
-        transition: color 0.2s;
+        font-size: 20px;
+        color: #888; /* 稍微亮一点 */
+        text-shadow: 0 1px 0 rgba(0,0,0,0.5);
+        transition: all 0.3s;
+        line-height: 1; /* 确保垂直居中 */
+        display: block; /* 避免行内元素基线对齐问题 */
+        margin-top: 2px; /* 视觉微调，因为图标本身重心可能偏上 */
     }
-
+    
     .d-pad .btn-control.center-switch:active .switch-icon {
-        color: #888;
+        color: var(--accent-color);
+        text-shadow: 0 0 5px var(--accent-color);
     }
 
-    /* 旋转按钮动画状态 */
+    /* Base Button Reset */
+    .btn-control {
+        position: absolute;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: transform 0.1s, box-shadow 0.1s;
+        font-family: inherit;
+    }
+
+    /* Directional Keys - Tech Blocks */
+    .d-pad .btn-control.up,
+    .d-pad .btn-control.down,
+    .d-pad .btn-control.left,
+    .d-pad .btn-control.right {
+        width: 58px;
+        height: 58px;
+        font-size: 24px;
+        border-radius: 4px;
+        background: linear-gradient(180deg, #444, #2a2a2a);
+        border: 1px solid #555;
+        border-bottom: 4px solid #1a1a1a; /* Physical 3D effect */
+        box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+        color: rgba(255,255,255,0.7);
+        z-index: 2;
+    }
+    
+    /* Active State */
+    .d-pad .btn-control.up:active, .d-pad .btn-control.up.active,
+    .d-pad .btn-control.down:active, .d-pad .btn-control.down.active,
+    .d-pad .btn-control.left:active, .d-pad .btn-control.left.active,
+    .d-pad .btn-control.right:active, .d-pad .btn-control.right.active {
+        transform: translateY(3px);
+        border-bottom: 1px solid #1a1a1a;
+        background: linear-gradient(180deg, #2a2a2a, #111);
+        color: var(--accent-color);
+        border-color: var(--accent-color);
+        box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+    }
+
+    /* Rotation Buttons - Hexagonal Tech (3D Layered) */
     .d-pad .btn-control.rotate-ccw,
     .d-pad .btn-control.rotate-cw,
     .d-pad .btn-control.rotate-180 {
-        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* 弹性动画 */
-        opacity: 1;
-        transform: scale(1);
+        width: 46px;
+        height: 46px;
+        font-size: 20px;
+        background: transparent; /* Remove bg from container */
+        border: none;
+        z-index: 3;
+        /* Remove clip-path from container to allow layers */
+        clip-path: none; 
+        filter: drop-shadow(0 5px 2px rgba(0,0,0,0.5)); /* External shadow */
+    }
+    
+    /* Layer 1: The Base (Thickness) */
+    .d-pad .btn-control.rotate-ccw::before,
+    .d-pad .btn-control.rotate-cw::before,
+    .d-pad .btn-control.rotate-180::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 4px; /* Shifted down */
+        bottom: -4px;
+        background: #111;
+        clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+        z-index: -2;
     }
 
-    /* 隐藏状态：缩回中心 */
-    .d-pad .btn-control.rotate-ccw.hidden {
-        opacity: 0;
-        transform: translate(40px, 40px) scale(0.5);
-        pointer-events: none;
+    /* Layer 2: The Top Face */
+    .d-pad .btn-control.rotate-ccw::after,
+    .d-pad .btn-control.rotate-cw::after,
+    .d-pad .btn-control.rotate-180::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+        background: linear-gradient(135deg, #4a4a4a, #2a2a2a);
+        z-index: -1;
+        /* Inner highlight for 3D edge */
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.3); 
     }
+    
+    /* Specific Colors for Icons */
+    .d-pad .btn-control.rotate-ccw { color: #ff5555; text-shadow: 0 1px 1px rgba(0,0,0,0.8); } 
+    .d-pad .btn-control.rotate-cw { color: #00ffff; text-shadow: 0 1px 1px rgba(0,0,0,0.8); } 
+    .d-pad .btn-control.rotate-180 { color: #55ff55; text-shadow: 0 1px 1px rgba(0,0,0,0.8); }
 
-    .d-pad .btn-control.rotate-cw.hidden {
-        opacity: 0;
-        transform: translate(-40px, 40px) scale(0.5);
-        pointer-events: none;
+    /* Active State for Hexagons */
+    .d-pad .btn-control.rotate-ccw:active, .d-pad .btn-control.rotate-ccw.active {
+        transform: translateY(4px);
+        filter: drop-shadow(0 0 8px #ff4444);
     }
-
-    .d-pad .btn-control.rotate-180.left-side.hidden {
-        opacity: 0;
-        transform: translate(40px, -40px) scale(0.5);
-        pointer-events: none;
+    
+    .d-pad .btn-control.rotate-cw:active, .d-pad .btn-control.rotate-cw.active {
+        transform: translateY(4px);
+        filter: drop-shadow(0 0 8px #00ffff);
     }
-
-    .d-pad .btn-control.rotate-180.right-side.hidden {
-        opacity: 0;
-        transform: translate(-40px, -40px) scale(0.5);
-        pointer-events: none;
+    
+    .d-pad .btn-control.rotate-180:active, .d-pad .btn-control.rotate-180.active {
+        transform: translateY(4px);
+        filter: drop-shadow(0 0 8px #00ff00);
     }
+    
+    /* Active: Darken the face */
+    .d-pad .btn-control.rotate-ccw:active::after { background: linear-gradient(135deg, #330000, #1a0000); }
+    .d-pad .btn-control.rotate-cw:active::after { background: linear-gradient(135deg, #003333, #001a1a); }
+    .d-pad .btn-control.rotate-180:active::after { background: linear-gradient(135deg, #003300, #001a00); }
 
+    /* Action Pad */
     .action-pad {
         display: flex;
         flex-direction: column;
@@ -972,206 +1672,128 @@ canvas {
         width: 100px;
         height: 144px;
         padding: 0;
+        gap: 15px;
     }
 
-    .btn-control {
-        position: absolute;
-        width: 44px;
-        height: 44px;
-        font-size: 22px;
-        background: rgba(255, 255, 255, 0.15);
-        border: 1px solid rgba(255,255,255,0.3);
-        box-shadow: 0 4px 0 rgba(0,0,0,0.5);
-        border-radius: 50%; /* Make buttons circular */
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        touch-action: none; /* 确保按钮可以快速连击，不触发浏览器手势 */
-        user-select: none;
-        -webkit-user-select: none;
-    }
-    
-    .btn-control:active {
-        transform: translateY(4px);
-        box-shadow: 0 0 0 rgba(0,0,0,0.5);
-    }
-
-    /* 十字键样式覆盖 (仅针对方向键) */
-    .d-pad .btn-control.up,
-    .d-pad .btn-control.down,
-    .d-pad .btn-control.left,
-    .d-pad .btn-control.right {
-        width: 60px;
-        height: 60px;
-        font-size: 28px;
-        border-radius: 6px; /* 稍微圆角，更有手感 */
-        background: linear-gradient(to bottom, #4a4a4a, #333);
-        border: 1px solid #222;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 4px 0 #1a1a1a, 0 5px 5px rgba(0,0,0,0.4);
-        color: #eee;
-        z-index: 2;
-        text-shadow: 0 -1px 0 rgba(0,0,0,0.5);
-    }
-
-    .d-pad .btn-control.up:active, .d-pad .btn-control.up.active,
-    .d-pad .btn-control.down:active, .d-pad .btn-control.down.active,
-    .d-pad .btn-control.left:active, .d-pad .btn-control.left.active,
-    .d-pad .btn-control.right:active, .d-pad .btn-control.right.active {
-        background: #2a2a2a;
-        box-shadow: inset 0 2px 5px rgba(0,0,0,0.5), 0 0 0 #1a1a1a;
-        transform: translateY(4px);
-        border-color: #111;
-    }
-
-    /* 旋转按钮样式优化 (圆形，立体彩色) */
-    .d-pad .btn-control.rotate-ccw,
-    .d-pad .btn-control.rotate-cw,
-    .d-pad .btn-control.rotate-180 {
-        width: 48px;
-        height: 48px;
-        font-size: 24px;
-        border-radius: 50%;
-        border: none;
-        color: white;
-        z-index: 3;
-        text-shadow: 0 1px 2px rgba(0,0,0,0.3);
-        transition: transform 0.05s, box-shadow 0.05s;
-    }
-
-    /* 逆时针 - 红色 (A键风格) */
-    .d-pad .btn-control.rotate-ccw {
-        background: radial-gradient(circle at 30% 30%, #ff6b6b, #e03e3e);
-        box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 4px 0 #c92a2a, 0 5px 5px rgba(0,0,0,0.4);
-    }
-    
-    /* 顺时针 - 蓝色 (X键风格) */
-    .d-pad .btn-control.rotate-cw {
-        background: radial-gradient(circle at 30% 30%, #4dabf7, #228be6);
-        box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 4px 0 #1971c2, 0 5px 5px rgba(0,0,0,0.4);
-    }
-
-    /* 180度 - 绿色 (Y键风格) */
-    .d-pad .btn-control.rotate-180 {
-        background: radial-gradient(circle at 30% 30%, #69db7c, #40c057);
-        box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 4px 0 #2f9e44, 0 5px 5px rgba(0,0,0,0.4);
-    }
-
-    .d-pad .btn-control.rotate-ccw:active, .d-pad .btn-control.rotate-ccw.active,
-    .d-pad .btn-control.rotate-cw:active, .d-pad .btn-control.rotate-cw.active,
-    .d-pad .btn-control.rotate-180:active, .d-pad .btn-control.rotate-180.active {
-        transform: translateY(4px) scale(0.95);
-        box-shadow: inset 0 2px 5px rgba(0,0,0,0.3), 0 0 0 transparent;
-    }
-
-    /* D-Pad Layout - Connected Cross with Corner Rotation Buttons */
-    /* Corners - Inset slightly to prevent accidental presses */
-    .btn-control.rotate-ccw {
-        top: 6px;
-        left: 6px;
-    }
-    
-    .btn-control.rotate-cw {
-        top: 6px;
-        left: 126px;
-    }
-
-    .btn-control.rotate-180.left-side {
-        top: 126px;
-        left: 6px;
-    }
-
-    .btn-control.rotate-180.right-side {
-        top: 126px;
-        left: 126px;
-    }
-
-    /* Cross Directional Keys */
-    .btn-control.up { 
-        top: 0; 
-        left: 60px; 
-    }
-    .btn-control.left { 
-        top: 60px; 
-        left: 0; 
-    }
-    .btn-control.right { 
-        top: 60px; 
-        left: 120px; 
-    }
-    .btn-control.down { 
-        top: 120px; 
-        left: 60px; 
-    }
-    
-    /* Remove center filler */
-    .d-pad::after {
-        display: none;
-    }
-
-    .btn-control.hold {
-        position: static;
-        width: 60px;
-        height: 60px;
-        background: radial-gradient(circle at 30% 30%, #ffd43b, #fcc419);
-        color: #fff;
-        font-size: 28px;
-        border-radius: 50%;
-        border: none;
-        box-shadow: inset 0 2px 5px rgba(255,255,255,0.4), 0 5px 0 #e67700, 0 6px 6px rgba(0,0,0,0.4);
-        margin-bottom: 15px;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        text-shadow: 0 1px 2px rgba(0,0,0,0.2);
-        transition: transform 0.05s, box-shadow 0.05s;
-    }
-    
-    .btn-control.hold:active, .btn-control.hold.active {
-        transform: translateY(5px);
-        box-shadow: inset 0 2px 5px rgba(0,0,0,0.3), 0 0 0 transparent;
-    }
-
+    /* Hold & Drop - Chamfered Tech Buttons */
+    .btn-control.hold,
     .btn-control.hard-drop {
         position: static;
-        width: 60px; /* Same as hold */
+        width: 70px;
         height: 60px;
-        background: radial-gradient(circle at 30% 30%, #63e6be, #20c997);
-        color: #fff;
-        font-size: 28px;
-        border-radius: 50%;
+        font-size: 24px;
+        /* Chamfered corners */
+        clip-path: polygon(
+            10px 0, 100% 0, 
+            100% calc(100% - 10px), calc(100% - 10px) 100%, 
+            0 100%, 0 10px
+        );
+        background: #333; /* Fallback */
         border: none;
-        box-shadow: inset 0 2px 5px rgba(255,255,255,0.4), 0 5px 0 #0ca678, 0 6px 6px rgba(0,0,0,0.4);
+        filter: drop-shadow(0 4px 0 #000);
+        margin-bottom: 0;
         display: flex;
         justify-content: center;
         align-items: center;
-        text-shadow: 0 1px 2px rgba(0,0,0,0.2);
-        transition: transform 0.05s, box-shadow 0.05s;
+    }
+    
+    /* Inner styling */
+    .btn-control.hold::after,
+    .btn-control.hard-drop::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, #3a3a3a, #222);
+        z-index: -1;
+    }
+    
+    /* Colored Indicators */
+    .btn-control.hold { color: #ffaa00; }
+    .btn-control.hard-drop { color: #00ffff; }
+    
+    .btn-control.hold::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #ffaa00;
+        box-shadow: 0 0 5px #ffaa00;
+        z-index: 1;
+    }
+    
+    .btn-control.hard-drop::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #00ffff;
+        box-shadow: 0 0 5px #00ffff;
+        z-index: 1;
+    }
+
+    .btn-control.hold:active, .btn-control.hold.active {
+        transform: translateY(4px);
+        /* Double drop-shadow for intense glow */
+        filter: drop-shadow(0 0 5px #ffaa00) drop-shadow(0 0 15px #ffaa00);
+        text-shadow: 0 0 10px #fff, 0 0 20px #ffaa00;
     }
     
     .btn-control.hard-drop:active, .btn-control.hard-drop.active {
-        transform: translateY(5px);
-        box-shadow: inset 0 2px 5px rgba(0,0,0,0.3), 0 0 0 transparent;
+        transform: translateY(4px);
+        /* Double drop-shadow for intense glow */
+        filter: drop-shadow(0 0 5px #00ffff) drop-shadow(0 0 15px #00ffff);
+        text-shadow: 0 0 10px #fff, 0 0 20px #00ffff;
     }
     
-    .btn-control.pause {
-        display: none; /* Remove pause button */
-    }
+    .btn-control.hold:active::after { background: #221100; }
+    .btn-control.hard-drop:active::after { background: #002222; }
 
+    /* Positioning for D-Pad (Keep same logic) */
+    .btn-control.rotate-ccw { top: 6px; left: 6px; }
+    .btn-control.rotate-cw { top: 6px; left: 126px; }
+    .btn-control.rotate-180.left-side { top: 126px; left: 6px; }
+    .btn-control.rotate-180.right-side { top: 126px; left: 126px; }
+    .btn-control.up { top: 0; left: 60px; }
+    .btn-control.left { top: 60px; left: 0; }
+    .btn-control.right { top: 60px; left: 120px; }
+    .btn-control.down { top: 120px; left: 60px; }
+    
     /* Mobile Combo & Encouragement Fixes */
     .combo-display {
+        position: absolute;
+        top: 20%;
         font-size: calc(1.8rem * var(--combo-scale, 1));
-        width: 100vw;
+        width: 0; /* 宽度设为0，防止撑开布局 */
+        min-width: 0;
         text-align: center;
         left: 50%;
         transform: translate(-50%, -50%) rotate(-5deg);
         pointer-events: none;
+        white-space: nowrap; 
+        z-index: 1000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
     }
 
     .encouragement-display {
-        width: 100vw;
+        position: absolute;
+        top: 30%;
+        width: 0; /* 宽度设为0，防止撑开布局 */
+        min-width: 0;
         text-align: center;
         left: 50%;
         transform: translate(-50%, -50%) skewX(-10deg);
+        white-space: nowrap;
+        overflow: visible;
+        z-index: 1000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
     }
     
     .encouragement-display.level-1 { font-size: 1.8rem; }
