@@ -892,15 +892,76 @@ canvas {
     }
 
     /* 十字键中心填充 */
+    /* 移除伪元素填充，改用真实的切换按钮 */
     .d-pad::before {
-        content: '';
-        position: absolute;
+        display: none;
+    }
+
+    /* 中心切换按钮 */
+    .d-pad .btn-control.center-switch {
         top: 60px;
         left: 60px;
         width: 60px;
         height: 60px;
-        background: #333;
-        z-index: 1;
+        border-radius: 4px; /* 稍微圆角，与十字键融合 */
+        background: linear-gradient(to bottom, #3a3a3a, #2a2a2a);
+        border: 1px solid #222;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 0 0 1px #111; /* 模拟接缝 */
+        z-index: 4; /* 最高层级 */
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+    }
+
+    .d-pad .btn-control.center-switch:active {
+        background: #222;
+        box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
+    }
+
+    .switch-icon {
+        font-size: 24px;
+        color: #666;
+        text-shadow: 0 1px 0 rgba(255,255,255,0.1);
+        transition: color 0.2s;
+    }
+
+    .d-pad .btn-control.center-switch:active .switch-icon {
+        color: #888;
+    }
+
+    /* 旋转按钮动画状态 */
+    .d-pad .btn-control.rotate-ccw,
+    .d-pad .btn-control.rotate-cw,
+    .d-pad .btn-control.rotate-180 {
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* 弹性动画 */
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    /* 隐藏状态：缩回中心 */
+    .d-pad .btn-control.rotate-ccw.hidden {
+        opacity: 0;
+        transform: translate(40px, 40px) scale(0.5);
+        pointer-events: none;
+    }
+
+    .d-pad .btn-control.rotate-cw.hidden {
+        opacity: 0;
+        transform: translate(-40px, 40px) scale(0.5);
+        pointer-events: none;
+    }
+
+    .d-pad .btn-control.rotate-180.left-side.hidden {
+        opacity: 0;
+        transform: translate(40px, -40px) scale(0.5);
+        pointer-events: none;
+    }
+
+    .d-pad .btn-control.rotate-180.right-side.hidden {
+        opacity: 0;
+        transform: translate(-40px, -40px) scale(0.5);
+        pointer-events: none;
     }
 
     .action-pad {
@@ -935,71 +996,111 @@ canvas {
         box-shadow: 0 0 0 rgba(0,0,0,0.5);
     }
 
-    /* 十字键样式覆盖 */
-    .d-pad .btn-control {
+    /* 十字键样式覆盖 (仅针对方向键) */
+    .d-pad .btn-control.up,
+    .d-pad .btn-control.down,
+    .d-pad .btn-control.left,
+    .d-pad .btn-control.right {
         width: 60px;
         height: 60px;
         font-size: 28px;
-        border-radius: 0;
-        background: #333;
-        border: none;
-        box-shadow: inset 1px 1px 2px rgba(255,255,255,0.2), inset -1px -1px 2px rgba(0,0,0,0.5);
-        color: #aaa;
+        border-radius: 6px; /* 稍微圆角，更有手感 */
+        background: linear-gradient(to bottom, #4a4a4a, #333);
+        border: 1px solid #222;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 4px 0 #1a1a1a, 0 5px 5px rgba(0,0,0,0.4);
+        color: #eee;
         z-index: 2;
+        text-shadow: 0 -1px 0 rgba(0,0,0,0.5);
     }
 
-    .d-pad .btn-control:active {
-        background: #222;
-        box-shadow: inset 2px 2px 5px rgba(0,0,0,0.8);
-        transform: none;
+    .d-pad .btn-control.up:active, .d-pad .btn-control.up.active,
+    .d-pad .btn-control.down:active, .d-pad .btn-control.down.active,
+    .d-pad .btn-control.left:active, .d-pad .btn-control.left.active,
+    .d-pad .btn-control.right:active, .d-pad .btn-control.right.active {
+        background: #2a2a2a;
+        box-shadow: inset 0 2px 5px rgba(0,0,0,0.5), 0 0 0 #1a1a1a;
+        transform: translateY(4px);
+        border-color: #111;
     }
 
-    /* D-Pad Layout - Connected Cross with Rotation Buttons */
+    /* 旋转按钮样式优化 (圆形，立体彩色) */
+    .d-pad .btn-control.rotate-ccw,
+    .d-pad .btn-control.rotate-cw,
+    .d-pad .btn-control.rotate-180 {
+        width: 48px;
+        height: 48px;
+        font-size: 24px;
+        border-radius: 50%;
+        border: none;
+        color: white;
+        z-index: 3;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        transition: transform 0.05s, box-shadow 0.05s;
+    }
+
+    /* 逆时针 - 红色 (A键风格) */
+    .d-pad .btn-control.rotate-ccw {
+        background: radial-gradient(circle at 30% 30%, #ff6b6b, #e03e3e);
+        box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 4px 0 #c92a2a, 0 5px 5px rgba(0,0,0,0.4);
+    }
+    
+    /* 顺时针 - 蓝色 (X键风格) */
+    .d-pad .btn-control.rotate-cw {
+        background: radial-gradient(circle at 30% 30%, #4dabf7, #228be6);
+        box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 4px 0 #1971c2, 0 5px 5px rgba(0,0,0,0.4);
+    }
+
+    /* 180度 - 绿色 (Y键风格) */
+    .d-pad .btn-control.rotate-180 {
+        background: radial-gradient(circle at 30% 30%, #69db7c, #40c057);
+        box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 4px 0 #2f9e44, 0 5px 5px rgba(0,0,0,0.4);
+    }
+
+    .d-pad .btn-control.rotate-ccw:active, .d-pad .btn-control.rotate-ccw.active,
+    .d-pad .btn-control.rotate-cw:active, .d-pad .btn-control.rotate-cw.active,
+    .d-pad .btn-control.rotate-180:active, .d-pad .btn-control.rotate-180.active {
+        transform: translateY(4px) scale(0.95);
+        box-shadow: inset 0 2px 5px rgba(0,0,0,0.3), 0 0 0 transparent;
+    }
+
+    /* D-Pad Layout - Connected Cross with Corner Rotation Buttons */
+    /* Corners - Inset slightly to prevent accidental presses */
     .btn-control.rotate-ccw {
-        top: 0;
-        left: 0;
-        border-radius: 6px 0 0 0;
-        font-size: 24px; /* Slightly smaller for complex icon */
+        top: 6px;
+        left: 6px;
     }
+    
+    .btn-control.rotate-cw {
+        top: 6px;
+        left: 126px;
+    }
+
+    .btn-control.rotate-180.left-side {
+        top: 126px;
+        left: 6px;
+    }
+
+    .btn-control.rotate-180.right-side {
+        top: 126px;
+        left: 126px;
+    }
+
+    /* Cross Directional Keys */
     .btn-control.up { 
         top: 0; 
         left: 60px; 
-        border-radius: 0;
-    }
-    .btn-control.rotate-cw {
-        top: 0;
-        left: 120px;
-        border-radius: 0 6px 0 0;
-        font-size: 24px;
     }
     .btn-control.left { 
         top: 60px; 
         left: 0; 
-        border-radius: 0 0 0 6px;
     }
     .btn-control.right { 
         top: 60px; 
         left: 120px; 
-        border-radius: 0 0 6px 0;
     }
     .btn-control.down { 
         top: 120px; 
         left: 60px; 
-        border-radius: 0 0 6px 6px;
-    }
-
-    .btn-control.rotate-180.left-side {
-        top: 120px;
-        left: 0;
-        border-radius: 0 0 0 6px;
-        font-size: 20px;
-    }
-
-    .btn-control.rotate-180.right-side {
-        top: 120px;
-        left: 120px;
-        border-radius: 0 0 6px 0;
-        font-size: 20px;
     }
     
     /* Remove center filler */
@@ -1011,29 +1112,45 @@ canvas {
         position: static;
         width: 60px;
         height: 60px;
-        background: #f0a000;
+        background: radial-gradient(circle at 30% 30%, #ffd43b, #fcc419);
         color: #fff;
         font-size: 28px;
         border-radius: 50%;
-        box-shadow: 0 4px 0 #b07000;
+        border: none;
+        box-shadow: inset 0 2px 5px rgba(255,255,255,0.4), 0 5px 0 #e67700, 0 6px 6px rgba(0,0,0,0.4);
         margin-bottom: 15px;
         display: flex;
         justify-content: center;
         align-items: center;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        transition: transform 0.05s, box-shadow 0.05s;
+    }
+    
+    .btn-control.hold:active, .btn-control.hold.active {
+        transform: translateY(5px);
+        box-shadow: inset 0 2px 5px rgba(0,0,0,0.3), 0 0 0 transparent;
     }
 
     .btn-control.hard-drop {
         position: static;
         width: 60px; /* Same as hold */
         height: 60px;
-        background: #4ecca3;
-        color: #000;
+        background: radial-gradient(circle at 30% 30%, #63e6be, #20c997);
+        color: #fff;
         font-size: 28px;
         border-radius: 50%;
-        box-shadow: 0 4px 0 #2a8a6a;
+        border: none;
+        box-shadow: inset 0 2px 5px rgba(255,255,255,0.4), 0 5px 0 #0ca678, 0 6px 6px rgba(0,0,0,0.4);
         display: flex;
         justify-content: center;
         align-items: center;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        transition: transform 0.05s, box-shadow 0.05s;
+    }
+    
+    .btn-control.hard-drop:active, .btn-control.hard-drop.active {
+        transform: translateY(5px);
+        box-shadow: inset 0 2px 5px rgba(0,0,0,0.3), 0 0 0 transparent;
     }
     
     .btn-control.pause {

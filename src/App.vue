@@ -128,55 +128,78 @@
     <div class="mobile-controls">
       <div class="d-pad">
         <button class="btn-control rotate-ccw" 
-          @touchstart.prevent="startMobileAction('rotateCCW')" 
-          @touchend.prevent="stopMobileAction"
-          @touchcancel.prevent="stopMobileAction"
+          :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotateCCW'] }"
+          @touchstart.prevent="handleTouchStart('rotateCCW')" 
+          @touchend.prevent="handleTouchEnd('rotateCCW')"
+          @touchcancel.prevent="handleTouchEnd('rotateCCW')"
         >↺</button>
         
         <button class="btn-control up" 
-          @touchstart.prevent="startMobileAction('rotate')" 
-          @touchend.prevent="stopMobileAction"
-          @touchcancel.prevent="stopMobileAction"
+          :class="{ 'active': activeButtons['up'] }"
+          @touchstart.prevent="handleTouchStart('rotate', 'up')" 
+          @touchend.prevent="handleTouchEnd('up')"
+          @touchcancel.prevent="handleTouchEnd('up')"
         >↑</button>
 
         <button class="btn-control rotate-cw" 
-          @touchstart.prevent="startMobileAction('rotateCW')" 
-          @touchend.prevent="stopMobileAction"
-          @touchcancel.prevent="stopMobileAction"
+          :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotateCW'] }"
+          @touchstart.prevent="handleTouchStart('rotateCW')" 
+          @touchend.prevent="handleTouchEnd('rotateCW')"
+          @touchcancel.prevent="handleTouchEnd('rotateCW')"
         >↻</button>
 
         <button class="btn-control left" 
-          @touchstart.prevent="startMobileAction('left')" 
-          @touchend.prevent="stopMobileAction"
-          @touchcancel.prevent="stopMobileAction"
+          :class="{ 'active': activeButtons['left'] }"
+          @touchstart.prevent="handleTouchStart('left')" 
+          @touchend.prevent="handleTouchEnd('left')"
+          @touchcancel.prevent="handleTouchEnd('left')"
         >←</button>
         <button class="btn-control right" 
-          @touchstart.prevent="startMobileAction('right')" 
-          @touchend.prevent="stopMobileAction"
-          @touchcancel.prevent="stopMobileAction"
+          :class="{ 'active': activeButtons['right'] }"
+          @touchstart.prevent="handleTouchStart('right')" 
+          @touchend.prevent="handleTouchEnd('right')"
+          @touchcancel.prevent="handleTouchEnd('right')"
         >→</button>
         
         <button class="btn-control rotate-180 left-side" 
-          @touchstart.prevent="startMobileAction('rotate180')" 
-          @touchend.prevent="stopMobileAction"
-          @touchcancel.prevent="stopMobileAction"
+          :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotate180_left'] }"
+          @touchstart.prevent="handleTouchStart('rotate180', 'rotate180_left')" 
+          @touchend.prevent="handleTouchEnd('rotate180_left')"
+          @touchcancel.prevent="handleTouchEnd('rotate180_left')"
         >↶</button>
 
         <button class="btn-control down" 
-          @touchstart.prevent="startMobileAction('drop')" 
-          @touchend.prevent="stopMobileAction"
-          @touchcancel.prevent="stopMobileAction"
+          :class="{ 'active': activeButtons['down'] }"
+          @touchstart.prevent="handleTouchStart('drop', 'down')" 
+          @touchend.prevent="handleTouchEnd('down')"
+          @touchcancel.prevent="handleTouchEnd('down')"
         >↓</button>
 
         <button class="btn-control rotate-180 right-side" 
-          @touchstart.prevent="startMobileAction('rotate180')" 
-          @touchend.prevent="stopMobileAction"
-          @touchcancel.prevent="stopMobileAction"
+          :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotate180_right'] }"
+          @touchstart.prevent="handleTouchStart('rotate180', 'rotate180_right')" 
+          @touchend.prevent="handleTouchEnd('rotate180_right')"
+          @touchcancel.prevent="handleTouchEnd('rotate180_right')"
         >↷</button>
+
+        <!-- 中心切换按钮 -->
+        <button class="btn-control center-switch" @click="toggleHardcoreMode">
+          <span class="switch-icon">{{ isHardcoreMode ? '×' : '⚙' }}</span>
+        </button>
       </div>
       <div class="action-pad">
-        <button class="btn-control hold" @touchstart.prevent="startMobileAction('hold')">⇄</button>
-        <button class="btn-control hard-drop" @touchstart.prevent="startMobileAction('hardDrop')">⤓</button>
+        <button class="btn-control hold" 
+          :class="{ 'active': activeButtons['hold'] }"
+          @touchstart.prevent="handleTouchStart('hold')" 
+          @touchend.prevent="handleTouchEnd('hold')"
+          @touchcancel.prevent="handleTouchEnd('hold')"
+        >⇄</button>
+        <button class="btn-control hard-drop" 
+          :class="{ 'active': activeButtons['hardDrop'] }"
+          @touchstart.prevent="handleTouchStart('hardDrop')" 
+          @touchend.prevent="handleTouchEnd('hardDrop')"
+          @touchcancel.prevent="handleTouchEnd('hardDrop')"
+        >⤓</button>
       </div>
     </div>
   </div>
@@ -188,6 +211,28 @@ import { useGameLogic } from './composables/useGameLogic'
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
 const holdCanvas = ref(null)
+
+// 移动端控制模式：普通 vs 硬核
+const isHardcoreMode = ref(false)
+const toggleHardcoreMode = () => {
+  isHardcoreMode.value = !isHardcoreMode.value
+}
+
+// 按钮激活状态管理 (解决移动端 :active 不生效问题)
+const activeButtons = ref({})
+
+const handleTouchStart = (action, btnKey) => {
+  const key = btnKey || action
+  activeButtons.value[key] = true
+  startMobileAction(action)
+}
+
+const handleTouchEnd = (btnKey) => {
+  if (btnKey) {
+    activeButtons.value[btnKey] = false
+  }
+  stopMobileAction()
+}
 
 // 禁止右键菜单（防止移动端长按弹出菜单）
 const preventContextMenu = (e) => {
