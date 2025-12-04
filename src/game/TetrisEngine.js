@@ -1,6 +1,7 @@
 import { SoundManager } from './SoundManager'
 import { ParticleSystem } from './ParticleSystem'
 import { TetrisRenderer } from './TetrisRenderer'
+import { THEME_THRESHOLDS } from './gameConfig'
 import { 
     COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, KICKS_180, COLORS,
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, SCORING, MAX_SPEED_LEVEL
@@ -99,6 +100,16 @@ export class TetrisEngine {
         this.renderer.markDirty()
     }
 
+    checkThemeUpdate() {
+        const targetTheme = [...THEME_THRESHOLDS]
+            .reverse()
+            .find(t => this.score >= t.score)
+            ?.theme || 'classic'
+            
+        this.renderer.setTheme(targetTheme)
+    }
+
+
     start() {
         if (this.animationId) cancelAnimationFrame(this.animationId)
         this.resetBoard()
@@ -111,6 +122,9 @@ export class TetrisEngine {
         this.dropInterval = DEFAULT_DROP_INTERVAL
         this.isPaused = false
         this.isGameOver = false
+        
+        // 重置主题状态
+        this.checkThemeUpdate()
         
         this.holdPiece = null
         this.canHold = true
@@ -569,6 +583,8 @@ export class TetrisEngine {
                 combo: this.combo,
                 event: specialEvent
             })
+            
+            this.checkThemeUpdate()
         } else {
             if (this.combo > 0) {
                 this.combo = 0

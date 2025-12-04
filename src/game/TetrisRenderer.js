@@ -16,6 +16,18 @@ export class TetrisRenderer {
         this.initCanvas()
         this.isDirty = true // 标记静态层是否需要重绘
         this.hasBombs = false // 标记是否有炸弹需要动画
+        this.currentTheme = 'classic' // 默认主题
+    }
+
+    setTheme(theme) {
+        if (this.currentTheme !== theme) {
+            this.currentTheme = theme
+            this.markDirty() // 切换主题后强制重绘静态层
+            // 同时也需要重绘预览和暂存
+            // 注意：这里无法直接标记 game.nextDirty，因为 renderer 不持有 game 引用
+            // 但由于静态层重绘会在下一帧 render 中触发，动态层也会重绘，所以主画面没问题
+            // 预览和暂存的重绘依赖于外部调用或下一次 update
+        }
     }
 
     initCanvas() {
@@ -92,6 +104,14 @@ export class TetrisRenderer {
     }
 
     drawMatrix(ctx, matrix, offset, blockSize = BLOCK_SIZE, filter = null) {
+        if (this.currentTheme === 'jelly') {
+            this.drawJellyStyle(ctx, matrix, offset, blockSize, filter)
+        } else {
+            this.drawClassicStyle(ctx, matrix, offset, blockSize, filter)
+        }
+    }
+
+    drawClassicStyle(ctx, matrix, offset, blockSize, filter) {
         // 批量渲染优化：按颜色分组
         const batches = {}
         const strokePath = new Path2D() // 统一描边路径
@@ -135,6 +155,65 @@ export class TetrisRenderer {
         ctx.lineWidth = 2
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
         ctx.stroke(strokePath)
+    }
+
+    drawJellyStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    
+                    let color
+                    if (value === 8) {
+                        const time = Date.now()
+                        color = (Math.floor(time / 150) % 2 === 0) ? '#ffffff' : COLORS[value]
+                    } else {
+                        color = COLORS[value] || '#ffffff'
+                    }
+
+                    // 1. 绘制圆角底色 (半透明)
+                    ctx.fillStyle = this.hexToRgba(color, 0.85)
+                    ctx.beginPath()
+                    // 兼容性处理：如果不支持 roundRect，回退到 rect
+                    if (ctx.roundRect) {
+                        ctx.roundRect(px + 1, py + 1, blockSize - 2, blockSize - 2, 6)
+                    } else {
+                        ctx.rect(px + 1, py + 1, blockSize - 2, blockSize - 2)
+                    }
+                    ctx.fill()
+
+                    // 2. 绘制高光 (模拟Q弹质感)
+                    const grad = ctx.createLinearGradient(px, py, px, py + blockSize)
+                    grad.addColorStop(0, 'rgba(255,255,255,0.7)')
+                    grad.addColorStop(0.4, 'rgba(255,255,255,0)')
+                    ctx.fillStyle = grad
+                    ctx.fill()
+                    
+                    // 3. 绘制内发光边框
+                    ctx.strokeStyle = 'rgba(255,255,255,0.5)'
+                    ctx.lineWidth = 1.5
+                    ctx.stroke()
+                }
+            })
+        })
+    }
+
+    hexToRgba(hex, alpha) {
+        if (!hex) return `rgba(0,0,0,${alpha})`
+        let r = 0, g = 0, b = 0
+        if (hex.length === 4) {
+            r = parseInt(hex[1] + hex[1], 16)
+            g = parseInt(hex[2] + hex[2], 16)
+            b = parseInt(hex[3] + hex[3], 16)
+        } else if (hex.length === 7) {
+            r = parseInt(hex.slice(1, 3), 16)
+            g = parseInt(hex.slice(3, 5), 16)
+            b = parseInt(hex.slice(5, 7), 16)
+        }
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`
     }
 
     drawGhostPiece(game) {

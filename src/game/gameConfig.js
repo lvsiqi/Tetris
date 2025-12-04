@@ -22,3 +22,8 @@ export const SCORE_MILESTONES = [
     { score: 100000, text: '不朽传奇' },
     { score: 150000, text: 'Holy Shit!'}
 ]
+
+export const THEME_THRESHOLDS = [
+    { score: 0, theme: 'classic' },
+    { score: 100, theme: 'jelly' }
+]
