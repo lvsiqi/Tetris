@@ -890,8 +890,8 @@
         position: absolute;
         top: 20%;
         font-size: calc(1.8rem * var(--combo-scale, 1));
-        width: 0; /* 宽度设为0，防止撑开布局 */
-        min-width: 0;
+        width: auto; /* 恢复自动宽度，防止文字被裁剪 */
+        min-width: 200px; /* 给一个最小宽度确保渲染区域足够 */
         text-align: center;
         left: 50%;
         transform: translate(-50%, -50%) rotate(-5deg);
@@ -901,13 +901,15 @@
         display: flex;
         justify-content: center;
         align-items: center;
+        overflow: visible; /* 确保不裁剪 */
+        padding-right: 10px; /* 给右侧一点余量，防止斜体感叹号被切 */
     }
 
     .encouragement-display {
         position: absolute;
         top: 30%;
-        width: 0; /* 宽度设为0，防止撑开布局 */
-        min-width: 0;
+        width: auto; /* 恢复自动宽度 */
+        min-width: 200px;
         text-align: center;
         left: 50%;
         transform: translate(-50%, -50%) skewX(-10deg);
