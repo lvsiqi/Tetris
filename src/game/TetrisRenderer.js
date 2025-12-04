@@ -132,6 +132,8 @@ export class TetrisRenderer {
             this.drawAsciiStyle(ctx, matrix, offset, blockSize, filter)
         } else if (this.currentTheme === 'constellation') {
             this.drawConstellationStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'universe') {
+            this.drawUniverseStyle(ctx, matrix, offset, blockSize, filter)
         } else {
             this.drawClassicStyle(ctx, matrix, offset, blockSize, filter)
         }
@@ -622,6 +624,60 @@ export class TetrisRenderer {
                     if (x > 0 && matrix[y][x-1]) { ctx.moveTo(cx, cy); ctx.lineTo(px, cy); } // Left
                     if (x < row.length-1 && matrix[y][x+1]) { ctx.moveTo(cx, cy); ctx.lineTo(px + blockSize, cy); } // Right
                     ctx.stroke()
+                    
+                    ctx.restore() // 恢复状态
+                }
+            })
+        })
+    }
+
+    drawUniverseStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    ctx.save() // 隔离状态，防止渲染污染
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    
+                    // 1. 宇宙深空底色 (径向渐变)
+                    const cx = px + blockSize/2
+                    const cy = py + blockSize/2
+                    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, blockSize)
+                    grad.addColorStop(0, '#2c003e') // Deep Purple
+                    grad.addColorStop(0.8, '#000000') // Black
+                    
+                    ctx.fillStyle = grad
+                    ctx.fillRect(px, py, blockSize, blockSize)
+
+                    // 2. 内部星云/星星 (随机生成)
+                    // 使用坐标作为种子，保证星星位置固定
+                    const seed = (x * 13 + y * 7)
+                    const starCount = 3
+                    
+                    ctx.fillStyle = '#fff'
+                    for(let i=0; i<starCount; i++) {
+                        // 伪随机位置
+                        const sx = px + ((Math.sin(seed + i) + 1) / 2) * (blockSize - 4) + 2
+                        const sy = py + ((Math.cos(seed * i) + 1) / 2) * (blockSize - 4) + 2
+                        const size = ((Math.sin(seed * i * 2) + 1) / 2) * 1.5 + 0.5
+                        
+                        // 闪烁效果
+                        const blink = Math.sin(Date.now() / 300 + seed + i) * 0.3 + 0.7
+                        ctx.globalAlpha = blink
+                        
+                        ctx.beginPath()
+                        ctx.arc(sx, sy, size, 0, Math.PI*2)
+                        ctx.fill()
+                    }
+                    // ctx.globalAlpha = 1.0 // 不需要手动重置，restore 会处理
+
+                    // 3. 事件视界边框 (金色光晕)
+                    ctx.strokeStyle = 'rgba(255, 215, 0, 0.3)'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(px, py, blockSize, blockSize)
                     
                     ctx.restore() // 恢复状态
                 }
