@@ -583,16 +583,18 @@ export class TetrisRenderer {
                 if (value !== 0) {
                     if (filter && !filter(value)) return
 
+                    ctx.save() // 隔离状态，防止光效污染
+
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
                     const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
 
                     // 优化：增强辨识度
-                    // 1. 背景填充：使用方块颜色的深色半透明版本，而不是统一的深空色
+                    // 1. 背景填充
                     ctx.fillStyle = this.hexToRgba(color, 0.25)
                     ctx.fillRect(px, py, blockSize, blockSize)
                     
-                    // 2. 边框：添加明显的边框
+                    // 2. 边框
                     ctx.strokeStyle = this.hexToRgba(color, 0.5)
                     ctx.lineWidth = 1
                     ctx.strokeRect(px, py, blockSize, blockSize)
@@ -609,9 +611,9 @@ export class TetrisRenderer {
                     ctx.fill()
                     
                     // 连线 (向四周连接)
-                    ctx.strokeStyle = this.hexToRgba(color, 0.8) // 提高连线亮度 0.6 -> 0.8
-                    ctx.lineWidth = 1.5 // 稍微加粗 1 -> 1.5
-                    ctx.shadowBlur = 0
+                    ctx.strokeStyle = this.hexToRgba(color, 0.8)
+                    ctx.lineWidth = 1.5
+                    ctx.shadowBlur = 0 // 连线不需要阴影
                     
                     // 简单的十字连线，模拟星座图
                     ctx.beginPath()
@@ -621,9 +623,7 @@ export class TetrisRenderer {
                     if (x < row.length-1 && matrix[y][x+1]) { ctx.moveTo(cx, cy); ctx.lineTo(px + blockSize, cy); } // Right
                     ctx.stroke()
                     
-                    // 移除旧的微光边框，因为上面已经画了实线边框
-                    // ctx.strokeStyle = this.hexToRgba(color, 0.3)
-                    // ctx.strokeRect(px, py, blockSize, blockSize)
+                    ctx.restore() // 恢复状态
                 }
             })
         })
