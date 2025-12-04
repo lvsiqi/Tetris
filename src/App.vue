@@ -2,30 +2,32 @@
   <div class="container">
     <!-- 左侧：游戏主区域 -->
     <div class="game-area">
-      <canvas ref="gameCanvas" width="300" height="600"></canvas>
-      
-      <!-- 特效层 (放回游戏区域，通过CSS控制溢出) -->
-      <Transition name="combo">
-        <div v-if="combo > 1" 
-             class="combo-display" 
-             :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
-             :style="{ 
-               '--combo-scale': Math.min(1 + (combo - 1) * 0.1, 1.8), 
-               '--combo-color': getComboColor(combo) 
-             }"
-             :key="combo">
-          <span class="combo-count">{{ combo }}</span> COMBO!
+      <div class="game-board">
+        <canvas ref="gameCanvas" width="300" height="600"></canvas>
+        
+        <!-- 特效层 (放回游戏区域，通过CSS控制溢出) -->
+        <Transition name="combo">
+          <div v-if="combo > 1" 
+               class="combo-display" 
+               :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
+               :style="{ 
+                 '--combo-scale': Math.min(1 + (combo - 1) * 0.1, 1.8), 
+                 '--combo-color': getComboColor(combo) 
+               }"
+               :key="combo">
+            <span class="combo-count">{{ combo }}</span> COMBO!
+          </div>
+        </Transition>
+        <!-- 分数鼓励提示 -->
+        <div v-if="showEncouragement" 
+             class="encouragement-display"
+             :class="`level-${encouragementLevel}`">
+          {{ encouragementText }}
         </div>
-      </Transition>
-      <!-- 分数鼓励提示 -->
-      <div v-if="showEncouragement" 
-           class="encouragement-display"
-           :class="`level-${encouragementLevel}`">
-        {{ encouragementText }}
-      </div>
 
-      <div v-if="isPaused" id="pause-overlay">
-        <span>已暂停</span>
+        <div v-if="isPaused" id="pause-overlay">
+          <span>已暂停</span>
+        </div>
       </div>
     </div>
 
