@@ -1,0 +1,81 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    touch-action: manipulation; /* 防止双击放大 */
+    -webkit-tap-highlight-color: transparent; /* 移除点击高亮 */
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden; /* 强制隐藏所有滚动条，防止页面被撑开 */
+    position: fixed; /* 锁定页面，防止移动端橡皮筋效果和意外滚动 */
+}
+
+body {
+    background-color: var(--bg-color);
+    /* Sci-Fi Grid Background */
+    background-image: 
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    background-position: center center;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    /* 禁止长按菜单和文本选择 */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Vignette effect */
+body::after {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at center, transparent 0%, #000 120%);
+    pointer-events: none;
+    z-index: -1;
+}
+
+/* 允许输入框选择文本 */
+input, textarea {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+canvas {
+    display: block;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(233, 69, 96, 0.5);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(233, 69, 96, 0.8);
+}
+
+.hidden {
+    display: none !important;
+}

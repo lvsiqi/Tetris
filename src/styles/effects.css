@@ -1,0 +1,202 @@
+#pause-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 2rem;
+    font-weight: bold;
+    color: var(--text-color);
+    z-index: 10;
+    border-radius: 4px; /* 匹配 game-board 的圆角，防止溢出直角 */
+    backdrop-filter: blur(2px); /* 增加一点模糊效果，更精致 */
+}
+
+.combo-display {
+    position: absolute;
+    top: 20%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-5deg);
+    font-family: 'Marker Felt', 'Chalkboard SE', 'Comic Sans MS', sans-serif;
+    font-size: calc(2.2rem * var(--combo-scale, 1));
+    font-weight: 900;
+    color: #ffeb3b;
+    text-shadow: 2px 2px 0 #000;
+    pointer-events: none;
+    z-index: 100; /* 提升层级，防止被其他元素遮挡 */
+    white-space: nowrap;
+    font-style: italic;
+    transition: font-size 0.1s;
+}
+
+.combo-enter-active {
+    animation: combo-pop 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+/* 高连击时的震动入场动画 */
+.shake-effect.combo-enter-active {
+    animation: combo-pop-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
+}
+
+.combo-leave-active {
+    animation: combo-out 0.5s ease-out forwards;
+}
+
+@keyframes combo-out {
+    0% { 
+        opacity: 1; 
+        transform: translate(-50%, -50%) scale(1) rotate(-5deg); 
+    }
+    100% { 
+        opacity: 0; 
+        transform: translate(-50%, -50%) scale(1.5) rotate(-5deg); 
+        filter: blur(10px);
+    }
+}
+
+.combo-count {
+    font-size: 3rem;
+    color: var(--combo-color, #ff5722);
+    margin-right: 5px;
+    text-shadow: 3px 3px 0 #fff, 5px 5px 0 #000;
+    vertical-align: middle;
+    display: inline-block;
+    transform: translateY(-8px);
+}
+
+/* 超高连击文字发光 */
+.high-combo .combo-count {
+    text-shadow: 
+        0 0 10px var(--combo-color),
+        0 0 20px var(--combo-color),
+        3px 3px 0 #fff;
+}
+
+.encouragement-display {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    transform: translate(-50%, -50%) skewX(-10deg);
+    font-family: 'Impact', 'Arial Black', sans-serif;
+    font-style: italic;
+    font-weight: 900;
+    pointer-events: none;
+    z-index: 100; /* 确保文字浮在所有元素之上 */
+    white-space: nowrap;
+    letter-spacing: 2px;
+}
+
+/* Level 1: Basic (Blue/White) */
+.encouragement-display.level-1 {
+    font-size: 2.5rem;
+    color: #fff;
+    text-shadow: 0 0 10px #00f0ff;
+    animation: encouragement-flash 3s ease-out forwards;
+}
+
+/* Level 2: Advanced (Cyan/Green) */
+.encouragement-display.level-2 {
+    font-size: 3rem;
+    color: #e0ffff;
+    text-shadow: 
+        0 0 10px #00ffaa,
+        0 0 20px #00ffaa;
+    animation: encouragement-flash 3s ease-out forwards;
+}
+
+/* Level 3: Expert (Gold/Orange) */
+.encouragement-display.level-3 {
+    font-size: 3.5rem;
+    color: #fffde7;
+    text-shadow: 
+        0 0 10px #ffd700,
+        0 0 20px #ffd700,
+        0 0 40px #ff8c00;
+    animation: encouragement-flash-shake 3s ease-out forwards;
+}
+
+/* Level 4: Master (Purple/Pink) */
+.encouragement-display.level-4 {
+    font-size: 4rem;
+    color: #ffe0ff;
+    text-shadow: 
+        0 0 10px #ff00ff,
+        0 0 20px #ff00ff,
+        0 0 40px #800080,
+        2px 2px 0 #fff;
+    animation: encouragement-flash-shake 3s ease-out forwards;
+}
+
+/* Level 5: Legendary (Rainbow/Fire) */
+.encouragement-display.level-5 {
+    font-size: 4.5rem;
+    /* 使用空心字效果，减少对游戏画面的遮挡 */
+    color: rgba(255, 255, 255, 0.1);
+    -webkit-text-stroke: 2px #ffeb3b;
+    background: none;
+    filter: drop-shadow(0 0 5px rgba(255, 87, 34, 0.8));
+    animation: encouragement-flash-extreme 3s ease-out forwards;
+}
+
+@keyframes encouragement-flash {
+    0% { 
+        opacity: 0; 
+        transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); 
+    }
+    10% { 
+        opacity: 1; 
+        transform: translate(-50%, -50%) scale(1.2) skewX(-10deg); 
+    }
+    20% { 
+        transform: translate(-50%, -50%) scale(1) skewX(-10deg); 
+    }
+    80% { 
+        opacity: 1; 
+        transform: translate(-50%, -50%) scale(1) skewX(-10deg); 
+        filter: brightness(1.2);
+    }
+    100% { 
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.5) skewX(-10deg);
+        filter: blur(10px);
+    }
+}
+
+@keyframes encouragement-flash-shake {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); }
+    10% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) skewX(-10deg); }
+    15% { transform: translate(-52%, -52%) scale(1.1) skewX(-10deg) rotate(-3deg); }
+    20% { transform: translate(-48%, -48%) scale(1.1) skewX(-10deg) rotate(3deg); }
+    25% { transform: translate(-50%, -50%) scale(1) skewX(-10deg) rotate(0deg); }
+    80% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-10deg); filter: brightness(1.2); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) skewX(-10deg); filter: blur(10px); }
+}
+
+@keyframes encouragement-flash-extreme {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); }
+    10% { opacity: 1; transform: translate(-50%, -50%) scale(1.5) skewX(-10deg); }
+    15% { transform: translate(-55%, -55%) scale(1.3) skewX(-10deg) rotate(-5deg); filter: hue-rotate(0deg); }
+    20% { transform: translate(-45%, -45%) scale(1.3) skewX(-10deg) rotate(5deg); filter: hue-rotate(90deg); }
+    25% { transform: translate(-50%, -50%) scale(1.2) skewX(-10deg) rotate(0deg); filter: hue-rotate(180deg); }
+    80% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-10deg); filter: brightness(1.5) hue-rotate(360deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(2) skewX(-10deg); filter: blur(20px); }
+}
+
+@keyframes combo-pop {
+    0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 0; }
+    50% { transform: translate(-50%, -50%) scale(1.2) rotate(5deg); opacity: 1; }
+    70% { transform: translate(-50%, -50%) scale(0.9) rotate(-5deg); }
+    100% { transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
+}
+
+@keyframes combo-pop-shake {
+    0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 0; }
+    40% { transform: translate(-50%, -50%) scale(1.2) rotate(5deg); opacity: 1; }
+    60% { transform: translate(-52%, -52%) scale(1.1) rotate(-8deg); }
+    80% { transform: translate(-48%, -48%) scale(1.05) rotate(-2deg); }
+    100% { transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
+}

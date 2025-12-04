@@ -1,0 +1,11 @@
+:root {
+    --bg-color: #0b0c15;
+    --panel-bg: rgba(22, 33, 62, 0.8);
+    --text-color: #e94560;
+    --accent-color: #0f3460;
+    --tech-cyan: #00f0ff;
+    --tech-gold: #ffd700;
+    --highlight-color: #533483;
+    --grid-line: rgba(0, 240, 255, 0.1);
+    --modal-bg: rgba(0, 0, 0, 0.85);
+}
