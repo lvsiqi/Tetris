@@ -83,8 +83,8 @@
         overflow: visible; /* 允许特效溢出 */
     }
 
-    /* 恢复扫描线 - 移到 game-board */
-    .game-board::after {
+    /* 扫描线特效已移除，以解决移动端画面磨砂/条纹问题 */
+    /* .game-board::after {
         content: '';
         position: absolute;
         top: 0;
@@ -96,8 +96,8 @@
         pointer-events: none;
         z-index: 10;
         opacity: 0.6;
-        border-radius: 4px; /* 匹配圆角 */
-    }
+        border-radius: 4px;
+    } */
 
     /* 恢复网格背景 - 移到 game-board */
     .game-board::before {
