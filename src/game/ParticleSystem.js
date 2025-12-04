@@ -184,11 +184,13 @@ export class ParticleSystem {
         })
     }
 
-    addLockEffect(x, y) {
+    addLockEffect(x, y, style = 'classic', color = '#fff') {
         this.lockEffects.push({
             x: x,
             y: y,
-            life: 1.0
+            life: 1.0,
+            style: style,
+            color: color
         })
     }
 
@@ -275,25 +277,96 @@ export class ParticleSystem {
         if (this.lockEffects.length === 0) return
         
         ctx.save()
-        ctx.globalCompositeOperation = 'lighter'
         
         this.lockEffects.forEach(effect => {
             const alpha = Math.max(0, effect.life)
             const x = effect.x * BLOCK_SIZE
             const y = effect.y * BLOCK_SIZE
             
-            ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.25})`
-            ctx.fillRect(x, y, BLOCK_SIZE, BLOCK_SIZE)
-            
-            const scale = 1 + (1 - alpha) * 0.4
-            const offset = (scale - 1) * BLOCK_SIZE / 2
-            
-            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`
-            ctx.lineWidth = 2
-            ctx.strokeRect(x - offset, y - offset, BLOCK_SIZE * scale, BLOCK_SIZE * scale)
+            if (effect.style === 'jelly') {
+                // Jelly Style: 弹性动画 (Squash and Stretch)
+                const t = 1 - alpha // 0 -> 1
+                
+                // 阻尼振动: sin(t * freq) * decay
+                // 产生 "压扁 -> 拉伸 -> 恢复" 的 Q 弹感
+                // 调整：减小幅度 (0.4 -> 0.15)，增加一点频率 (15 -> 18) 让回弹更干脆
+                const elastic = Math.sin(t * 18) * Math.pow(1 - t, 2) * 0.15
+                
+                // X轴变宽时Y轴变矮 (体积保持)
+                const scaleX = 1 + elastic
+                const scaleY = 1 - elastic
+                
+                const cx = x + BLOCK_SIZE / 2
+                const cy = y + BLOCK_SIZE / 2
+                
+                ctx.save()
+                ctx.translate(cx, cy)
+                ctx.scale(scaleX, scaleY)
+                
+                // 绘制覆盖方块
+                // 使用 alpha 让其在动画结束时淡出，露出下方静态层
+                ctx.fillStyle = this.hexToRgba(effect.color, alpha)
+                
+                const size = BLOCK_SIZE - 2
+                ctx.beginPath()
+                if (ctx.roundRect) {
+                    ctx.roundRect(-size/2, -size/2, size, size, 6)
+                } else {
+                    ctx.rect(-size/2, -size/2, size, size)
+                }
+                ctx.fill()
+                
+                // 高光叠加 - 优化层次感
+                // 使用渐变代替纯色覆盖，模拟顶部光源
+                const grad = ctx.createLinearGradient(0, -size/2, 0, size/2)
+                grad.addColorStop(0, `rgba(255,255,255,${alpha * 0.5})`) // 顶部亮
+                grad.addColorStop(0.5, `rgba(255,255,255,0)`) // 中间透明
+                grad.addColorStop(1, `rgba(255,255,255,${alpha * 0.1})`) // 底部微弱反光
+                
+                ctx.fillStyle = grad
+                ctx.fill()
+                
+                // 边框 - 稍微调细一点，更精致
+                ctx.strokeStyle = `rgba(255,255,255,${alpha * 0.6})`
+                ctx.lineWidth = 1.5
+                ctx.stroke()
+                
+                ctx.restore()
+                
+            } else {
+                // Classic Style
+                ctx.globalCompositeOperation = 'lighter'
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.25})`
+                ctx.fillRect(x, y, BLOCK_SIZE, BLOCK_SIZE)
+                
+                const scale = 1 + (1 - alpha) * 0.4
+                const offset = (scale - 1) * BLOCK_SIZE / 2
+                
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`
+                ctx.lineWidth = 2
+                ctx.strokeRect(x - offset, y - offset, BLOCK_SIZE * scale, BLOCK_SIZE * scale)
+                ctx.globalCompositeOperation = 'source-over'
+            }
         })
         
         ctx.restore()
+    }
+
+    hexToRgba(hex, alpha) {
+        let r = 255, g = 255, b = 255
+        if (hex && hex.startsWith('#')) {
+            const h = hex.slice(1)
+            if (h.length === 3) {
+                r = parseInt(h[0] + h[0], 16)
+                g = parseInt(h[1] + h[1], 16)
+                b = parseInt(h[2] + h[2], 16)
+            } else if (h.length === 6) {
+                r = parseInt(h.slice(0, 2), 16)
+                g = parseInt(h.slice(2, 4), 16)
+                b = parseInt(h.slice(4, 6), 16)
+            }
+        }
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`
     }
 
     drawParticles(ctx) {

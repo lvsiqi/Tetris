@@ -791,7 +791,8 @@ export class TetrisEngine {
                         }
                         
                         // 添加锁定特效
-                        this.particleSystem.addLockEffect(boardX, boardY)
+                        const theme = this.renderer.currentTheme || 'classic'
+                        this.particleSystem.addLockEffect(boardX, boardY, theme, COLORS[value])
                     } else if (boardY < 0) {
                         // 溢出屏幕上方，标记为游戏结束
                         isOffScreen = true
