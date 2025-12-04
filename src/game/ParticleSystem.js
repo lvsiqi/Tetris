@@ -333,6 +333,60 @@ export class ParticleSystem {
                 
                 ctx.restore()
                 
+            } else if (effect.style === 'neon') {
+                // Neon Style: 爆闪 + 残影
+                ctx.save()
+                ctx.globalCompositeOperation = 'lighter' // 叠加发光
+                
+                // 爆闪：亮度随时间快速衰减
+                const flashAlpha = alpha * alpha // 指数衰减，开始亮，后面暗得快
+                
+                ctx.shadowBlur = 20 * flashAlpha
+                ctx.shadowColor = effect.color
+                ctx.strokeStyle = `rgba(255, 255, 255, ${flashAlpha})` // 核心白光
+                ctx.lineWidth = 3
+                
+                // 稍微放大一点产生冲击感
+                const scale = 1 + (1 - alpha) * 0.2
+                const offset = (scale - 1) * BLOCK_SIZE / 2
+                
+                ctx.strokeRect(x - offset, y - offset, BLOCK_SIZE * scale, BLOCK_SIZE * scale)
+                
+                ctx.restore()
+
+            } else if (effect.style === 'origami') {
+                // Origami Style: 盖章式放大 (Stamp)
+                const t = 1 - alpha
+                // 瞬间放大然后迅速恢复
+                const scale = 1 + Math.sin(t * Math.PI) * 0.15
+                
+                const cx = x + BLOCK_SIZE / 2
+                const cy = y + BLOCK_SIZE / 2
+                
+                ctx.save()
+                ctx.translate(cx, cy)
+                ctx.scale(scale, scale)
+                
+                // 绘制折纸样式覆盖
+                ctx.fillStyle = this.hexToRgba(effect.color, alpha)
+                
+                // 左上
+                ctx.beginPath()
+                ctx.moveTo(-BLOCK_SIZE/2, -BLOCK_SIZE/2)
+                ctx.lineTo(BLOCK_SIZE/2, -BLOCK_SIZE/2)
+                ctx.lineTo(-BLOCK_SIZE/2, BLOCK_SIZE/2)
+                ctx.fill()
+                
+                // 右下 (深色)
+                ctx.fillStyle = this.hexToRgba(effect.color, alpha * 0.6)
+                ctx.beginPath()
+                ctx.moveTo(BLOCK_SIZE/2, -BLOCK_SIZE/2)
+                ctx.lineTo(BLOCK_SIZE/2, BLOCK_SIZE/2)
+                ctx.lineTo(-BLOCK_SIZE/2, BLOCK_SIZE/2)
+                ctx.fill()
+                
+                ctx.restore()
+
             } else {
                 // Classic Style
                 ctx.globalCompositeOperation = 'lighter'

@@ -25,5 +25,7 @@ export const SCORE_MILESTONES = [
 
 export const THEME_THRESHOLDS = [
     { score: 0, theme: 'classic' },
-    { score: 100, theme: 'jelly' }
+    { score: 5000, theme: 'origami' },  // 5000分：极简折纸
+    { score: 10000, theme: 'jelly' },   // 10000分：Q弹果冻
+    { score: 20000, theme: 'neon' }     // 20000分：赛博霓虹
 ]

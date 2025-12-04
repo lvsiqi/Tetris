@@ -106,6 +106,10 @@ export class TetrisRenderer {
     drawMatrix(ctx, matrix, offset, blockSize = BLOCK_SIZE, filter = null) {
         if (this.currentTheme === 'jelly') {
             this.drawJellyStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'neon') {
+            this.drawNeonStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'origami') {
+            this.drawOrigamiStyle(ctx, matrix, offset, blockSize, filter)
         } else {
             this.drawClassicStyle(ctx, matrix, offset, blockSize, filter)
         }
@@ -195,6 +199,78 @@ export class TetrisRenderer {
                     // 3. 绘制内发光边框
                     ctx.strokeStyle = 'rgba(255,255,255,0.5)'
                     ctx.lineWidth = 1.5
+                    ctx.stroke()
+                }
+            })
+        })
+    }
+
+    drawNeonStyle(ctx, matrix, offset, blockSize, filter) {
+        ctx.save()
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 1. 内部填充 (深色半透明，透出背景)
+                    ctx.fillStyle = this.hexToRgba(color, 0.1)
+                    ctx.fillRect(px + 2, py + 2, blockSize - 4, blockSize - 4)
+
+                    // 2. 强力发光边框
+                    ctx.shadowBlur = 10
+                    ctx.shadowColor = color
+                    ctx.strokeStyle = color
+                    ctx.lineWidth = 2
+                    ctx.strokeRect(px + 2, py + 2, blockSize - 4, blockSize - 4)
+                    
+                    // 3. 核心高亮 (增加层次)
+                    ctx.shadowBlur = 0
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
+                    ctx.fillRect(px + 8, py + 8, blockSize - 16, blockSize - 16)
+                }
+            })
+        })
+        ctx.restore()
+    }
+
+    drawOrigamiStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 极简折纸：对角线分割
+                    
+                    // 左上三角形 (亮色)
+                    ctx.fillStyle = color
+                    ctx.beginPath()
+                    ctx.moveTo(px, py)
+                    ctx.lineTo(px + blockSize, py)
+                    ctx.lineTo(px, py + blockSize)
+                    ctx.fill()
+
+                    // 右下三角形 (暗色 - 模拟折叠阴影)
+                    ctx.fillStyle = this.hexToRgba(color, 0.6) // 变暗
+                    ctx.beginPath()
+                    ctx.moveTo(px + blockSize, py)
+                    ctx.lineTo(px + blockSize, py + blockSize)
+                    ctx.lineTo(px, py + blockSize)
+                    ctx.fill()
+                    
+                    // 细微的折痕线
+                    ctx.strokeStyle = 'rgba(0,0,0,0.1)'
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    ctx.moveTo(px + blockSize, py)
+                    ctx.lineTo(px, py + blockSize)
                     ctx.stroke()
                 }
             })
