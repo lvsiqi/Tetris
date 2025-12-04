@@ -59,9 +59,10 @@ export class InputManager {
         // 优化：不依赖 e.repeat，而是检查内部状态
         if (this.keyState[code] && this.keyState[code].pressed) return
 
-        // 瞬时动作 (硬降、暂存)
+        // 瞬时动作 (硬降、暂存、特效锁定)
         if (code === 'Space') this.engine.hardDrop()
         else if (code === 'KeyC' || code === 'ShiftLeft' || code === 'ShiftRight') this.engine.hold()
+        else if (code === 'KeyL') this.engine.toggleThemeLock()
         
         // 持续动作 (移动、旋转、软降) - 记录状态并立即触发一次
         if (this.keyState[code]) {

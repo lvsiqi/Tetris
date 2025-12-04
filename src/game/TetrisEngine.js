@@ -76,6 +76,8 @@ export class TetrisEngine {
         // 渲染优化标记
         this.nextDirty = true
         this.holdDirty = true
+        
+        this.isThemeLocked = false // 新增：主题锁定状态
 
         this.resetBoard()
         this.nextPiece = null
@@ -101,12 +103,27 @@ export class TetrisEngine {
     }
 
     checkThemeUpdate() {
+        if (this.isThemeLocked) return // 如果锁定，不更新主题
+
         const targetTheme = [...THEME_THRESHOLDS]
             .reverse()
             .find(t => this.score >= t.score)
             ?.theme || 'classic'
             
         this.renderer.setTheme(targetTheme)
+    }
+
+    toggleThemeLock() {
+        this.isThemeLocked = !this.isThemeLocked
+        if (!this.isThemeLocked) {
+            this.checkThemeUpdate()
+        }
+        
+        if (this.callbacks.onThemeLockChange) {
+            this.callbacks.onThemeLockChange(this.isThemeLocked)
+        }
+        
+        return this.isThemeLocked
     }
 
 
@@ -124,6 +141,7 @@ export class TetrisEngine {
         this.isGameOver = false
         
         // 重置主题状态
+        this.isThemeLocked = false
         this.checkThemeUpdate()
         
         this.holdPiece = null

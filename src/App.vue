@@ -67,6 +67,7 @@
         <p>↓ : 加速下落</p>
         <p>空格 : 直接落底</p>
         <p>C / Shift : 暂存</p>
+        <p>L : 锁定/解锁特效</p>
         <p>P : 暂停/开始</p>
       </div>
 
@@ -188,7 +189,13 @@
         >↷</button>
 
         <!-- 中心切换按钮 -->
-        <button class="btn-control center-switch" @click="toggleHardcoreMode">
+        <button class="btn-control center-switch" 
+          @touchstart="handleCenterTouchStart" 
+          @touchend="handleCenterTouchEnd"
+          @mousedown="handleCenterTouchStart"
+          @mouseup="handleCenterTouchEnd"
+          @mouseleave="handleCenterTouchEnd"
+        >
           <span class="switch-icon">{{ isHardcoreMode ? '×' : '⚙' }}</span>
         </button>
       </div>
@@ -285,8 +292,42 @@ const {
   encouragementText, showEncouragement, encouragementLevel,
   handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
   startMobileAction, stopMobileAction,
-  getRankByScore
+  getRankByScore, toggleThemeLock
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas)
+
+const centerBtnTimer = ref(null)
+
+const handleCenterTouchStart = (event) => {
+  // 阻止默认行为，防止触发点击
+  // if (event && event.cancelable) event.preventDefault() 
+  
+  if (centerBtnTimer.value) clearTimeout(centerBtnTimer.value)
+  
+  centerBtnTimer.value = setTimeout(() => {
+    // 长按触发：锁定/解锁特效
+    const locked = toggleThemeLock()
+    
+    // 显示提示
+    encouragementText.value = locked ? '特效已锁定' : '特效已解锁'
+    encouragementLevel.value = 1
+    showEncouragement.value = true
+    setTimeout(() => showEncouragement.value = false, 2000)
+    
+    centerBtnTimer.value = null // 标记为已处理长按
+  }, 800)
+}
+
+const handleCenterTouchEnd = (event) => {
+  if (event && event.cancelable) event.preventDefault()
+  
+  if (centerBtnTimer.value) {
+    // 定时器还在，说明是短按
+    clearTimeout(centerBtnTimer.value)
+    centerBtnTimer.value = null
+    // 触发原本的点击功能
+    toggleHardcoreMode()
+  }
+}
 </script>
 
 <style scoped>

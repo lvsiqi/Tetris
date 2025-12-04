@@ -114,6 +114,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       onGameOver: (final) => {
         finalScore.value = final
         handleGameOver(final)
+      },
+      onThemeLockChange: (locked) => {
+        showEncouragementText(locked ? '特效已锁定' : '特效已解锁', 1)
       }
     })
 
@@ -316,6 +319,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     if (inputManager) inputManager.stopMobileAction()
   }
 
+  function toggleThemeLock() {
+    if (engine) {
+      return engine.toggleThemeLock()
+    }
+    return false
+  }
+
   return {
     score, lines, level, combo, isPaused, startBtnText,
     leaderboard, showLeaderboard, toggleLeaderboard,
@@ -324,6 +334,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     encouragementText, showEncouragement, encouragementLevel,
     handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
     startMobileAction, stopMobileAction,
-    getRankByScore
+    getRankByScore, toggleThemeLock
   }
 }

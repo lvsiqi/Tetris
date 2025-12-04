@@ -110,6 +110,28 @@ export class TetrisRenderer {
             this.drawNeonStyle(ctx, matrix, offset, blockSize, filter)
         } else if (this.currentTheme === 'origami') {
             this.drawOrigamiStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'glitch') {
+            this.drawGlitchStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'ink') {
+            this.drawInkStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'crystal') {
+            this.drawCrystalStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'pixel') {
+            this.drawPixelStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'blueprint') {
+            this.drawBlueprintStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'bubble') {
+            this.drawBubbleStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'steampunk') {
+            this.drawSteampunkStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'runes') {
+            this.drawRunesStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'chalk') {
+            this.drawChalkStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'ascii') {
+            this.drawAsciiStyle(ctx, matrix, offset, blockSize, filter)
+        } else if (this.currentTheme === 'constellation') {
+            this.drawConstellationStyle(ctx, matrix, offset, blockSize, filter)
         } else {
             this.drawClassicStyle(ctx, matrix, offset, blockSize, filter)
         }
@@ -271,6 +293,482 @@ export class TetrisRenderer {
                     ctx.beginPath()
                     ctx.moveTo(px + blockSize, py)
                     ctx.lineTo(px, py + blockSize)
+                    ctx.stroke()
+                }
+            })
+        })
+    }
+
+    drawPixelStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 4x4 像素点阵
+                    const pixelSize = blockSize / 4
+                    ctx.fillStyle = color
+                    
+                    for(let i=0; i<4; i++) {
+                        for(let j=0; j<4; j++) {
+                            // 边缘像素稍微暗一点，模拟立体感
+                            if (i===0 || i===3 || j===0 || j===3) {
+                                ctx.fillStyle = this.hexToRgba(color, 0.8)
+                            } else {
+                                ctx.fillStyle = color
+                            }
+                            // 留一点间隙
+                            ctx.fillRect(px + j*pixelSize + 0.5, py + i*pixelSize + 0.5, pixelSize - 1, pixelSize - 1)
+                        }
+                    }
+                }
+            })
+        })
+    }
+
+    drawBlueprintStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    
+                    // 蓝晒底色
+                    ctx.fillStyle = 'rgba(0, 49, 83, 0.9)' // Prussian Blue
+                    ctx.fillRect(px, py, blockSize, blockSize)
+                    
+                    // 白色虚线边框
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
+                    ctx.lineWidth = 1.5
+                    ctx.setLineDash([3, 2])
+                    ctx.strokeRect(px + 2, py + 2, blockSize - 4, blockSize - 4)
+                    ctx.setLineDash([]) // Reset
+                    
+                    // 内部辅助线 (对角线)
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    ctx.moveTo(px, py); ctx.lineTo(px + blockSize, py + blockSize)
+                    ctx.moveTo(px + blockSize, py); ctx.lineTo(px, py + blockSize)
+                    ctx.stroke()
+                    
+                    // 测量标注点
+                    ctx.fillStyle = '#fff'
+                    ctx.fillRect(px + blockSize/2 - 1, py + blockSize/2 - 1, 2, 2)
+                }
+            })
+        })
+    }
+
+    drawBubbleStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    const cx = px + blockSize / 2
+                    const cy = py + blockSize / 2
+                    const r = blockSize / 2 - 1
+
+                    // 气泡本体 (半透明)
+                    ctx.fillStyle = this.hexToRgba(color, 0.3)
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+                    ctx.fill()
+                    
+                    // 边缘光晕 (彩虹色模拟薄膜干涉)
+                    const grad = ctx.createRadialGradient(cx, cy, r * 0.7, cx, cy, r)
+                    grad.addColorStop(0, 'rgba(255,255,255,0)')
+                    grad.addColorStop(0.8, this.hexToRgba(color, 0.6))
+                    grad.addColorStop(1, 'rgba(255,255,255,0.8)')
+                    
+                    ctx.fillStyle = grad
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+                    ctx.fill()
+                    
+                    // 新月形高光
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
+                    ctx.beginPath()
+                    ctx.ellipse(cx - r*0.4, cy - r*0.4, r*0.25, r*0.15, Math.PI/4, 0, Math.PI*2)
+                    ctx.fill()
+                }
+            })
+        })
+    }
+
+    drawSteampunkStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    
+                    // 金属底色 (古铜色渐变)
+                    const grad = ctx.createLinearGradient(px, py, px + blockSize, py + blockSize)
+                    grad.addColorStop(0, '#cd7f32') // Bronze
+                    grad.addColorStop(0.5, '#b87333') // Copper
+                    grad.addColorStop(1, '#8b4513') // SaddleBrown
+                    
+                    ctx.fillStyle = grad
+                    ctx.fillRect(px, py, blockSize, blockSize)
+                    
+                    // 内部齿轮纹理 (简化为同心圆环)
+                    ctx.strokeStyle = 'rgba(0,0,0,0.3)'
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    ctx.arc(px + blockSize/2, py + blockSize/2, blockSize/3, 0, Math.PI*2)
+                    ctx.stroke()
+                    
+                    // 四角铆钉
+                    ctx.fillStyle = '#333'
+                    const rivetOffset = 4
+                    ctx.beginPath()
+                    ctx.arc(px + rivetOffset, py + rivetOffset, 2, 0, Math.PI*2)
+                    ctx.arc(px + blockSize - rivetOffset, py + rivetOffset, 2, 0, Math.PI*2)
+                    ctx.arc(px + rivetOffset, py + blockSize - rivetOffset, 2, 0, Math.PI*2)
+                    ctx.arc(px + blockSize - rivetOffset, py + blockSize - rivetOffset, 2, 0, Math.PI*2)
+                    ctx.fill()
+                    
+                    // 金属高光边框
+                    ctx.strokeStyle = 'rgba(255,255,255,0.4)'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(px, py, blockSize, blockSize)
+                }
+            })
+        })
+    }
+
+    drawRunesStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 岩石底色
+                    ctx.fillStyle = '#4a4a4a'
+                    ctx.fillRect(px, py, blockSize, blockSize)
+                    
+                    // 岩石纹理 (随机裂纹)
+                    ctx.strokeStyle = '#333'
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    ctx.moveTo(px + Math.random()*blockSize, py)
+                    ctx.lineTo(px + Math.random()*blockSize, py + blockSize)
+                    ctx.stroke()
+                    
+                    // 发光符文 (简化为几何图形)
+                    ctx.shadowBlur = 5
+                    ctx.shadowColor = color
+                    ctx.strokeStyle = color
+                    ctx.lineWidth = 2
+                    
+                    const cx = px + blockSize/2
+                    const cy = py + blockSize/2
+                    const r = blockSize/4
+                    
+                    ctx.beginPath()
+                    // 随机画圆、方或三角作为符文
+                    const type = (x + y) % 3
+                    if (type === 0) ctx.arc(cx, cy, r, 0, Math.PI*2)
+                    else if (type === 1) ctx.strokeRect(cx-r, cy-r, r*2, r*2)
+                    else {
+                        ctx.moveTo(cx, cy-r); ctx.lineTo(cx+r, cy+r); ctx.lineTo(cx-r, cy+r); ctx.closePath()
+                    }
+                    ctx.stroke()
+                    
+                    ctx.shadowBlur = 0 // Reset
+                }
+            })
+        })
+    }
+
+    drawChalkStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 粉笔线条：稍微抖动
+                    ctx.strokeStyle = color
+                    ctx.lineWidth = 2
+                    ctx.lineCap = 'round'
+                    
+                    // 模拟手绘边框
+                    ctx.beginPath()
+                    const jitter = () => (Math.random() - 0.5) * 2
+                    ctx.moveTo(px + jitter(), py + jitter())
+                    ctx.lineTo(px + blockSize + jitter(), py + jitter())
+                    ctx.lineTo(px + blockSize + jitter(), py + blockSize + jitter())
+                    ctx.lineTo(px + jitter(), py + blockSize + jitter())
+                    ctx.closePath()
+                    ctx.stroke()
+                    
+                    // 内部涂抹：斜线填充
+                    ctx.save()
+                    ctx.clip()
+                    ctx.strokeStyle = this.hexToRgba(color, 0.5)
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    for(let i = -blockSize; i < blockSize * 2; i += 4) {
+                        ctx.moveTo(px + i, py)
+                        ctx.lineTo(px + i - blockSize, py + blockSize)
+                    }
+                    ctx.stroke()
+                    ctx.restore()
+                }
+            })
+        })
+    }
+
+    drawAsciiStyle(ctx, matrix, offset, blockSize, filter) {
+        ctx.font = `${blockSize * 0.8}px monospace`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    
+                    // 黑色背景
+                    ctx.fillStyle = 'rgba(0, 20, 0, 0.9)'
+                    ctx.fillRect(px, py, blockSize, blockSize)
+                    
+                    // 绿色字符
+                    ctx.fillStyle = '#0f0'
+                    // 随机字符：0, 1, 或片假名
+                    const chars = '01XYZ@#&'
+                    // 使用坐标作为种子，保证同一位置字符不变，除非刷新
+                    const charIndex = (x + y + Math.floor(Date.now() / 200)) % chars.length
+                    const char = chars[charIndex]
+                    
+                    ctx.fillText(char, px + blockSize/2, py + blockSize/2)
+                    
+                    // 边框
+                    ctx.strokeStyle = '#0f0'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(px, py, blockSize, blockSize)
+                }
+            })
+        })
+    }
+
+    drawConstellationStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 优化：增强辨识度
+                    // 1. 背景填充：使用方块颜色的深色半透明版本，而不是统一的深空色
+                    ctx.fillStyle = this.hexToRgba(color, 0.25)
+                    ctx.fillRect(px, py, blockSize, blockSize)
+                    
+                    // 2. 边框：添加明显的边框
+                    ctx.strokeStyle = this.hexToRgba(color, 0.5)
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(px, py, blockSize, blockSize)
+                    
+                    // 星星 (中心点)
+                    const cx = px + blockSize/2
+                    const cy = py + blockSize/2
+                    
+                    ctx.fillStyle = '#fff'
+                    ctx.shadowBlur = 4
+                    ctx.shadowColor = '#fff'
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, 2, 0, Math.PI*2)
+                    ctx.fill()
+                    
+                    // 连线 (向四周连接)
+                    ctx.strokeStyle = this.hexToRgba(color, 0.8) // 提高连线亮度 0.6 -> 0.8
+                    ctx.lineWidth = 1.5 // 稍微加粗 1 -> 1.5
+                    ctx.shadowBlur = 0
+                    
+                    // 简单的十字连线，模拟星座图
+                    ctx.beginPath()
+                    if (y > 0 && matrix[y-1][x]) { ctx.moveTo(cx, cy); ctx.lineTo(cx, py); } // Up
+                    if (y < matrix.length-1 && matrix[y+1][x]) { ctx.moveTo(cx, cy); ctx.lineTo(cx, py + blockSize); } // Down
+                    if (x > 0 && matrix[y][x-1]) { ctx.moveTo(cx, cy); ctx.lineTo(px, cy); } // Left
+                    if (x < row.length-1 && matrix[y][x+1]) { ctx.moveTo(cx, cy); ctx.lineTo(px + blockSize, cy); } // Right
+                    ctx.stroke()
+                    
+                    // 移除旧的微光边框，因为上面已经画了实线边框
+                    // ctx.strokeStyle = this.hexToRgba(color, 0.3)
+                    // ctx.strokeRect(px, py, blockSize, blockSize)
+                }
+            })
+        })
+    }
+
+    drawGlitchStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 1. RGB 分离 (色差残影)
+                    ctx.globalCompositeOperation = 'screen'
+                    
+                    // 红色通道偏移
+                    ctx.fillStyle = 'rgba(255, 0, 0, 0.7)'
+                    ctx.fillRect(px - 2, py, blockSize, blockSize)
+                    
+                    // 青色通道偏移
+                    ctx.fillStyle = 'rgba(0, 255, 255, 0.7)'
+                    ctx.fillRect(px + 2, py, blockSize, blockSize)
+                    
+                    ctx.globalCompositeOperation = 'source-over'
+
+                    // 2. 主体 (带扫描线)
+                    ctx.fillStyle = color
+                    ctx.fillRect(px, py, blockSize, blockSize)
+                    
+                    // 扫描线遮罩
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+                    for(let i=0; i<blockSize; i+=4) {
+                        ctx.fillRect(px, py + i, blockSize, 1)
+                    }
+                    
+                    // 3. 随机噪点块 (模拟信号丢失)
+                    if (Math.random() > 0.95) {
+                        ctx.fillStyle = '#fff'
+                        ctx.fillRect(px + Math.random() * blockSize, py + Math.random() * blockSize, 4, 2)
+                    }
+                }
+            })
+        })
+    }
+
+    drawInkStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    const cx = px + blockSize / 2
+                    const cy = py + blockSize / 2
+                    const r = blockSize / 1.8
+
+                    // 1. 墨晕 (径向渐变)
+                    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+                    grad.addColorStop(0, color)
+                    grad.addColorStop(0.7, this.hexToRgba(color, 0.8))
+                    grad.addColorStop(1, 'rgba(0,0,0,0)') // 边缘羽化
+                    
+                    ctx.fillStyle = grad
+                    ctx.beginPath()
+                    // 不规则圆形 (模拟墨点)
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+                    ctx.fill()
+                    
+                    // 2. 随机飞白 (噪点)
+                    if (Math.random() > 0.7) {
+                        ctx.fillStyle = this.hexToRgba(color, 0.4)
+                        ctx.beginPath()
+                        ctx.arc(cx + (Math.random()-0.5)*10, cy + (Math.random()-0.5)*10, 2, 0, Math.PI*2)
+                        ctx.fill()
+                    }
+                }
+            })
+        })
+    }
+
+    drawCrystalStyle(ctx, matrix, offset, blockSize, filter) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    if (filter && !filter(value)) return
+
+                    const px = (x + offset.x) * blockSize
+                    const py = (y + offset.y) * blockSize
+                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 1. 底色
+                    ctx.fillStyle = this.hexToRgba(color, 0.3)
+                    ctx.fillRect(px, py, blockSize, blockSize)
+                    
+                    // 2. 晶体切面 (X形分割)
+                    const cx = px + blockSize / 2
+                    const cy = py + blockSize / 2
+                    
+                    // 上切面 (亮)
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)'
+                    ctx.beginPath()
+                    ctx.moveTo(px, py)
+                    ctx.lineTo(px + blockSize, py)
+                    ctx.lineTo(cx, cy)
+                    ctx.fill()
+                    
+                    // 下切面 (暗)
+                    ctx.fillStyle = this.hexToRgba(color, 0.6)
+                    ctx.beginPath()
+                    ctx.moveTo(px, py + blockSize)
+                    ctx.lineTo(px + blockSize, py + blockSize)
+                    ctx.lineTo(cx, cy)
+                    ctx.fill()
+                    
+                    // 左切面 (中)
+                    ctx.fillStyle = this.hexToRgba(color, 0.4)
+                    ctx.beginPath()
+                    ctx.moveTo(px, py)
+                    ctx.lineTo(px, py + blockSize)
+                    ctx.lineTo(cx, cy)
+                    ctx.fill()
+                    
+                    // 右切面 (中)
+                    ctx.fillStyle = this.hexToRgba(color, 0.4)
+                    ctx.beginPath()
+                    ctx.moveTo(px + blockSize, py)
+                    ctx.lineTo(px + blockSize, py + blockSize)
+                    ctx.lineTo(cx, cy)
+                    ctx.fill()
+                    
+                    // 3. 锐利边框
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(px, py, blockSize, blockSize)
+                    
+                    // 内部十字棱线
+                    ctx.beginPath()
+                    ctx.moveTo(px, py); ctx.lineTo(px + blockSize, py + blockSize)
+                    ctx.moveTo(px + blockSize, py); ctx.lineTo(px, py + blockSize)
                     ctx.stroke()
                 }
             })

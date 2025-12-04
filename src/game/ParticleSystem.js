@@ -387,6 +387,265 @@ export class ParticleSystem {
                 
                 ctx.restore()
 
+            } else if (effect.style === 'glitch') {
+                // Glitch Style: 剧烈抖动 + 噪点
+                const t = 1 - alpha
+                // 随机抖动位移
+                const offsetX = (Math.random() - 0.5) * 10 * alpha
+                const offsetY = (Math.random() - 0.5) * 5 * alpha
+                
+                ctx.save()
+                ctx.translate(x + offsetX, y + offsetY)
+                
+                // 绘制 RGB 分离残影
+                ctx.globalCompositeOperation = 'screen'
+                ctx.fillStyle = 'rgba(255, 0, 0, 0.8)'
+                ctx.fillRect(-2, 0, BLOCK_SIZE, BLOCK_SIZE)
+                ctx.fillStyle = 'rgba(0, 255, 255, 0.8)'
+                ctx.fillRect(2, 0, BLOCK_SIZE, BLOCK_SIZE)
+                
+                ctx.restore()
+
+            } else if (effect.style === 'ink') {
+                // Ink Style: 墨汁溅射 (扩散圆)
+                const t = 1 - alpha
+                const cx = x + BLOCK_SIZE / 2
+                const cy = y + BLOCK_SIZE / 2
+                
+                ctx.save()
+                
+                // 核心墨点
+                const r = (BLOCK_SIZE / 2) * (1 + t * 0.5)
+                ctx.fillStyle = this.hexToRgba(effect.color, alpha)
+                ctx.beginPath()
+                ctx.arc(cx, cy, r, 0, Math.PI * 2)
+                ctx.fill()
+                
+                // 周围溅射的小墨点
+                if (t < 0.5) { // 仅在前半段显示溅射
+                    for(let i=0; i<4; i++) {
+                        const angle = Math.random() * Math.PI * 2
+                        const dist = (BLOCK_SIZE/1.5) + t * 20
+                        const sr = Math.random() * 3
+                        
+                        ctx.fillStyle = this.hexToRgba(effect.color, alpha * 0.8)
+                        ctx.beginPath()
+                        ctx.arc(cx + Math.cos(angle)*dist, cy + Math.sin(angle)*dist, sr, 0, Math.PI*2)
+                        ctx.fill()
+                    }
+                }
+                
+                ctx.restore()
+
+            } else if (effect.style === 'crystal') {
+                // Crystal Style: 十字星芒 (Lens Flare)
+                const t = 1 - alpha
+                const cx = x + BLOCK_SIZE / 2
+                const cy = y + BLOCK_SIZE / 2
+                
+                ctx.save()
+                ctx.globalCompositeOperation = 'lighter'
+                ctx.translate(cx, cy)
+                
+                // 旋转星芒
+                ctx.rotate(t * Math.PI)
+                
+                // 调整：缩短星芒长度 (原来是 1+t，太长了)
+                const size = BLOCK_SIZE * (0.6 + t * 0.4)
+                // 调整：降低亮度 alpha -> alpha * 0.4
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.4})`
+                
+                // 绘制十字
+                ctx.beginPath()
+                ctx.moveTo(-size, 0); ctx.lineTo(size, 0) // 水平
+                ctx.moveTo(0, -size); ctx.lineTo(0, size) // 垂直
+                ctx.lineWidth = 2
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.4})`
+                ctx.stroke()
+                
+                // 中心亮斑
+                ctx.beginPath()
+                ctx.arc(0, 0, 4, 0, Math.PI*2)
+                ctx.fill()
+                
+                ctx.restore()
+
+            } else if (effect.style === 'pixel') {
+                // Pixel Style: 像素溶解 (方块分解为小点)
+                const t = 1 - alpha
+                const pixelSize = BLOCK_SIZE / 4
+                
+                ctx.fillStyle = effect.color
+                
+                // 模拟像素散开
+                for(let i=0; i<4; i++) {
+                    for(let j=0; j<4; j++) {
+                        // 随着时间推移，像素点向四周扩散
+                        const offsetX = (j - 1.5) * t * 10
+                        const offsetY = (i - 1.5) * t * 10
+                        
+                        // 随机消失
+                        if (Math.random() > t) {
+                            ctx.globalAlpha = alpha
+                            ctx.fillRect(
+                                x + j*pixelSize + offsetX, 
+                                y + i*pixelSize + offsetY, 
+                                pixelSize, pixelSize
+                            )
+                        }
+                    }
+                }
+
+            } else if (effect.style === 'blueprint') {
+                // Blueprint Style: 扫描线 (水平线扫过)
+                const t = 1 - alpha
+                
+                ctx.save()
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
+                ctx.lineWidth = 2
+                
+                // 扫描线位置
+                const scanY = y + t * BLOCK_SIZE
+                
+                ctx.beginPath()
+                ctx.moveTo(x, scanY)
+                ctx.lineTo(x + BLOCK_SIZE, scanY)
+                ctx.stroke()
+                
+                // 扫描后的高亮区域
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'
+                ctx.fillRect(x, y, BLOCK_SIZE, t * BLOCK_SIZE)
+                
+                ctx.restore()
+
+            } else if (effect.style === 'bubble') {
+                // Bubble Style: 气泡破裂 (波纹)
+                // 调整：降低亮度和线条粗细，更柔和
+                const t = 1 - alpha
+                const cx = x + BLOCK_SIZE / 2
+                const cy = y + BLOCK_SIZE / 2
+                
+                ctx.save()
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)' // 降低亮度 0.8 -> 0.4
+                ctx.lineWidth = 1.5 * alpha // 变细 2 -> 1.5
+                
+                // 扩散圆环
+                // 调整：减小扩散范围 (1 + t) -> (1 + t * 0.5)
+                ctx.beginPath()
+                ctx.arc(cx, cy, (BLOCK_SIZE/2) * (1 + t * 0.5), 0, Math.PI * 2)
+                ctx.stroke()
+                
+                // 几个小气泡飞出
+                if (t < 0.5) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)' // 降低亮度 0.6 -> 0.3
+                    ctx.beginPath()
+                    // 调整：减小飞出距离
+                    ctx.arc(cx - 3 - t*5, cy - 3 - t*5, 2, 0, Math.PI*2)
+                    ctx.arc(cx + 3 + t*5, cy - 5 - t*8, 3, 0, Math.PI*2)
+                    ctx.fill()
+                }
+                
+                ctx.restore()
+
+            } else if (effect.style === 'steampunk') {
+                // Steampunk Style: 蒸汽喷射 (向上飘的烟雾)
+                // 调整：降低不透明度，让蒸汽更淡，不遮挡视线
+                const t = 1 - alpha
+                
+                ctx.save()
+                // 降低 alpha 倍率从 0.6 -> 0.3，颜色稍微偏白一点
+                ctx.fillStyle = `rgba(240, 240, 240, ${alpha * 0.3})`
+                
+                // 绘制几个圆形模拟烟雾团
+                const puffCount = 3
+                for(let i=0; i<puffCount; i++) {
+                    const px = x + BLOCK_SIZE/2 + (Math.random()-0.5) * 10
+                    const py = y + BLOCK_SIZE/2 - t * 15 - i*4 // 稍微减慢上升速度
+                    const r = 4 + t * 8 // 稍微减小半径
+                    
+                    ctx.beginPath()
+                    ctx.arc(px, py, r, 0, Math.PI*2)
+                    ctx.fill()
+                }
+                
+                ctx.restore()
+
+            } else if (effect.style === 'runes') {
+                // Runes Style: 魔法激活 (符文闪光上升)
+                // 调整：降低整体亮度和线条粗细，减少晃眼感
+                const t = 1 - alpha
+                const cx = x + BLOCK_SIZE / 2
+                const cy = y + BLOCK_SIZE / 2
+                
+                ctx.save()
+                ctx.strokeStyle = effect.color
+                ctx.lineWidth = 1.5 // 变细 2 -> 1.5
+                ctx.globalAlpha = alpha * 0.5 // 大幅降低不透明度 1.0 -> 0.5
+                
+                // 符文符号上升
+                const lift = t * 10 // 减慢上升幅度 15 -> 10
+                
+                ctx.beginPath()
+                // 简单的魔法阵圆圈
+                ctx.arc(cx, cy - lift, BLOCK_SIZE/3, 0, Math.PI*2)
+                ctx.stroke()
+                
+                // 内部符号
+                ctx.beginPath()
+                ctx.moveTo(cx, cy - lift - BLOCK_SIZE/3)
+                ctx.lineTo(cx, cy - lift + BLOCK_SIZE/3)
+                ctx.moveTo(cx - BLOCK_SIZE/3, cy - lift)
+                ctx.lineTo(cx + BLOCK_SIZE/3, cy - lift)
+                ctx.stroke()
+                
+                ctx.restore()
+
+            } else if (effect.style === 'chalk') {
+                // Chalk Style: 粉笔灰 (白色粉尘)
+                const t = 1 - alpha
+                
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`
+                
+                // 随机散落的粉尘点
+                for(let i=0; i<5; i++) {
+                    const px = x + BLOCK_SIZE/2 + (Math.random()-0.5) * BLOCK_SIZE * 1.5 * t
+                    const py = y + BLOCK_SIZE/2 + (Math.random()-0.5) * BLOCK_SIZE * 1.5 * t
+                    const size = Math.random() * 2
+                    
+                    ctx.fillRect(px, py, size, size)
+                }
+
+            } else if (effect.style === 'ascii') {
+                // ASCII Style: 字符闪动 (0/1 向上飘)
+                const t = 1 - alpha
+                
+                ctx.fillStyle = '#0f0'
+                ctx.font = '12px monospace'
+                ctx.globalAlpha = alpha
+                
+                const char = Math.random() > 0.5 ? '1' : '0'
+                ctx.fillText(char, x + BLOCK_SIZE/2, y + BLOCK_SIZE/2 - t * 20)
+
+            } else if (effect.style === 'constellation') {
+                // Constellation Style: 星光连线 (闪烁)
+                const t = 1 - alpha
+                const cx = x + BLOCK_SIZE / 2
+                const cy = y + BLOCK_SIZE / 2
+                
+                ctx.save()
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`
+                ctx.lineWidth = 1
+                
+                // 十字星光闪烁
+                // 调整：大幅缩短星光长度 0.8 -> 0.4
+                const len = BLOCK_SIZE * 0.4 * (1 - t) 
+                ctx.beginPath()
+                ctx.moveTo(cx - len, cy); ctx.lineTo(cx + len, cy)
+                ctx.moveTo(cx, cy - len); ctx.lineTo(cx, cy + len)
+                ctx.stroke()
+                
+                ctx.restore()
+
             } else {
                 // Classic Style
                 ctx.globalCompositeOperation = 'lighter'

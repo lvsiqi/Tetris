@@ -24,8 +24,19 @@ export const SCORE_MILESTONES = [
 ]
 
 export const THEME_THRESHOLDS = [
-    { score: 0, theme: 'classic' },
-    { score: 5000, theme: 'origami' },  // 5000分：极简折纸
-    { score: 10000, theme: 'jelly' },   // 10000分：Q弹果冻
-    { score: 20000, theme: 'neon' }     // 20000分：赛博霓虹
+    { score: 0, theme: 'constellation' },
+    { score: 100, theme: 'pixel' },      // 2000: 复古像素
+    { score: 5000, theme: 'blueprint' },  // 5000: 工程蓝图
+    { score: 10000, theme: 'origami' },   // 10000: 极简折纸
+    { score: 15000, theme: 'chalk' },     // [新] 15000: 粉笔涂鸦
+    { score: 20000, theme: 'ink' },       // 20000: 泼墨写意
+    { score: 25000, theme: 'bubble' },    // 25000: 梦幻气泡
+    { score: 30000, theme: 'jelly' },     // 30000: Q弹果冻
+    { score: 40000, theme: 'ascii' },     // [新] 40000: 代码矩阵
+    { score: 50000, theme: 'steampunk' }, // 50000: 蒸汽朋克
+    { score: 60000, theme: 'runes' },     // 60000: 远古符文
+    { score: 70000, theme: 'glitch' },    // 70000: 信号故障
+    { score: 80000, theme: 'neon' },      // 80000: 赛博霓虹
+    { score: 90000, theme: 'constellation' }, // [新] 90000: 星际星座
+    { score: 100000, theme: 'crystal' }   // 100000: 棱镜晶体
 ]
