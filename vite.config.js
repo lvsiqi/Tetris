@@ -3,6 +3,9 @@ import vue from '@vitejs/plugin-vue'
 import obfuscator from 'rollup-plugin-obfuscator'
 
 export default defineConfig({
+  server: {
+    host: '0.0.0.0'
+  },
   plugins: [
     vue(),
     // 1. 高强度混淆：用于 API 签名等敏感逻辑

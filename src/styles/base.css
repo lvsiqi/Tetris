@@ -27,6 +27,7 @@ body {
     justify-content: center;
     align-items: center;
     min-height: 100vh;
+    min-height: var(--app-height, 100vh);
     /* 禁止长按菜单和文本选择 */
     -webkit-touch-callout: none;
     -webkit-user-select: none;

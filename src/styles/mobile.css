@@ -16,7 +16,7 @@
         padding: 1px 4px 4px 4px; /* 上边距缩小为 1px */
         width: 100%;
         height: 100vh;
-        height: 100dvh;
+        height: var(--app-height, 100vh);
         max-width: 100vw;
         margin: 0;
         justify-content: space-between;
@@ -599,13 +599,19 @@
         align-items: flex-end; /* 改为底部对齐，让按键贴底 */
         width: 100%;
         max-width: 100%;
-        padding: 1px 10px 10px 10px; /* 上边距 1px，下边距恢复 15px */
-        background: transparent;
+        /* 增加底部安全区适配，防止按钮太靠下 */
+        padding: 1px 10px calc(15px + env(safe-area-inset-bottom)) 10px;
+        
+        /* 增加底部渐变背景，营造控制台底座感 */
+        background: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.2) 30%, rgba(0, 20, 30, 0.8) 100%);
+        
         border-top: none;
+        /* 底部增加一条细微的机械边框 */
+        border-bottom: 1px solid rgba(78, 204, 163, 0.15);
         position: relative;
     }
     
-    /* Tech decoration line */
+    /* Tech decoration line - Top */
     .mobile-controls::before {
         content: '';
         position: absolute;
@@ -616,6 +622,21 @@
         background: linear-gradient(90deg, transparent, var(--accent-color), transparent);
         box-shadow: 0 0 4px var(--accent-color);
         opacity: 0.7;
+    }
+
+    /* Tech decoration line - Bottom Energy Bar */
+    .mobile-controls::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 40%; /* 不占满，像一个能量槽 */
+        height: 2px;
+        background: var(--accent-color);
+        box-shadow: 0 0 10px var(--accent-color), 0 -2px 20px rgba(78, 204, 163, 0.4);
+        opacity: 0.8;
+        border-radius: 2px 2px 0 0;
     }
 
     .d-pad {
