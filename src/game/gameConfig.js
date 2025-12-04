@@ -26,7 +26,7 @@ export const SCORE_MILESTONES = [
 export const THEME_THRESHOLDS = [
     { score: 0, theme: 'classic' }, // 基础样式
     { score: 100, theme: 'pixel' },      // 复古像素
-    { score: 500, theme: 'glitch' },  // 工程蓝图
+    { score: 500, theme: 'glitch' },  // 信号故障
     { score: 1000, theme: 'origami' },   // 极简折纸
     { score: 1500, theme: 'chalk' },     // 粉笔涂鸦
     { score: 2000, theme: 'ink' },       // 泼墨写意
@@ -35,9 +35,9 @@ export const THEME_THRESHOLDS = [
     { score: 6000, theme: 'ascii' },     // 代码矩阵
     { score: 8000, theme: 'steampunk' }, // 蒸汽朋克
     { score: 10000, theme: 'runes' },     // 远古符文
-    { score: 15000, theme: 'blueprint' },    // 信号故障
+    { score: 15000, theme: 'blueprint' },    // 工程蓝图
     { score: 20000, theme: 'neon' },      // 赛博霓虹
-    { score: 30000, theme: 'crystal' }, // 星际星座
-    { score: 40000, theme: 'constellation' },   // 棱镜晶体
+    { score: 30000, theme: 'crystal' }, // 棱镜晶体
+    { score: 40000, theme: 'constellation' },   // 星际星座
     { score: 100000, theme: 'universe' }   // 浩瀚宇宙 (终极形态)
 ]
