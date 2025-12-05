@@ -1,4 +1,4 @@
-import { DAS, ARR } from './config'
+import { DAS, ARR } from '../config/config'
 
 // 定义动作常量，避免魔法字符串
 const ACTIONS = {

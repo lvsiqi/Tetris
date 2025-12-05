@@ -1,21 +1,21 @@
-import { SoundManager } from './SoundManager'
-import { ParticleSystem } from './ParticleSystem'
-import { TetrisRenderer } from './TetrisRenderer'
-import { THEME_THRESHOLDS } from './gameConfig'
+import { SoundManager } from '../systems/SoundManager'
+import { ParticleSystem } from '../systems/ParticleSystem'
+import { TetrisRenderer } from '../systems/TetrisRenderer'
+import { THEME_THRESHOLDS } from '../config/gameConfig'
 import { 
     COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
-} from './constants'
+} from '../config/constants'
 import { 
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, MAX_SPEED_LEVEL,
     BOMB_PROBABILITY
-} from './config'
-import { getRenderColor } from './BlockBehavior'
-import { ScoringSystem } from './ScoringSystem'
-import { CollisionDetector } from './CollisionDetector'
-import { Rules } from './Rules'
-import { Piece } from './Piece'
-import { Randomizer } from './Randomizer'
-import { Arena } from './Arena'
+} from '../config/config'
+import { getRenderColor } from '../utils/BlockBehavior'
+import { ScoringSystem } from '../systems/ScoringSystem'
+import { CollisionDetector } from '../utils/CollisionDetector'
+import { Rules } from '../utils/Rules'
+import { Piece } from '../models/Piece'
+import { Randomizer } from '../utils/Randomizer'
+import { Arena } from '../models/Arena'
 
 
 

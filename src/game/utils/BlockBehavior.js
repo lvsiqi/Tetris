@@ -1,4 +1,4 @@
-import { BLOCK_TYPES, COLORS } from './constants'
+import { BLOCK_TYPES, COLORS } from '../config/constants'
 
 export const SPECIAL_BLOCKS = {
     [BLOCK_TYPES.BOMB]: {

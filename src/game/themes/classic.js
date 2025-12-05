@@ -1,4 +1,4 @@
-import { getRenderColor } from '../BlockBehavior'
+import { getRenderColor } from '../utils/BlockBehavior'
 
 export function drawClassicStyle(ctx, matrix, offset, blockSize, filter) {
     // 批量渲染优化：按颜色分组

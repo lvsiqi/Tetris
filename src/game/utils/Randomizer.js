@@ -1,6 +1,6 @@
-import { SHAPES, COLS, BLOCK_TYPES } from './constants'
-import { BOMB_PROBABILITY } from './config'
-import { Piece } from './Piece'
+import { SHAPES, COLS, BLOCK_TYPES } from '../config/constants'
+import { BOMB_PROBABILITY } from '../config/config'
+import { Piece } from '../models/Piece'
 
 export class Randomizer {
     constructor() {

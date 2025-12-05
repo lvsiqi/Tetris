@@ -1,4 +1,4 @@
-import { getRenderColor } from '../BlockBehavior'
+import { getRenderColor } from '../utils/BlockBehavior'
 
 export function drawRunesStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

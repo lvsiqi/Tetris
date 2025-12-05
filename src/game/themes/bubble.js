@@ -1,4 +1,4 @@
-import { getRenderColor } from '../BlockBehavior'
+import { getRenderColor } from '../utils/BlockBehavior'
 import { hexToRgba } from './utils'
 
 export function drawBubbleStyle(ctx, matrix, offset, blockSize, filter) {

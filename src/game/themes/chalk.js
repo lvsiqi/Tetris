@@ -1,4 +1,4 @@
-import { getRenderColor } from '../BlockBehavior'
+import { getRenderColor } from '../utils/BlockBehavior'
 import { hexToRgba } from './utils'
 
 export function drawChalkStyle(ctx, matrix, offset, blockSize, filter) {

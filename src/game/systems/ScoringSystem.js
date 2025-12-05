@@ -1,4 +1,4 @@
-import { SCORING, MAX_SPEED_LEVEL } from './config'
+import { SCORING, MAX_SPEED_LEVEL } from '../config/config'
 
 export class ScoringSystem {
     constructor() {

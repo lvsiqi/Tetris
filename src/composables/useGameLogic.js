@@ -1,8 +1,8 @@
 import { ref, onMounted, onUnmounted } from 'vue'
-import { TetrisEngine } from '../game/TetrisEngine'
-import { InputManager } from '../game/InputManager'
+import { TetrisEngine } from '../game/core/TetrisEngine'
+import { InputManager } from '../game/core/InputManager'
 import { initUser, checkUsername, createUser, updateUser, getLeaderboard, getCurrentUser } from '../api/userScore'
-import { SCORE_MILESTONES } from '../game/gameConfig'
+import { SCORE_MILESTONES } from '../game/config/gameConfig'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   // --- 分数鼓励配置 ---

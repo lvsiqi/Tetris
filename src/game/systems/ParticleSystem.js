@@ -1,5 +1,5 @@
-import { BLOCK_SIZE, COLORS, COLS, ROWS } from './constants'
-import { getRenderColor } from './BlockBehavior'
+import { BLOCK_SIZE, COLORS, COLS, ROWS } from '../config/constants'
+import { getRenderColor } from '../utils/BlockBehavior'
 
 class ParticlePool {
     constructor(createFn, maxSize = 500) {

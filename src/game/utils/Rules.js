@@ -1,4 +1,4 @@
-import { JLSTZ_KICKS, I_KICKS, KICKS_180, COLS, ROWS } from './constants'
+import { JLSTZ_KICKS, I_KICKS, KICKS_180, COLS, ROWS } from '../config/constants'
 
 export class Rules {
     static getKicks(type, oldRotation, newRotation) {

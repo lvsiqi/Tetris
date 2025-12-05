@@ -1,4 +1,4 @@
-import { COLS, ROWS } from './constants'
+import { COLS, ROWS } from '../config/constants'
 
 export class CollisionDetector {
     static check(board, matrix, x, y) {

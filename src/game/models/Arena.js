@@ -1,4 +1,4 @@
-import { COLS, ROWS, BLOCK_TYPES } from './constants'
+import { COLS, ROWS, BLOCK_TYPES } from '../config/constants'
 
 export class Arena {
     constructor(w = COLS, h = ROWS) {
