@@ -1,23 +1,51 @@
 import { DAS, ARR } from './constants'
 
+// 定义动作常量，避免魔法字符串
+const ACTIONS = {
+    LEFT: 'left',
+    RIGHT: 'right',
+    SOFT_DROP: 'drop',
+    HARD_DROP: 'hardDrop',
+    ROTATE_CW: 'rotateCW',
+    ROTATE_CCW: 'rotateCCW',
+    ROTATE_180: 'rotate180',
+    HOLD: 'hold',
+    PAUSE: 'pause',
+    THEME_LOCK: 'themeLock'
+}
+
+// 按键映射配置
+const KEY_BINDINGS = {
+    'ArrowLeft': ACTIONS.LEFT,
+    'ArrowRight': ACTIONS.RIGHT,
+    'ArrowDown': ACTIONS.SOFT_DROP,
+    'ArrowUp': ACTIONS.ROTATE_CW,
+    'KeyX': ACTIONS.ROTATE_CW,
+    'KeyZ': ACTIONS.ROTATE_CCW,
+    'KeyA': ACTIONS.ROTATE_180,
+    'Space': ACTIONS.HARD_DROP,
+    'KeyC': ACTIONS.HOLD,
+    'ShiftLeft': ACTIONS.HOLD,
+    'ShiftRight': ACTIONS.HOLD,
+    'KeyL': ACTIONS.THEME_LOCK,
+    'KeyP': ACTIONS.PAUSE
+}
+
 export class InputManager {
     constructor(engine, callbacks = {}) {
         this.engine = engine
         this.callbacks = callbacks
         
-        // 使用 e.code 作为键
-        this.keyState = {
-            'ArrowLeft': { pressed: false, timer: 0, lastActive: 0 },
-            'ArrowRight': { pressed: false, timer: 0, lastActive: 0 },
-            'ArrowDown': { pressed: false, timer: 0, lastActive: 0 },
-            'ArrowUp': { pressed: false, timer: 0, lastActive: 0 }, // Rotate CW
-            'KeyX': { pressed: false, timer: 0, lastActive: 0 },    // Rotate CW
-            'KeyZ': { pressed: false, timer: 0, lastActive: 0 },    // Rotate CCW
-            'KeyA': { pressed: false, timer: 0, lastActive: 0 }     // Rotate 180
-        }
+        // 初始化按键状态
+        this.keyState = {}
+        Object.keys(KEY_BINDINGS).forEach(code => {
+            this.keyState[code] = { pressed: false, timer: 0, lastActive: 0 }
+        })
         
-        // 记录当前移动端模拟的按键，用于 stopMobileAction
-        this.activeMobileKey = null
+        // 移动端当前激活的动作（映射后的 ACTION 值）
+        this.activeMobileAction = null
+        // 移动端动作的计时器状态（模拟 keyState）
+        this.mobileActionState = { timer: 0, lastActive: 0 }
 
         this.inputAnimationFrameId = null
         
@@ -40,40 +68,31 @@ export class InputManager {
     }
 
     handleKeyDown(e) {
-        const code = e.code
+        const action = KEY_BINDINGS[e.code]
         
-        // Prevent default scrolling/browser actions for game keys
-        if (['Space', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'KeyX', 'KeyZ', 'KeyA'].includes(code)) {
-            e.preventDefault()
+        // 阻止游戏按键的默认行为（滚动等）
+        if (action && action !== ACTIONS.PAUSE && action !== ACTIONS.THEME_LOCK) {
+            if (e.cancelable) e.preventDefault()
         }
         
-        if (code === 'KeyP') {
-            if (this.callbacks.onPause) {
-                this.callbacks.onPause()
-            }
+        if (action === ACTIONS.PAUSE) {
+            this.callbacks.onPause?.()
             return
         }
 
         if (!this.engine || this.engine.isPaused || this.engine.isGameOver) return
         
-        // 优化：不依赖 e.repeat，而是检查内部状态
-        if (this.keyState[code] && this.keyState[code].pressed) return
+        // 忽略按住不放产生的重复事件（我们自己处理 DAS）
+        if (this.keyState[e.code]?.pressed) return
 
-        // 瞬时动作 (硬降、暂存、特效锁定)
-        if (code === 'Space') this.engine.hardDrop()
-        else if (code === 'KeyC' || code === 'ShiftLeft' || code === 'ShiftRight') this.engine.hold()
-        else if (code === 'KeyL') this.engine.toggleThemeLock()
-        
-        // 持续动作 (移动、旋转、软降) - 记录状态并立即触发一次
-        if (this.keyState[code]) {
-            this.setKeyPressed(code, true)
-            
-            if (code === 'ArrowLeft') this.engine.move(-1)
-            else if (code === 'ArrowRight') this.engine.move(1)
-            else if (code === 'ArrowDown') this.engine.drop(true)
-            else if (code === 'ArrowUp' || code === 'KeyX') this.engine.rotate(1)
-            else if (code === 'KeyZ') this.engine.rotate(-1)
-            else if (code === 'KeyA') this.engine.rotate(2)
+        // 记录状态
+        if (this.keyState[e.code]) {
+            this.setKeyPressed(e.code, true)
+        }
+
+        // 立即触发一次动作
+        if (action) {
+            this.executeAction(action)
         }
     }
 
@@ -87,21 +106,37 @@ export class InputManager {
         if (this.keyState[code]) {
             this.keyState[code].pressed = pressed
             if (pressed) {
-                this.keyState[code].timer = performance.now()
-                this.keyState[code].lastActive = performance.now()
+                const now = performance.now()
+                this.keyState[code].timer = now
+                this.keyState[code].lastActive = now
             }
         }
     }
 
-    processKey(code, action) {
-        const key = this.keyState[code]
-        if (key && key.pressed) {
-            const now = performance.now()
-            if (now - key.timer > DAS) {
-                if (now - key.lastActive > ARR) {
-                    action()
-                    key.lastActive = now
-                }
+    // 统一执行动作逻辑
+    executeAction(action) {
+        switch(action) {
+            case ACTIONS.LEFT: this.engine.move(-1); break;
+            case ACTIONS.RIGHT: this.engine.move(1); break;
+            case ACTIONS.SOFT_DROP: this.engine.drop(true); break;
+            case ACTIONS.ROTATE_CW: this.engine.rotate(1); break;
+            case ACTIONS.ROTATE_CCW: this.engine.rotate(-1); break;
+            case ACTIONS.ROTATE_180: this.engine.rotate(2); break;
+            case ACTIONS.HARD_DROP: this.engine.hardDrop(); break;
+            case ACTIONS.HOLD: this.engine.hold(); break;
+            case ACTIONS.THEME_LOCK: this.engine.toggleThemeLock(); break;
+        }
+    }
+
+    // 处理 DAS (Delayed Auto Shift) 和 ARR (Auto Repeat Rate)
+    processAutoRepeat(state, action) {
+        if (!state.pressed) return
+
+        const now = performance.now()
+        if (now - state.timer > DAS) {
+            if (now - state.lastActive > ARR) {
+                this.executeAction(action)
+                state.lastActive = now
             }
         }
     }
@@ -112,70 +147,85 @@ export class InputManager {
             return
         }
 
-        // 处理左右移动
-        if (this.keyState['ArrowLeft'].pressed && this.keyState['ArrowRight'].pressed) {
-            // 如果同时按下，优先处理最后按下的
-            if (this.keyState['ArrowLeft'].timer > this.keyState['ArrowRight'].timer) 
-                this.processKey('ArrowLeft', () => this.engine.move(-1))
-            else 
-                this.processKey('ArrowRight', () => this.engine.move(1))
+        // 1. 处理键盘输入
+        // 查找当前按下的方向键
+        // 注意：这里为了性能和逻辑简单，优先处理 ArrowLeft/Right/Down
+        // 如果需要支持自定义按键的 DAS，需要遍历 KEY_BINDINGS 找到对应动作的按键状态
+        
+        const leftKey = this.keyState['ArrowLeft']
+        const rightKey = this.keyState['ArrowRight']
+        const downKey = this.keyState['ArrowDown']
+
+        // 处理左右移动 (SOCD: Simultaneous Opposing Cardinal Directions)
+        if (leftKey.pressed && rightKey.pressed) {
+            // 后按下的优先
+            if (leftKey.timer > rightKey.timer) {
+                this.processAutoRepeat(leftKey, ACTIONS.LEFT)
+            } else {
+                this.processAutoRepeat(rightKey, ACTIONS.RIGHT)
+            }
         } else {
-            this.processKey('ArrowLeft', () => this.engine.move(-1))
-            this.processKey('ArrowRight', () => this.engine.move(1))
+            this.processAutoRepeat(leftKey, ACTIONS.LEFT)
+            this.processAutoRepeat(rightKey, ACTIONS.RIGHT)
         }
 
-        // 处理软降
-        if (this.keyState['ArrowDown'].pressed) {
-            if (performance.now() - this.keyState['ArrowDown'].timer > DAS) {
+        // 处理软降 (软降通常只有 DAS，或者非常快的 ARR)
+        // 原逻辑是 DAS 后每帧执行，这里保持一致
+        if (downKey.pressed) {
+            if (performance.now() - downKey.timer > DAS) {
                 this.engine.drop(true)
+            }
+        }
+
+        // 2. 处理移动端持续按压 (模拟 DAS)
+        if (this.activeMobileAction) {
+            // 移动端目前只支持 左右移动 和 软降 的长按重复
+            if ([ACTIONS.LEFT, ACTIONS.RIGHT, ACTIONS.SOFT_DROP].includes(this.activeMobileAction)) {
+                // 复用 processAutoRepeat 逻辑，构造一个临时 state 对象
+                // 注意：这里直接修改 this.mobileActionState
+                const now = performance.now()
+                if (now - this.mobileActionState.timer > DAS) {
+                    // 软降特殊处理：DAS 后每帧执行
+                    if (this.activeMobileAction === ACTIONS.SOFT_DROP) {
+                        this.executeAction(this.activeMobileAction)
+                    } else if (now - this.mobileActionState.lastActive > ARR) {
+                        this.executeAction(this.activeMobileAction)
+                        this.mobileActionState.lastActive = now
+                    }
+                }
             }
         }
 
         this.inputAnimationFrameId = requestAnimationFrame(this.boundInputLoop)
     }
 
-    startMobileAction(action) {
+    startMobileAction(actionName) {
         if (!this.engine || this.engine.isGameOver || this.engine.isPaused || !this.engine.currentPiece) return
         
         if (navigator.vibrate) navigator.vibrate(10)
-        
-        // 映射 action 到 key code
-        let code = null
-        switch(action) {
-            case 'left': code = 'ArrowLeft'; break;
-            case 'right': code = 'ArrowRight'; break;
-            case 'rotate': 
-            case 'rotateCW': code = 'ArrowUp'; break;
-            case 'rotateCCW': code = 'KeyZ'; break;
-            case 'rotate180': code = 'KeyA'; break;
-            case 'drop': code = 'ArrowDown'; break;
-            case 'hardDrop': this.engine.hardDrop(); return; // 瞬时动作直接执行
-            case 'hold': this.engine.hold(); return; // 瞬时动作直接执行
-        }
 
-        if (code) {
-            // 停止之前的动作（如果有）
-            this.stopMobileAction()
-            
-            this.activeMobileKey = code
-            
-            // 模拟按下：立即执行一次 + 设置状态供 inputLoop 处理 DAS/ARR
-            this.setKeyPressed(code, true)
-            
-            // 立即执行一次逻辑
-            if (code === 'ArrowLeft') this.engine.move(-1)
-            else if (code === 'ArrowRight') this.engine.move(1)
-            else if (code === 'ArrowDown') this.engine.drop(true)
-            else if (code === 'ArrowUp') this.engine.rotate(1)
-            else if (code === 'KeyZ') this.engine.rotate(-1)
-            else if (code === 'KeyA') this.engine.rotate(2)
+        // 映射 Vue 传来的 action 名称到内部 ACTIONS
+        let action = null
+        if (actionName === 'rotate') action = ACTIONS.ROTATE_CW
+        else if (Object.values(ACTIONS).includes(actionName)) action = actionName
+        else return // 无效动作
+
+        // 停止之前的动作
+        this.stopMobileAction()
+        
+        // 立即执行一次
+        this.executeAction(action)
+
+        // 如果是支持长按的动作，记录状态
+        if ([ACTIONS.LEFT, ACTIONS.RIGHT, ACTIONS.SOFT_DROP].includes(action)) {
+            this.activeMobileAction = action
+            const now = performance.now()
+            this.mobileActionState.timer = now
+            this.mobileActionState.lastActive = now
         }
     }
 
     stopMobileAction() {
-        if (this.activeMobileKey) {
-            this.setKeyPressed(this.activeMobileKey, false)
-            this.activeMobileKey = null
-        }
+        this.activeMobileAction = null
     }
 }
