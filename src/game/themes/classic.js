@@ -1,0 +1,40 @@
+import { getRenderColor } from '../BlockBehavior'
+
+export function drawClassicStyle(ctx, matrix, offset, blockSize, filter) {
+    // 批量渲染优化：按颜色分组
+    const batches = {}
+    const strokePath = new Path2D() // 统一描边路径
+
+    matrix.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                if (filter && !filter(value)) return
+
+                const px = (x + offset.x) * blockSize
+                const py = (y + offset.y) * blockSize
+
+                // 1. 收集描边路径 (所有方块统一描边)
+                strokePath.rect(px, py, blockSize, blockSize)
+
+                // 2. 收集填充路径 (按颜色分组)
+                let color = getRenderColor(value)
+
+                if (!batches[color]) {
+                    batches[color] = new Path2D()
+                }
+                batches[color].rect(px, py, blockSize, blockSize)
+            }
+        })
+    })
+
+    // 3. 批量绘制填充 (减少 fillStyle 切换和 draw calls)
+    for (const [color, path] of Object.entries(batches)) {
+        ctx.fillStyle = color
+        ctx.fill(path)
+    }
+
+    // 4. 统一绘制描边 (浮在所有填充之上，效果更清晰)
+    ctx.lineWidth = 2
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
+    ctx.stroke(strokePath)
+}
