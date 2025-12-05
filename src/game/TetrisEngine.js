@@ -3,7 +3,7 @@ import { ParticleSystem } from './ParticleSystem'
 import { TetrisRenderer } from './TetrisRenderer'
 import { THEME_THRESHOLDS } from './gameConfig'
 import { 
-    COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES
+    COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
 } from './constants'
 import { 
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, MAX_SPEED_LEVEL,
@@ -51,8 +51,7 @@ export class TetrisEngine {
         this.lastTime = 0
         this.accumulator = 0
         this.timeStep = 1000 / FPS // 60 FPS Logic Update
-        this.isPaused = false
-        this.isGameOver = false
+        this.state = GAME_STATES.READY
         this.animationId = null
         
         this.ghostY = 0 // 缓存幽灵方块 Y 坐标
@@ -123,8 +122,7 @@ export class TetrisEngine {
         this.scoring.reset()
         
         this.dropInterval = DEFAULT_DROP_INTERVAL
-        this.isPaused = false
-        this.isGameOver = false
+        this.state = GAME_STATES.PLAYING
         
         // 重置主题状态
         this.isThemeLocked = false
@@ -153,17 +151,27 @@ export class TetrisEngine {
     }
 
     pause() {
-        if (!this.animationId && !this.isPaused) return
-        this.isPaused = !this.isPaused
-        if (this.isPaused) {
+        if (this.state === GAME_STATES.PLAYING) {
+            this.state = GAME_STATES.PAUSED
             this.sound.pause()
             cancelAnimationFrame(this.animationId)
-        } else {
+            return true
+        } else if (this.state === GAME_STATES.PAUSED) {
+            this.state = GAME_STATES.PLAYING
             this.sound.resume()
             this.lastTime = performance.now()
             this.update(this.lastTime)
+            return false
         }
-        return this.isPaused
+        return this.state === GAME_STATES.PAUSED
+    }
+
+    get isPaused() {
+        return this.state === GAME_STATES.PAUSED
+    }
+
+    get isGameOver() {
+        return this.state === GAME_STATES.GAMEOVER
     }
 
     createPiece() {
@@ -208,7 +216,7 @@ export class TetrisEngine {
 
     // 优化后的游戏循环：解耦渲染与逻辑
     update(time = 0) {
-        if (this.isPaused || this.isGameOver) return
+        if (this.state === GAME_STATES.PAUSED || this.state === GAME_STATES.GAMEOVER) return
 
         const deltaTime = time - this.lastTime
         this.lastTime = time
@@ -219,7 +227,9 @@ export class TetrisEngine {
 
         // 固定步长更新逻辑
         while (this.accumulator >= this.timeStep) {
-            this.updateLogic(this.timeStep)
+            if (this.state === GAME_STATES.PLAYING) {
+                this.updateLogic(this.timeStep)
+            }
             // 粒子系统也使用固定步长更新，保证在不同刷新率下速度一致
             this.particleSystem.update()
             this.accumulator -= this.timeStep
@@ -334,7 +344,7 @@ export class TetrisEngine {
         this.merge(this.board, this.currentPiece)
         
         // 如果 merge 导致游戏结束 (Lock Out)，立即停止
-        if (this.isGameOver) return
+        if (this.state === GAME_STATES.GAMEOVER) return
 
         this.sound.drop()
         this.arenaSweep(spinLabel)
@@ -431,7 +441,7 @@ export class TetrisEngine {
     }
 
     hold() {
-        if (!this.canHold || this.isGameOver || this.isPaused) return
+        if (!this.canHold || this.state !== GAME_STATES.PLAYING) return
         
         this.sound.move()
         
@@ -628,7 +638,7 @@ export class TetrisEngine {
     }
 
     gameOver() {
-        this.isGameOver = true
+        this.state = GAME_STATES.GAMEOVER
         this.sound.gameOver()
         cancelAnimationFrame(this.animationId)
         this.callbacks.onGameOver(this.scoring.score)

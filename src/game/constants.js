@@ -71,3 +71,11 @@ export const KICKS_180 = {
     '2-0': [[0,0], [0,1], [-1,1], [1,1], [-1,0], [1,0]],
     '3-1': [[0,0], [-1,0], [-1,-2], [-1,-1], [0,-2], [0,-1]]
 }
+
+export const GAME_STATES = {
+    READY: 'READY',         // 菜单/未开始
+    PLAYING: 'PLAYING',     // 正常游戏进行中
+    PAUSED: 'PAUSED',       // 暂停
+    GAMEOVER: 'GAMEOVER',   // 结束
+    ANIMATING: 'ANIMATING'  // 动画播放中 (预留)
+}
