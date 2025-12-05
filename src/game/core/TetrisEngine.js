@@ -1,13 +1,14 @@
 import { SoundManager } from '../systems/SoundManager'
 import { ParticleSystem } from '../systems/ParticleSystem'
 import { TetrisRenderer } from '../systems/TetrisRenderer'
+import { HapticManager } from '../systems/HapticManager'
 import { THEME_THRESHOLDS } from '../config/gameConfig'
 import { 
     COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
 } from '../config/constants'
 import { 
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, MAX_SPEED_LEVEL,
-    BOMB_PROBABILITY
+    BOMB_PROBABILITY, MAX_FRAME_TIME, SOFT_DROP_THRESHOLD
 } from '../config/config'
 import { getRenderColor } from '../utils/BlockBehavior'
 import { ScoringSystem } from '../systems/ScoringSystem'
@@ -17,28 +18,16 @@ import { Piece } from '../models/Piece'
 import { Randomizer } from '../utils/Randomizer'
 import { Arena } from '../models/Arena'
 
-
-
 export class TetrisEngine {
     constructor(canvas, nextCanvas, holdCanvas, callbacks = {}) {
-        // 1. 渲染系统
         this.renderer = new TetrisRenderer(canvas, nextCanvas, holdCanvas)
-        
-        // 2. 粒子系统 (对象池优化)
         this.particleSystem = new ParticleSystem()
-        
-        // 3. 音效系统
         this.sound = new SoundManager()
-        
-        // 4. 计分系统
+        this.haptics = new HapticManager()
         this.scoring = new ScoringSystem()
-        
-        // 5. 随机生成器
         this.randomizer = new Randomizer()
-
         this.callbacks = callbacks
 
-        // 游戏状态
         this.arena = new Arena(COLS, ROWS)
         this.currentPiece = null
         this.nextPiece = null
@@ -51,27 +40,24 @@ export class TetrisEngine {
         this.dropInterval = DEFAULT_DROP_INTERVAL
         this.lockDelayCounter = 0
         
-        // 游戏循环控制
         this.lastTime = 0
         this.accumulator = 0
-        this.timeStep = 1000 / FPS // 60 FPS Logic Update
+        this.timeStep = 1000 / FPS 
         this.state = GAME_STATES.READY
         this.animationId = null
         
-        this.ghostY = 0 // 缓存幽灵方块 Y 坐标
+        this.ghostY = 0 
         
-        // 渲染优化标记
         this.nextDirty = true
         this.holdDirty = true
         
-        this.isThemeLocked = false // 新增：主题锁定状态
+        this.isThemeLocked = false 
 
         this.resetBoard()
         this.nextPiece = null
         this.currentPiece = null
         this.ghostY = 0
         
-        // 初始渲染
         this.renderer.drawNextPiece(null)
         this.renderer.render(this, this.particleSystem)
     }
@@ -86,7 +72,7 @@ export class TetrisEngine {
     }
 
     checkThemeUpdate() {
-        if (this.isThemeLocked) return // 如果锁定，不更新主题
+        if (this.isThemeLocked) return 
 
         const targetTheme = [...THEME_THRESHOLDS]
             .reverse()
@@ -95,7 +81,6 @@ export class TetrisEngine {
             
         if (this.renderer.currentTheme !== targetTheme) {
             this.renderer.setTheme(targetTheme)
-            // 主题改变时，强制重绘预览和暂存区，确保样式同步
             this.nextDirty = true
             this.holdDirty = true
         }
@@ -114,7 +99,6 @@ export class TetrisEngine {
         return this.isThemeLocked
     }
 
-
     start() {
         if (this.animationId) cancelAnimationFrame(this.animationId)
         this.resetBoard()
@@ -124,7 +108,6 @@ export class TetrisEngine {
         this.dropInterval = DEFAULT_DROP_INTERVAL
         this.state = GAME_STATES.PLAYING
         
-        // 重置主题状态
         this.isThemeLocked = false
         this.checkThemeUpdate()
         
@@ -133,14 +116,14 @@ export class TetrisEngine {
         this.holdDirty = true
         this.renderer.drawHoldPiece(null)
         
-        this.randomizer = new Randomizer() // 重置随机生成器
+        this.randomizer = new Randomizer() 
         this.callbacks.onScore({ score: 0, lines: 0, level: 1, combo: 0 })
         
         this.currentPiece = this.nextPiece || this.createPiece()
         this.nextPiece = this.createPiece()
         this.nextDirty = true
         
-        this.updateGhost() // 更新幽灵方块
+        this.updateGhost() 
         this.renderer.drawNextPiece(this.nextPiece)
         
         this.lastTime = performance.now()
@@ -178,31 +161,24 @@ export class TetrisEngine {
         return this.randomizer.nextPiece()
     }
 
-    // 优化后的游戏循环：解耦渲染与逻辑
     update(time = 0) {
         if (this.state === GAME_STATES.PAUSED || this.state === GAME_STATES.GAMEOVER) return
 
         const deltaTime = time - this.lastTime
         this.lastTime = time
         
-        // 修复 Accumulator 溢出：限制单帧最大时间，防止"死亡螺旋"
-        // 如果切后台或卡顿导致 deltaTime 过大，只计算最近的 100ms
-        this.accumulator += Math.min(deltaTime, 100)
+        this.accumulator += Math.min(deltaTime, MAX_FRAME_TIME)
 
-        // 固定步长更新逻辑
         while (this.accumulator >= this.timeStep) {
             if (this.state === GAME_STATES.PLAYING) {
                 this.updateLogic(this.timeStep)
             }
-            // 粒子系统也使用固定步长更新，保证在不同刷新率下速度一致
             this.particleSystem.update()
             this.accumulator -= this.timeStep
         }
 
-        // 渲染
         this.renderer.render(this, this.particleSystem)
         
-        // 重置脏标记 (在 render 之后)
         this.nextDirty = false
         this.holdDirty = false
         
@@ -225,11 +201,9 @@ export class TetrisEngine {
         }
     }
 
-    // 计算并更新幽灵方块位置
     updateGhost() {
         if (!this.currentPiece) return
         
-        // 从当前位置开始向下探测
         let dy = 0
         while (!CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y + dy + 1)) {
             dy++
@@ -242,59 +216,46 @@ export class TetrisEngine {
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
             this.currentPiece.y--
             
-            // 只有在以下情况才锁定：
-            // 1. 强制锁定 (forceLock) - 如硬降
-            // 2. 锁定延迟超时 (lockDelayCounter > LOCK_DELAY_MS)
-            // 注意：软降 (isUserAction) 不再直接锁定，允许滑动 (Standard Rule)
             if (forceLock || this.lockDelayCounter > LOCK_DELAY_MS) {
                 this.lockPiece()
-            } else {
-                // 触底但未锁定，等待锁定延迟
-                // 这里什么都不做，等待 update 循环中的 lockDelayCounter 触发
-            }
+            } 
         } else {
             this.handleFalling(isUserAction)
         }
     }
     
-    // 状态管理优化：提取下落逻辑
     handleFalling(isUserAction) {
         this.dropCounter = 0
-        this.lastMoveWasRotate = false // Reset rotation flag on move
+        this.lastMoveWasRotate = false 
         
-        // Standard Rule: Reset lock counter ONLY when piece falls to a NEW lowest row
         if (this.currentPiece) {
             if (this.currentPiece.y > (this.currentPiece.lowestY || 0)) {
                 this.currentPiece.lowestY = this.currentPiece.y
                 this.currentPiece.lockResetCount = 0
-                this.lockDelayCounter = 0 // 下落也重置锁定延迟
+                this.lockDelayCounter = 0 
             }
         }
         
-        // 优化：使用 collide 检测下方碰撞，避免创建 ghost 对象
         const isLanded = CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y + 1)
 
         if (isUserAction) {
             if (isLanded) {
-                this.sound.land() // 软降触底播放音效
-                // 软降触底不应立即锁定，而是重置 dropCounter 并允许滑动
-                // 只有硬降才强制锁定
+                this.sound.land() 
+                if (this.haptics) this.haptics.medium() 
                 this.dropCounter = 0 
             } else {
                 this.sound.move()
             }
         } else if (isLanded) {
-            // 自然下落触底
             this.sound.land()
-            if (this.dropInterval > 600) {
-                this.dropCounter = this.dropInterval - 600
+            if (this.haptics) this.haptics.medium() 
+            if (this.dropInterval > SOFT_DROP_THRESHOLD) {
+                this.dropCounter = this.dropInterval - SOFT_DROP_THRESHOLD
             }
         }
     }
 
-    // 状态管理优化：提取锁定逻辑
     lockPiece() {
-        // Check Spins before merge (must be done before piece is added to board)
         let spinLabel = null
         if (this.lastMoveWasRotate) {
             spinLabel = Rules.checkTSpin(this.board, this.currentPiece, this.lastMoveWasRotate, this.lastMoveWasRotate180)
@@ -305,27 +266,25 @@ export class TetrisEngine {
             }
         }
         
-        this.merge(this.board, this.currentPiece)
+        const { hasExploded } = this.merge(this.board, this.currentPiece) || {}
         
-        // 如果 merge 导致游戏结束 (Lock Out)，立即停止
         if (this.state === GAME_STATES.GAMEOVER) return
 
         this.sound.drop()
-        this.arenaSweep(spinLabel)
+        this.arenaSweep(spinLabel, hasExploded)
         
         this.spawnNextPiece()
     }
     
-    // 状态管理优化：提取生成新方块逻辑
     spawnNextPiece() {
         this.currentPiece = this.nextPiece
         this.nextPiece = this.createPiece()
-        this.nextDirty = true // 标记 Next 画布需要重绘
+        this.nextDirty = true 
         
-        this.updateGhost() // 新方块生成，更新幽灵方块
+        this.updateGhost() 
         this.canHold = true
         this.lastMoveWasRotate = false
-        this.lockDelayCounter = 0 // 重置锁定延迟
+        this.lockDelayCounter = 0 
         
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
             this.gameOver()
@@ -333,15 +292,16 @@ export class TetrisEngine {
         this.dropCounter = 0
     }
 
-    arenaSweep(spinLabel = null) {
+    arenaSweep(spinLabel = null, hasExploded = false) {
         const pieceX = this.currentPiece.x
         const pieceY = this.currentPiece.y
         const pieceMatrix = this.currentPiece.matrix
 
-        // 1. 委托给 Arena 处理数据清除
         const { rowCount, clearedRows, isPerfectClear } = this.arena.sweep()
 
-        // 2. 处理表现层 (特效)
+        // 如果是炸弹爆炸导致的清屏，不算 Perfect Clear
+        const validPerfectClear = isPerfectClear && !hasExploded
+        
         if (clearedRows.length > 0) {
             clearedRows.forEach(({ index, data }) => {
                 this.particleSystem.createRowExplosion(index, data)
@@ -349,14 +309,14 @@ export class TetrisEngine {
             this.renderer.markDirty()
         }
         
-        const result = this.scoring.calculate(rowCount, spinLabel, isPerfectClear)
+        const result = this.scoring.calculate(rowCount, spinLabel, validPerfectClear)
         
         if (result.roundScore > 0 || result.event) {
              if (result.event) {
                 this.particleSystem.createConfetti()
                 if (this.sound) this.sound.milestone()
+                if (this.haptics) this.haptics.heavy() 
                 
-                // Spin 特效
                 if (spinLabel) {
                     pieceMatrix.forEach((row, py) => {
                         row.forEach((val, px) => {
@@ -375,20 +335,14 @@ export class TetrisEngine {
                 }
             } else if (rowCount > 0) {
                 this.sound.clear(rowCount)
+                if (this.haptics) this.haptics.medium() 
             }
             
-            // Update drop interval based on level
             this.dropInterval = this.scoring.getDropInterval()
             
             this.callbacks.onScore(result)
             this.checkThemeUpdate()
         } else {
-             // Reset combo if needed (handled in ScoringSystem, but we might need to notify UI)
-             if (result.combo === 0 && this.scoring.combo > 0) {
-                 // This case might not happen often as calculate handles reset
-             }
-             // If combo was reset to 0, we should probably notify UI if it was > 0 before.
-             // But calculate returns the NEW combo.
              if (result.combo === 0) {
                  this.callbacks.onScore(result)
              }
@@ -408,7 +362,6 @@ export class TetrisEngine {
             this.currentPiece = this.holdPiece
             this.holdPiece = temp
             
-            // Reset position for the swapped piece
             this.currentPiece.x = Math.floor((COLS - this.currentPiece.matrix[0].length) / 2)
             this.currentPiece.y = 0
             this.currentPiece.rotation = 0
@@ -419,21 +372,20 @@ export class TetrisEngine {
             this.dropCounter = 0
         }
         
-        this.holdDirty = true // 标记 Hold 画布需要重绘
+        this.holdDirty = true 
         this.canHold = false
     }
 
     hardDrop() {
-        // 优化：直接使用计算好的 ghostY
         if (this.ghostY > this.currentPiece.y) {
-            // 触发硬降尾迹特效
             this.particleSystem.createHardDropTrail(this.currentPiece, this.currentPiece.y, this.ghostY)
             
             this.currentPiece.y = this.ghostY
             this.lastMoveWasRotate = false
             this.lastMoveWasRotate180 = false
+            if (this.haptics) this.haptics.heavy() 
         }
-        this.drop(false, true) // 强制锁定
+        this.drop(false, true) 
     }
 
     isLanded() {
@@ -450,15 +402,13 @@ export class TetrisEngine {
             this.sound.move()
             this.lastMoveWasRotate = false
             this.lastMoveWasRotate180 = false
-            this.updateGhost() // 移动成功，更新幽灵方块
+            this.updateGhost() 
             
-            // Standard Lock Delay Rule:
-            // Only reset timer if landed AND under limit (approx 15 moves)
             if (this.isLanded()) {
-                if (!wasLanded) this.sound.land() // 移动导致触底，播放音效
+                if (!wasLanded) this.sound.land() 
                 
                 if ((this.currentPiece.lockResetCount || 0) < MAX_LOCK_RESETS) {
-                    this.lockDelayCounter = 0 // 重置锁定延迟
+                    this.lockDelayCounter = 0 
                     this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
                 }
             }
@@ -470,7 +420,6 @@ export class TetrisEngine {
         const p = this.currentPiece
         const newRotation = (p.rotation + dir + 4) % 4
         
-        // 使用 clone 方法
         const clone = p.clone()
         clone.rotation = newRotation
         
@@ -481,26 +430,25 @@ export class TetrisEngine {
         let kickIndex = 0
         for (const [dx, dy] of kicks) {
             clone.x = p.x + dx
-            clone.y = p.y + dy // dy is already adjusted for Y-down
+            clone.y = p.y + dy 
             
             if (!CollisionDetector.check(this.board, clone.matrix, clone.x, clone.y)) {
-                // Success
                 this.currentPiece.matrix = clone.matrix
                 this.currentPiece.rotation = newRotation
                 this.currentPiece.x = clone.x
                 this.currentPiece.y = clone.y
-                this.currentPiece.lastKickIndex = kickIndex // Record kick index for T-Spin Mini detection
+                this.currentPiece.lastKickIndex = kickIndex 
                 this.sound.rotate()
+                if (this.haptics) this.haptics.light() 
                 this.lastMoveWasRotate = true
                 this.lastMoveWasRotate180 = (dir === 2)
-                this.updateGhost() // 旋转成功，更新幽灵方块
+                this.updateGhost() 
                 
-                // Standard Lock Delay Rule
                 if (this.isLanded()) {
-                    if (!wasLanded) this.sound.land() // 旋转导致触底，播放音效
+                    if (!wasLanded) this.sound.land() 
 
                     if ((this.currentPiece.lockResetCount || 0) < MAX_LOCK_RESETS) {
-                        this.lockDelayCounter = 0 // 重置锁定延迟
+                        this.lockDelayCounter = 0 
                         this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
                     }
                 }
@@ -508,12 +456,10 @@ export class TetrisEngine {
             }
             kickIndex++
         }
-        // Failed all kicks
     }
 
     rotateMatrix(matrix, dir = 1) {
         if (dir === 2) {
-            // 180 degree rotation: Flip both horizontally and vertically
             matrix.reverse()
             matrix.forEach(row => row.reverse())
             return
@@ -532,10 +478,8 @@ export class TetrisEngine {
     }
 
     merge(arena, player) {
-        // 1. 委托给 Arena 处理数据合并
         const { bombs, isOffScreen } = this.arena.merge(player)
 
-        // 2. 处理表现层 (锁定特效)
         player.matrix.forEach((row, y) => {
             row.forEach((value, x) => {
                 if (value !== 0) {
@@ -549,7 +493,6 @@ export class TetrisEngine {
             })
         })
         
-        // 优化：使用增量绘制代替全量重绘
         this.renderer.drawStaticPiece(player)
         
         if (bombs.length > 0) {
@@ -558,17 +501,17 @@ export class TetrisEngine {
 
         if (isOffScreen) {
             this.gameOver()
-            return
+            return { hasExploded: bombs.length > 0 }
         }
+        
+        return { hasExploded: bombs.length > 0 }
     }
 
     triggerExplosion(bombs) {
         this.sound.explode()
         
-        // 1. 委托给 Arena 处理爆炸数据
         const explodedCells = this.arena.explode(bombs)
         
-        // 2. 处理表现层 (爆炸特效)
         explodedCells.forEach(cell => {
             this.particleSystem.createBlockExplosion(cell.x, cell.y, COLORS[cell.value])
         })

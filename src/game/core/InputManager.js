@@ -200,10 +200,11 @@ export class InputManager {
     }
 
     startMobileAction(actionName) {
+        // 只要有交互就尝试震动，提供即时反馈（即使游戏暂停或未开始）
+        if (this.engine && this.engine.haptics) this.engine.haptics.light()
+
         if (!this.engine || this.engine.isGameOver || this.engine.isPaused || !this.engine.currentPiece) return
         
-        if (navigator.vibrate) navigator.vibrate(10)
-
         // 映射 Vue 传来的 action 名称到内部 ACTIONS
         let action = null
         if (actionName === 'rotate') action = ACTIONS.ROTATE_CW

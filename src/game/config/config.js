@@ -8,6 +8,9 @@ export const MAX_SPEED_LEVEL = 20
 export const GHOST_ALPHA = 0.4
 export const GHOST_HIDE_HEIGHT = 15
 export const BOMB_PROBABILITY = 0.03
+export const MAX_FRAME_TIME = 100
+export const SOFT_DROP_THRESHOLD = 600
+export const DEFAULT_HAPTICS_ENABLED = true
 
 export const SCORING = {
     BASE: [0, 100, 300, 500, 800],

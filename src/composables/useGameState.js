@@ -1,0 +1,90 @@
+import { ref } from 'vue'
+import { SCORE_MILESTONES } from '../game/config/gameConfig'
+
+export function useGameState() {
+  // 游戏基础状态
+  const score = ref(0)
+  const lines = ref(0)
+  const level = ref(1)
+  const combo = ref(0)
+  const isPaused = ref(false)
+  const startBtnText = ref('开始游戏')
+
+  // 鼓励系统状态
+  const encouragementText = ref('')
+  const showEncouragement = ref(false)
+  const encouragementLevel = ref(1) // 1: 普通, 2: 进阶, 3: 高级, 4: 史诗, 5: 传说
+  const triggeredMilestones = new Set()
+  let encouragementTimeout = null
+  let comboTimeout = null
+
+  function resetGameState() {
+    score.value = 0
+    lines.value = 0
+    level.value = 1
+    combo.value = 0
+    isPaused.value = false
+    startBtnText.value = '暂停游戏'
+    triggeredMilestones.clear()
+    showEncouragement.value = false
+  }
+
+  function updateStats(stats, callbacks = {}) {
+    score.value = stats.score
+    lines.value = stats.lines
+    level.value = stats.level
+    
+    checkMilestones(score.value, callbacks)
+
+    if (stats.combo !== undefined) {
+      combo.value = stats.combo
+      
+      if (comboTimeout) {
+        clearTimeout(comboTimeout)
+        comboTimeout = null
+      }
+
+      if (stats.combo > 0) {
+        comboTimeout = setTimeout(() => {
+          combo.value = 0
+        }, 2000)
+      }
+    }
+  }
+
+  function checkMilestones(currentScore, callbacks = {}) {
+    for (let i = 0; i < SCORE_MILESTONES.length; i++) {
+      const milestone = SCORE_MILESTONES[i]
+      if (currentScore >= milestone.score && !triggeredMilestones.has(milestone.score)) {
+        let level = 1
+        if (i >= 16) level = 5
+        else if (i >= 12) level = 4
+        else if (i >= 8) level = 3
+        else if (i >= 4) level = 2
+        
+        showEncouragementText(milestone.text, level)
+        triggeredMilestones.add(milestone.score)
+        
+        callbacks.onMilestone?.()
+      }
+    }
+  }
+
+  function showEncouragementText(text, level = 1) {
+    encouragementText.value = text
+    encouragementLevel.value = level
+    showEncouragement.value = true
+    
+    if (encouragementTimeout) clearTimeout(encouragementTimeout)
+    
+    encouragementTimeout = setTimeout(() => {
+      showEncouragement.value = false
+    }, 3000)
+  }
+
+  return {
+    score, lines, level, combo, isPaused, startBtnText,
+    encouragementText, showEncouragement, encouragementLevel,
+    resetGameState, updateStats, showEncouragementText
+  }
+}
