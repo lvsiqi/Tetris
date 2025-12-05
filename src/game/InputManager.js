@@ -93,33 +93,35 @@ export class InputManager {
         }
     }
 
+    processKey(code, action) {
+        const key = this.keyState[code]
+        if (key && key.pressed) {
+            const now = performance.now()
+            if (now - key.timer > DAS) {
+                if (now - key.lastActive > ARR) {
+                    action()
+                    key.lastActive = now
+                }
+            }
+        }
+    }
+
     inputLoop(time) {
         if (!this.engine || this.engine.isPaused || this.engine.isGameOver) {
             this.inputAnimationFrameId = requestAnimationFrame(this.boundInputLoop)
             return
         }
 
-        const processKey = (code, action) => {
-            const key = this.keyState[code]
-            if (key.pressed) {
-                const now = performance.now()
-                if (now - key.timer > DAS) {
-                    if (now - key.lastActive > ARR) {
-                        action()
-                        key.lastActive = now
-                    }
-                }
-            }
-        }
-
         // 处理左右移动
         if (this.keyState['ArrowLeft'].pressed && this.keyState['ArrowRight'].pressed) {
             // 如果同时按下，优先处理最后按下的
-            if (this.keyState['ArrowLeft'].timer > this.keyState['ArrowRight'].timer) processKey('ArrowLeft', () => this.engine.move(-1))
-            else processKey('ArrowRight', () => this.engine.move(1))
+            if (this.keyState['ArrowLeft'].timer > this.keyState['ArrowRight'].timer) 
+                this.processKey('ArrowLeft', () => this.engine.move(-1))
+            else 
+                this.processKey('ArrowRight', () => this.engine.move(1))
         } else {
-            processKey('ArrowLeft', () => this.engine.move(-1))
-            processKey('ArrowRight', () => this.engine.move(1))
+            this.processKey('ArrowLeft', () => this.engine.move(-1))
+            this.processKey('ArrowRight', () => this.engine.move(1))
         }
 
         // 处理软降

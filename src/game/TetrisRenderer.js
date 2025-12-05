@@ -17,11 +17,38 @@ export class TetrisRenderer {
         this.isDirty = true // 标记静态层是否需要重绘
         this.hasBombs = false // 标记是否有炸弹需要动画
         this.currentTheme = 'classic' // 默认主题
+        this.bombLocations = [] // Cache for bomb locations to avoid full board scan
+        
+        // Optimization: Strategy Pattern for rendering
+        this.initThemeStrategies()
+        this.setTheme('classic')
+    }
+
+    initThemeStrategies() {
+        this.themeStrategies = {
+            'classic': this.drawClassicStyle.bind(this),
+            'jelly': this.drawJellyStyle.bind(this),
+            'neon': this.drawNeonStyle.bind(this),
+            'origami': this.drawOrigamiStyle.bind(this),
+            'pixel': this.drawPixelStyle.bind(this),
+            'blueprint': this.drawBlueprintStyle.bind(this),
+            'bubble': this.drawBubbleStyle.bind(this),
+            'steampunk': this.drawSteampunkStyle.bind(this),
+            'runes': this.drawRunesStyle.bind(this),
+            'chalk': this.drawChalkStyle.bind(this),
+            'ascii': this.drawAsciiStyle.bind(this),
+            'constellation': this.drawConstellationStyle.bind(this),
+            'universe': this.drawUniverseStyle.bind(this),
+            'glitch': this.drawGlitchStyle.bind(this),
+            'ink': this.drawInkStyle.bind(this),
+            'crystal': this.drawCrystalStyle.bind(this)
+        }
     }
 
     setTheme(theme) {
         if (this.currentTheme !== theme) {
             this.currentTheme = theme
+            this.currentDrawStrategy = this.themeStrategies[theme] || this.themeStrategies['classic']
             this.markDirty() // 切换主题后强制重绘静态层
             // 同时也需要重绘预览和暂存
             // 注意：这里无法直接标记 game.nextDirty，因为 renderer 不持有 game 引用
@@ -49,7 +76,6 @@ export class TetrisRenderer {
     markDirty() {
         this.isDirty = true
     }
-
     render(game, particleSystem) {
         // 1. 仅当静态层脏了才重绘 (炸弹不再导致重绘)
         if (this.isDirty) {
@@ -64,8 +90,45 @@ export class TetrisRenderer {
         this.ctx.drawImage(this.staticCanvas, 0, 0)
 
         // 3.5 绘制炸弹 (动态闪烁效果，独立于静态层)
-        // 仅绘制 board 中的炸弹 (type === 8)
-        this.drawMatrix(this.ctx, game.board, { x: 0, y: 0 }, BLOCK_SIZE, (val) => val === 8)
+        // Optimization: Use cached bomb locations instead of scanning the whole board
+        if (this.bombLocations.length > 0) {
+            this.bombLocations.forEach(bomb => {
+                // Re-verify bomb is still there (safety check)
+                if (game.board[bomb.y] && game.board[bomb.y][bomb.x] === 8) {
+                    // Draw single bomb
+                    // We can reuse drawMatrix logic but for single cell
+                    // Or just call strategy directly if we want to be super fast
+                    // But drawMatrix expects a matrix. Let's make a mini matrix or just call strategy.
+                    // Calling strategy directly is complex because it expects matrix.
+                    // Let's use a helper or just call drawMatrix with a 1x1 matrix? No, overhead.
+                    // Actually drawMatrix iterates.
+                    // Let's just call the strategy with a 1x1 matrix constructed on the fly? No, GC.
+                    // Best way: The strategy methods iterate the matrix.
+                    // We should probably expose a method to draw a single block in the strategy.
+                    // But for now, let's just use the strategy with a dummy 1x1 matrix or modify strategies.
+                    // Modifying all strategies is too much change.
+                    // Let's just use drawMatrix with a filter that matches only this bomb? No, that scans.
+                    // Let's just use drawMatrix with a 1x1 matrix representing the bomb.
+                    // const miniMatrix = [[8]];
+                    // this.drawMatrix(this.ctx, miniMatrix, {x: bomb.x, y: bomb.y});
+                    // This creates arrays every frame.
+                    // Better: Just iterate the bombLocations and draw them manually?
+                    // No, we want to respect themes.
+                    // Let's look at drawMatrix again. It calls currentDrawStrategy.
+                    // Strategies iterate matrix.
+                    // We can't easily reuse strategies for single blocks without refactoring strategies.
+                    // Wait, the user said "Bomb Scanning Optimization".
+                    // The scan is the loop over 200 items.
+                    // If I loop over bombLocations (e.g. 2 items), and for each item I call drawMatrix with 1x1 matrix.
+                    // The overhead of creating [[8]] is small compared to 200 iterations?
+                    // Actually, let's just use a shared static 1x1 matrix for bombs.
+                    
+                    // Reuse a static 1x1 matrix to avoid GC
+                    if (!this._bombMatrix) this._bombMatrix = [[8]];
+                    this.drawMatrix(this.ctx, this._bombMatrix, {x: bomb.x, y: bomb.y});
+                }
+            });
+        }
 
         // 4. 绘制动态元素 (当前方块、幽灵方块)
         if (game.currentPiece) {
@@ -81,59 +144,64 @@ export class TetrisRenderer {
             particleSystem.draw(this.ctx)
         }
 
-        // 6. 绘制预览和暂存 (仅当需要时重绘)
-        if (game.nextDirty) {
+        // 6. 绘制预览和暂存 (仅当需要时重绘，或者包含炸弹时需要持续重绘以显示闪烁动画)
+        const hasBomb = (piece) => piece && piece.matrix && piece.matrix.some(row => row.some(val => val === 8));
+
+        if (game.nextDirty || hasBomb(game.nextPiece)) {
             this.drawNextPiece(game.nextPiece)
         }
-        if (game.holdDirty) {
+        if (game.holdDirty || hasBomb(game.holdPiece)) {
             this.drawHoldPiece(game.holdPiece)
         }
     }
     
     renderStaticLayer(board) {
         this.staticCtx.clearRect(0, 0, this.staticCanvas.width, this.staticCanvas.height)
+        this.bombLocations = [] // Reset cache
         
         // 绘制已锁定的方块，但跳过炸弹 (type 8)
         // 炸弹由主循环每一帧单独绘制以实现动画效果
+        // Optimization: Collect bombs while iterating
+        // We can't use drawMatrix here because we need to hook into the loop to find bombs
+        // But drawMatrix delegates to strategy.
+        // We can iterate board manually to find bombs, THEN call drawMatrix to draw static blocks.
+        // This adds one loop over board (200 items).
+        // Is it worth it?
+        // Yes, because renderStaticLayer is called rarely (only on lock/clear).
+        // render() is called every frame (60fps).
+        // So moving the O(N) scan from render() to renderStaticLayer() is a huge win.
+        
+        for (let y = 0; y < ROWS; y++) {
+            for (let x = 0; x < COLS; x++) {
+                if (board[y][x] === 8) {
+                    this.bombLocations.push({x, y});
+                }
+            }
+        }
+        
         this.drawMatrix(this.staticCtx, board, { x: 0, y: 0 }, BLOCK_SIZE, (val) => val !== 8)
     }
 
     // 增量绘制：仅将新锁定的方块绘制到静态层，避免全量重绘
     drawStaticPiece(piece) {
+        // Update bomb cache incrementally
+        piece.matrix.forEach((row, py) => {
+            row.forEach((val, px) => {
+                if (val === 8) {
+                    this.bombLocations.push({
+                        x: piece.x + px,
+                        y: piece.y + py
+                    });
+                }
+            });
+        });
+        
         this.drawMatrix(this.staticCtx, piece.matrix, { x: piece.x, y: piece.y }, BLOCK_SIZE, (val) => val !== 8)
     }
 
     drawMatrix(ctx, matrix, offset, blockSize = BLOCK_SIZE, filter = null) {
-        if (this.currentTheme === 'jelly') {
-            this.drawJellyStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'neon') {
-            this.drawNeonStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'origami') {
-            this.drawOrigamiStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'glitch') {
-            this.drawGlitchStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'ink') {
-            this.drawInkStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'crystal') {
-            this.drawCrystalStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'pixel') {
-            this.drawPixelStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'blueprint') {
-            this.drawBlueprintStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'bubble') {
-            this.drawBubbleStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'steampunk') {
-            this.drawSteampunkStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'runes') {
-            this.drawRunesStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'chalk') {
-            this.drawChalkStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'ascii') {
-            this.drawAsciiStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'constellation') {
-            this.drawConstellationStyle(ctx, matrix, offset, blockSize, filter)
-        } else if (this.currentTheme === 'universe') {
-            this.drawUniverseStyle(ctx, matrix, offset, blockSize, filter)
+        if (this.currentDrawStrategy) {
+            this.currentDrawStrategy(ctx, matrix, offset, blockSize, filter)
         } else {
             this.drawClassicStyle(ctx, matrix, offset, blockSize, filter)
         }
