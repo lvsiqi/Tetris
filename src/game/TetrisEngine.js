@@ -14,6 +14,8 @@ import { ScoringSystem } from './ScoringSystem'
 import { CollisionDetector } from './CollisionDetector'
 import { Rules } from './Rules'
 import { Piece } from './Piece'
+import { Randomizer } from './Randomizer'
+import { Arena } from './Arena'
 
 
 
@@ -30,12 +32,14 @@ export class TetrisEngine {
         
         // 4. 计分系统
         this.scoring = new ScoringSystem()
+        
+        // 5. 随机生成器
+        this.randomizer = new Randomizer()
 
         this.callbacks = callbacks
 
         // 游戏状态
-        this.board = this.createMatrix(COLS, ROWS)
-        this.bag = []
+        this.arena = new Arena(COLS, ROWS)
         this.currentPiece = null
         this.nextPiece = null
         this.holdPiece = null
@@ -72,16 +76,12 @@ export class TetrisEngine {
         this.renderer.render(this, this.particleSystem)
     }
 
-    createMatrix(w, h) {
-        const matrix = []
-        while (h--) {
-            matrix.push(new Array(w).fill(0))
-        }
-        return matrix
+    get board() {
+        return this.arena.matrix
     }
 
     resetBoard() {
-        this.board = Array.from({ length: ROWS }, () => Array(COLS).fill(0))
+        this.arena.reset()
         this.renderer.markDirty()
     }
 
@@ -133,7 +133,7 @@ export class TetrisEngine {
         this.holdDirty = true
         this.renderer.drawHoldPiece(null)
         
-        this.bag = []
+        this.randomizer = new Randomizer() // 重置随机生成器
         this.callbacks.onScore({ score: 0, lines: 0, level: 1, combo: 0 })
         
         this.currentPiece = this.nextPiece || this.createPiece()
@@ -175,43 +175,7 @@ export class TetrisEngine {
     }
 
     createPiece() {
-        // 一定概率生成炸弹方块 (独立于 7-Bag 机制)
-        if (Math.random() < BOMB_PROBABILITY) {
-            return new Piece(
-                BLOCK_TYPES.BOMB,
-                [[BLOCK_TYPES.BOMB]],
-                Math.floor(COLS / 2),
-                0
-            )
-        }
-
-        // 7-Bag 机制：保证每7个方块里包含所有7种形状
-        if (this.bag.length === 0) {
-            this.fillBag()
-        }
-
-        const typeId = this.bag.pop()
-        const shape = SHAPES[typeId]
-        // Deep copy shape
-        const matrix = shape.map(row => [...row])
-        
-        return new Piece(
-            typeId,
-            matrix,
-            Math.floor((COLS - matrix[0].length) / 2),
-            0
-        )
-    }
-
-    fillBag() {
-        // 创建包含 1-7 的数组
-        const pieces = [1, 2, 3, 4, 5, 6, 7]
-        // Fisher-Yates 洗牌算法
-        for (let i = pieces.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
-        }
-        this.bag = pieces
+        return this.randomizer.nextPiece()
     }
 
     // 优化后的游戏循环：解耦渲染与逻辑
@@ -374,25 +338,16 @@ export class TetrisEngine {
         const pieceY = this.currentPiece.y
         const pieceMatrix = this.currentPiece.matrix
 
-        let rowCount = 0
-        outer: for (let y = this.board.length - 1; y >= 0; --y) {
-            for (let x = 0; x < this.board[y].length; ++x) {
-                if (this.board[y][x] === 0) {
-                    continue outer
-                }
-            }
-            
-            this.particleSystem.createRowExplosion(y, this.board[y])
-            this.renderer.markDirty()
+        // 1. 委托给 Arena 处理数据清除
+        const { rowCount, clearedRows, isPerfectClear } = this.arena.sweep()
 
-            const row = this.board.splice(y, 1)[0].fill(0)
-            this.board.unshift(row)
-            ++y
-            rowCount++
+        // 2. 处理表现层 (特效)
+        if (clearedRows.length > 0) {
+            clearedRows.forEach(({ index, data }) => {
+                this.particleSystem.createRowExplosion(index, data)
+            })
+            this.renderer.markDirty()
         }
-        
-        // Perfect Clear (全清)
-        const isPerfectClear = this.board.every(row => row.every(cell => cell === 0))
         
         const result = this.scoring.calculate(rowCount, spinLabel, isPerfectClear)
         
@@ -577,35 +532,24 @@ export class TetrisEngine {
     }
 
     merge(arena, player) {
-        const bombs = []
-        let isOffScreen = false
+        // 1. 委托给 Arena 处理数据合并
+        const { bombs, isOffScreen } = this.arena.merge(player)
 
+        // 2. 处理表现层 (锁定特效)
         player.matrix.forEach((row, y) => {
             row.forEach((value, x) => {
                 if (value !== 0) {
                     const boardY = y + player.y
                     const boardX = x + player.x
-
-                    // 严格检查边界，防止数组越界报错
                     if (boardY >= 0 && boardY < ROWS && boardX >= 0 && boardX < COLS) {
-                        arena[boardY][boardX] = value
-                        if (value === BLOCK_TYPES.BOMB) {
-                            bombs.push({x: boardX, y: boardY})
-                        }
-                        
-                        // 添加锁定特效
                         const theme = this.renderer.currentTheme || 'classic'
                         this.particleSystem.addLockEffect(boardX, boardY, theme, getRenderColor(value))
-                    } else if (boardY < 0) {
-                        // 溢出屏幕上方，标记为游戏结束
-                        isOffScreen = true
                     }
                 }
             })
         })
         
         // 优化：使用增量绘制代替全量重绘
-        // 只有当发生消行或炸弹爆炸时（由 arenaSweep 或 triggerExplosion 处理），才需要全量重绘
         this.renderer.drawStaticPiece(player)
         
         if (bombs.length > 0) {
@@ -620,20 +564,15 @@ export class TetrisEngine {
 
     triggerExplosion(bombs) {
         this.sound.explode()
-        bombs.forEach(b => {
-            for (let dy = -1; dy <= 1; dy++) {
-                for (let dx = -1; dx <= 1; dx++) {
-                    const ny = b.y + dy
-                    const nx = b.x + dx
-                    if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS) {
-                        if (this.board[ny][nx] !== 0) {
-                            this.particleSystem.createBlockExplosion(nx, ny, COLORS[this.board[ny][nx]])
-                            this.board[ny][nx] = 0
-                        }
-                    }
-                }
-            }
+        
+        // 1. 委托给 Arena 处理爆炸数据
+        const explodedCells = this.arena.explode(bombs)
+        
+        // 2. 处理表现层 (爆炸特效)
+        explodedCells.forEach(cell => {
+            this.particleSystem.createBlockExplosion(cell.x, cell.y, COLORS[cell.value])
         })
+        
         this.renderer.markDirty()
     }
 
