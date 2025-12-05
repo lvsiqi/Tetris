@@ -35,6 +35,9 @@ export const DAS = 130
 export const ARR = 25
 export const MAX_LOCK_RESETS = 15
 export const MAX_SPEED_LEVEL = 20
+export const GHOST_ALPHA = 0.4
+export const GHOST_HIDE_HEIGHT = 15 // 当堆叠高度超过此值时，隐藏幽灵方块
+export const BOMB_PROBABILITY = 0.03 // 炸弹方块出现的概率
 
 export const SCORING = {
     BASE: [0, 100, 300, 500, 800],

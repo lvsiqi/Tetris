@@ -1,4 +1,4 @@
-import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS } from './constants'
+import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, GHOST_ALPHA, GHOST_HIDE_HEIGHT } from './constants'
 
 export class TetrisRenderer {
     constructor(canvas, nextCanvas, holdCanvas) {
@@ -231,6 +231,9 @@ export class TetrisRenderer {
 
     drawNeonStyle(ctx, matrix, offset, blockSize, filter) {
         ctx.save()
+        // 检测是否为投影 (根据透明度判断)
+        const isGhost = ctx.globalAlpha < 0.9
+
         matrix.forEach((row, y) => {
             row.forEach((value, x) => {
                 if (value !== 0) {
@@ -241,19 +244,22 @@ export class TetrisRenderer {
                     const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
 
                     // 1. 内部填充 (深色半透明，透出背景)
-                    ctx.fillStyle = this.hexToRgba(color, 0.1)
+                    // 投影时让填充更淡
+                    ctx.fillStyle = this.hexToRgba(color, isGhost ? 0.1 : 0.1)
                     ctx.fillRect(px + 2, py + 2, blockSize - 4, blockSize - 4)
 
                     // 2. 强力发光边框
-                    ctx.shadowBlur = 10
+                    // 投影时大幅降低发光强度
+                    ctx.shadowBlur = isGhost ? 5 : 10
                     ctx.shadowColor = color
-                    ctx.strokeStyle = color
-                    ctx.lineWidth = 2
+                    // 关键：投影时降低线条本身的透明度
+                    ctx.strokeStyle = isGhost ? this.hexToRgba(color, 0.6) : color
+                    ctx.lineWidth = isGhost ? 1 : 2
                     ctx.strokeRect(px + 2, py + 2, blockSize - 4, blockSize - 4)
                     
                     // 3. 核心高亮 (增加层次)
                     ctx.shadowBlur = 0
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
+                    ctx.fillStyle = isGhost ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.3)'
                     ctx.fillRect(px + 8, py + 8, blockSize - 16, blockSize - 16)
                 }
             })
@@ -459,6 +465,10 @@ export class TetrisRenderer {
                 if (value !== 0) {
                     if (filter && !filter(value)) return
 
+                    ctx.save() // 隔离状态
+                    // 检测是否为投影
+                    const isGhost = ctx.globalAlpha < 0.9
+
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
                     const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
@@ -476,7 +486,8 @@ export class TetrisRenderer {
                     ctx.stroke()
                     
                     // 发光符文 (简化为几何图形)
-                    ctx.shadowBlur = 5
+                    // 投影时移除发光效果
+                    ctx.shadowBlur = isGhost ? 0 : 5
                     ctx.shadowColor = color
                     ctx.strokeStyle = color
                     ctx.lineWidth = 2
@@ -495,7 +506,7 @@ export class TetrisRenderer {
                     }
                     ctx.stroke()
                     
-                    ctx.shadowBlur = 0 // Reset
+                    ctx.restore() // 恢复状态
                 }
             })
         })
@@ -637,47 +648,59 @@ export class TetrisRenderer {
                 if (value !== 0) {
                     if (filter && !filter(value)) return
 
-                    ctx.save() // 隔离状态，防止渲染污染
+                    ctx.save() // 隔离状态
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    
-                    // 1. 宇宙深空底色 (径向渐变)
                     const cx = px + blockSize/2
                     const cy = py + blockSize/2
+                    const baseAlpha = ctx.globalAlpha // 记录基础透明度(处理幽灵方块)
+                    
+                    // 获取方块颜色
+                    const baseColor = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+
+                    // 1. 宇宙深空底色 (纯黑背景，增强对比度)
+                    ctx.fillStyle = '#000000'
+                    ctx.fillRect(px, py, blockSize, blockSize)
+
+                    // 2. 星云辉光 (使用方块颜色，作为主要识别特征)
                     const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, blockSize)
-                    grad.addColorStop(0, '#2c003e') // Deep Purple
-                    grad.addColorStop(0.8, '#000000') // Black
+                    grad.addColorStop(0, this.hexToRgba(baseColor, 0.8))   // 核心亮
+                    grad.addColorStop(0.5, this.hexToRgba(baseColor, 0.2)) // 扩散光
+                    grad.addColorStop(1, 'rgba(0,0,0,0)')                  // 边缘黑
                     
                     ctx.fillStyle = grad
                     ctx.fillRect(px, py, blockSize, blockSize)
 
-                    // 2. 内部星云/星星 (随机生成)
-                    // 使用坐标作为种子，保证星星位置固定
+                    // 3. 内部恒星 (闪烁效果)
                     const seed = (x * 13 + y * 7)
                     const starCount = 3
                     
-                    ctx.fillStyle = '#fff'
+                    ctx.fillStyle = '#ffffff'
                     for(let i=0; i<starCount; i++) {
                         // 伪随机位置
-                        const sx = px + ((Math.sin(seed + i) + 1) / 2) * (blockSize - 4) + 2
-                        const sy = py + ((Math.cos(seed * i) + 1) / 2) * (blockSize - 4) + 2
-                        const size = ((Math.sin(seed * i * 2) + 1) / 2) * 1.5 + 0.5
+                        const sx = px + ((Math.sin(seed + i * 100) + 1) / 2) * (blockSize - 6) + 3
+                        const sy = py + ((Math.cos(seed * i * 100) + 1) / 2) * (blockSize - 6) + 3
+                        const size = ((Math.sin(seed * i * 2) + 1) / 2) * 1.2 + 0.5
                         
-                        // 闪烁效果
-                        const blink = Math.sin(Date.now() / 300 + seed + i) * 0.3 + 0.7
-                        ctx.globalAlpha = blink
+                        // 闪烁计算
+                        const blink = Math.sin(Date.now() / 200 + seed + i) * 0.4 + 0.6
+                        ctx.globalAlpha = baseAlpha * blink
                         
                         ctx.beginPath()
                         ctx.arc(sx, sy, size, 0, Math.PI*2)
                         ctx.fill()
                     }
-                    // ctx.globalAlpha = 1.0 // 不需要手动重置，restore 会处理
+                    
+                    // 恢复透明度绘制边框
+                    ctx.globalAlpha = baseAlpha
 
-                    // 3. 事件视界边框 (金色光晕)
-                    ctx.strokeStyle = 'rgba(255, 215, 0, 0.3)'
-                    ctx.lineWidth = 1
-                    ctx.strokeRect(px, py, blockSize, blockSize)
+                    // 4. 能量边框 (高亮，增强轮廓)
+                    ctx.shadowBlur = 6
+                    ctx.shadowColor = baseColor
+                    ctx.strokeStyle = this.hexToRgba(baseColor, 0.9)
+                    ctx.lineWidth = 1.5
+                    ctx.strokeRect(px + 1, py + 1, blockSize - 2, blockSize - 2)
                     
                     ctx.restore() // 恢复状态
                 }
@@ -850,8 +873,21 @@ export class TetrisRenderer {
         // 优化：直接使用引擎计算好的 ghostY，避免重复计算
         if (game.ghostY === undefined) return // 安全检查
 
+        // 检查堆叠高度，如果过高则隐藏幽灵方块，避免视觉干扰
+        let stackHeight = 0
+        for (let y = 0; y < ROWS; y++) {
+            // 只要这一行有非0元素（且不是炸弹，炸弹通常也算占位），就算作堆叠高度
+            // 注意：这里简单判断非0，如果炸弹(8)也算高度的话。通常炸弹也是障碍物。
+            if (game.board[y].some(val => val !== 0)) {
+                stackHeight = ROWS - y
+                break
+            }
+        }
+        
+        if (stackHeight > GHOST_HIDE_HEIGHT) return
+
         this.ctx.save()
-        this.ctx.globalAlpha = 0.4
+        this.ctx.globalAlpha = GHOST_ALPHA
         this.drawMatrix(this.ctx, game.currentPiece.matrix, { x: game.currentPiece.x, y: game.ghostY })
         this.ctx.restore()
     }

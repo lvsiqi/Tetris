@@ -4,7 +4,8 @@ import { TetrisRenderer } from './TetrisRenderer'
 import { THEME_THRESHOLDS } from './gameConfig'
 import { 
     COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, KICKS_180, COLORS,
-    LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, SCORING, MAX_SPEED_LEVEL
+    LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, SCORING, MAX_SPEED_LEVEL,
+    BOMB_PROBABILITY
 } from './constants'
 
 // 优化：使用 Class 定义 Piece，利用 V8 Hidden Class 优化属性访问
@@ -110,7 +111,12 @@ export class TetrisEngine {
             .find(t => this.score >= t.score)
             ?.theme || 'classic'
             
-        this.renderer.setTheme(targetTheme)
+        if (this.renderer.currentTheme !== targetTheme) {
+            this.renderer.setTheme(targetTheme)
+            // 主题改变时，强制重绘预览和暂存区，确保样式同步
+            this.nextDirty = true
+            this.holdDirty = true
+        }
     }
 
     toggleThemeLock() {
@@ -182,7 +188,7 @@ export class TetrisEngine {
 
     createPiece() {
         // 5% 概率生成炸弹方块 (独立于 7-Bag 机制)
-        if (Math.random() < 0.05) {
+        if (Math.random() < BOMB_PROBABILITY) {
             return new Piece(
                 8,
                 [[8]],
