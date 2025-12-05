@@ -28,12 +28,12 @@ export const SHAPES = [
 ]
 
 // Game Configuration
-export const LOCK_DELAY_MS = 500
+export const LOCK_DELAY_MS = 300
 export const DEFAULT_DROP_INTERVAL = 1000
 export const FPS = 60
 export const DAS = 130
 export const ARR = 25
-export const MAX_LOCK_RESETS = 15
+export const MAX_LOCK_RESETS = 10
 export const MAX_SPEED_LEVEL = 20
 export const GHOST_ALPHA = 0.4
 export const GHOST_HIDE_HEIGHT = 15 // 当堆叠高度超过此值时，隐藏幽灵方块
