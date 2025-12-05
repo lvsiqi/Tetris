@@ -300,8 +300,8 @@ const {
 const centerBtnTimer = ref(null)
 
 const handleCenterTouchStart = (event) => {
-  // 阻止默认行为，防止触发点击
-  // if (event && event.cancelable) event.preventDefault() 
+  // 阻止默认行为，防止触发点击和模拟的鼠标事件
+  if (event && event.cancelable) event.preventDefault() 
   
   if (centerBtnTimer.value) clearTimeout(centerBtnTimer.value)
   
