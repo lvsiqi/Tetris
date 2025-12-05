@@ -188,7 +188,7 @@ export class TetrisEngine {
     }
 
     createPiece() {
-        // 5% 概率生成炸弹方块 (独立于 7-Bag 机制)
+        // 一定概率生成炸弹方块 (独立于 7-Bag 机制)
         if (Math.random() < BOMB_PROBABILITY) {
             return new Piece(
                 BLOCK_TYPES.BOMB,
