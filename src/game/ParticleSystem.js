@@ -33,13 +33,14 @@ export class ParticleSystem {
         this.shockwaves = []
         this.lockEffects = []
         
+        this.MAX_ACTIVE_PARTICLES = 600 // 限制最大活跃粒子数
+
         // 粒子对象池
+        // 修复：池大小应与最大活跃粒子数一致，避免频繁创建销毁
         this.particlePool = new ParticlePool(() => ({
             x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '#fff', size: 0, active: false
-        }))
+        }), this.MAX_ACTIVE_PARTICLES)
         
-        this.MAX_ACTIVE_PARTICLES = 800 // 限制最大活跃粒子数
-
         this.initLockStrategies()
     }
     

@@ -212,7 +212,10 @@ export class TetrisEngine {
 
         const deltaTime = time - this.lastTime
         this.lastTime = time
-        this.accumulator += deltaTime
+        
+        // 修复 Accumulator 溢出：限制单帧最大时间，防止"死亡螺旋"
+        // 如果切后台或卡顿导致 deltaTime 过大，只计算最近的 100ms
+        this.accumulator += Math.min(deltaTime, 100)
 
         // 固定步长更新逻辑
         while (this.accumulator >= this.timeStep) {
