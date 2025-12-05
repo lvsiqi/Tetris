@@ -140,7 +140,7 @@
         @touchcancel="handleTouchEnd('hold', $event)"
       >⇄</button>
 
-      <div class="d-pad">
+      <div class="d-pad" :class="{ 'hardcore-mode': isHardcoreMode }">
         <button class="btn-control rotate-ccw" 
           :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotateCCW'] }"
           @touchstart="handleTouchStart('rotateCCW', null, $event)" 
@@ -204,7 +204,7 @@
           @mouseup="handleCenterTouchEnd"
           @mouseleave="handleCenterTouchEnd"
         >
-          <span class="switch-icon">{{ isHardcoreMode ? '×' : '⚙' }}</span>
+          <span class="switch-icon">▢</span>
         </button>
       </div>
 
