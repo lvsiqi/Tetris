@@ -1,4 +1,5 @@
-import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, GHOST_ALPHA, GHOST_HIDE_HEIGHT, BLOCK_TYPES } from './constants'
+import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, BLOCK_TYPES } from './constants'
+import { GHOST_ALPHA, GHOST_HIDE_HEIGHT } from './config'
 import { isDynamic, getRenderColor } from './BlockBehavior'
 
 export class TetrisRenderer {

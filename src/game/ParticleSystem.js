@@ -37,8 +37,21 @@ export class ParticleSystem {
         this.particlePool = new ParticlePool(() => ({
             x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '#fff', size: 0, active: false
         }))
+        
+        this.MAX_ACTIVE_PARTICLES = 800 // 限制最大活跃粒子数
 
         this.initLockStrategies()
+    }
+    
+    addParticle(p) {
+        if (this.particles.length >= this.MAX_ACTIVE_PARTICLES) {
+            // 移除最旧的粒子以腾出空间
+            const oldP = this.particles.shift()
+            if (oldP) {
+                this.particlePool.release(oldP)
+            }
+        }
+        this.particles.push(p)
     }
 
     initLockStrategies() {
@@ -85,7 +98,7 @@ export class ParticleSystem {
             p.size = Math.random() * 6 + 3
             p.type = 'normal' // 重置类型
             
-            this.particles.push(p)
+            this.addParticle(p)
         }
         
         // 冲击波
@@ -130,7 +143,7 @@ export class ParticleSystem {
             
             p.type = 'confetti' // 标记类型
             
-            this.particles.push(p)
+            this.addParticle(p)
         }
     }
 
@@ -168,7 +181,7 @@ export class ParticleSystem {
                         p.size = Math.random() * 4 + 2;
                         p.type = 'trail'; 
                         
-                        this.particles.push(p);
+                        this.addParticle(p);
                     }
                 }
             });
@@ -194,7 +207,7 @@ export class ParticleSystem {
                 p.size = Math.random() * 5 + 2
                 p.type = 'normal' // 重置类型
                 
-                this.particles.push(p)
+                this.addParticle(p)
             }
         }
         
