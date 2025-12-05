@@ -713,7 +713,7 @@
         font-family: inherit;
     }
 
-    /* Directional Keys - Tech Blocks */
+    /* Directional Keys - Tech Blocks (Refined 3D Chamfered) */
     .d-pad .btn-control.up,
     .d-pad .btn-control.down,
     .d-pad .btn-control.left,
@@ -721,26 +721,77 @@
         width: 58px;
         height: 58px;
         font-size: 24px;
-        border-radius: 4px;
-        background: linear-gradient(180deg, #444, #2a2a2a);
-        border: 1px solid #555;
-        border-bottom: 4px solid #1a1a1a; /* Physical 3D effect */
-        box-shadow: 0 4px 6px rgba(0,0,0,0.4);
-        color: rgba(255,255,255,0.7);
+        background: transparent; /* Remove default bg */
+        border: none; /* Remove default border */
+        border-radius: 0; /* Remove radius for chamfer look */
+        box-shadow: none; /* Remove default shadow */
+        color: rgba(255,255,255,0.8);
         z-index: 2;
+        clip-path: none; /* Ensure container isn't clipped */
+        filter: drop-shadow(0 4px 4px rgba(0,0,0,0.5)); /* External shadow via filter */
+    }
+
+    /* Layer 1: The Base (Thickness) - Chamfered */
+    .d-pad .btn-control.up::before,
+    .d-pad .btn-control.down::before,
+    .d-pad .btn-control.left::before,
+    .d-pad .btn-control.right::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 4px; /* Shifted down for thickness */
+        bottom: -4px;
+        background: #111;
+        /* 8px Chamfer */
+        clip-path: polygon(
+            8px 0, 100% 0, 
+            100% calc(100% - 8px), calc(100% - 8px) 100%, 
+            0 100%, 0 8px
+        );
+        z-index: -2;
+    }
+
+    /* Layer 2: The Top Face - Chamfered */
+    .d-pad .btn-control.up::after,
+    .d-pad .btn-control.down::after,
+    .d-pad .btn-control.left::after,
+    .d-pad .btn-control.right::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        /* Metallic Gradient */
+        background: linear-gradient(135deg, #4a4a4a, #333 50%, #222);
+        /* 8px Chamfer */
+        clip-path: polygon(
+            8px 0, 100% 0, 
+            100% calc(100% - 8px), calc(100% - 8px) 100%, 
+            0 100%, 0 8px
+        );
+        z-index: -1;
+        /* Inner highlight simulation via gradient */
     }
     
-    /* Active State */
+    /* Active State for Direction Keys */
     .d-pad .btn-control.up:active, .d-pad .btn-control.up.active,
     .d-pad .btn-control.down:active, .d-pad .btn-control.down.active,
     .d-pad .btn-control.left:active, .d-pad .btn-control.left.active,
     .d-pad .btn-control.right:active, .d-pad .btn-control.right.active {
-        transform: translateY(3px);
-        border-bottom: 1px solid #1a1a1a;
-        background: linear-gradient(180deg, #2a2a2a, #111);
-        color: var(--accent-color);
-        border-color: var(--accent-color);
-        box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+        transform: translateY(4px); /* Physical press */
+        filter: drop-shadow(0 0 5px var(--accent-color)); /* Glow */
+        color: #fff;
+        background: transparent;
+        border: none;
+    }
+
+    /* Active: Darken the face & Add Glow Border Effect */
+    .d-pad .btn-control.up:active::after, .d-pad .btn-control.up.active::after,
+    .d-pad .btn-control.down:active::after, .d-pad .btn-control.down.active::after,
+    .d-pad .btn-control.left:active::after, .d-pad .btn-control.left.active::after,
+    .d-pad .btn-control.right:active::after, .d-pad .btn-control.right.active::after {
+        background: linear-gradient(135deg, #222, #111);
+        /* Simulate glowing border by using a smaller clip-path or just background change */
+        /* For simplicity, we just darken the face and let the text/filter glow */
     }
 
     /* Rotation Buttons - Hexagonal Tech (3D Layered) */
@@ -781,10 +832,9 @@
         position: absolute;
         inset: 0;
         clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-        background: linear-gradient(135deg, #4a4a4a, #2a2a2a);
+        /* Match Direction Keys Gradient */
+        background: linear-gradient(135deg, #4a4a4a, #333 50%, #222);
         z-index: -1;
-        /* Inner highlight for 3D edge */
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.3); 
     }
     
     /* Specific Colors for Icons */
@@ -990,6 +1040,17 @@
         /* Reset 3D effects */
         border-bottom: none;
         transform: scale(0.96); /* Create gaps between buttons */
+        
+        /* 关键修复：隐藏硬核模式的伪元素 */
+        filter: none;
+    }
+    
+    .d-pad:not(.hardcore-mode) .btn-control.up::before, .d-pad:not(.hardcore-mode) .btn-control.up::after,
+    .d-pad:not(.hardcore-mode) .btn-control.down::before, .d-pad:not(.hardcore-mode) .btn-control.down::after,
+    .d-pad:not(.hardcore-mode) .btn-control.left::before, .d-pad:not(.hardcore-mode) .btn-control.left::after,
+    .d-pad:not(.hardcore-mode) .btn-control.right::before, .d-pad:not(.hardcore-mode) .btn-control.right::after {
+        display: none;
+        content: none;
     }
 
     /* 2. Define shapes using clip-path (Simulate Sectors) */
