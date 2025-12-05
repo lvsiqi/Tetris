@@ -595,8 +595,9 @@
         display: flex;
         flex: 0 0 auto;
         flex-direction: row;
-        justify-content: space-between;
-        align-items: flex-end; /* 改为底部对齐，让按键贴底 */
+        justify-content: center; /* Center everything */
+        align-items: center; /* Center vertically */
+        gap: 15px; /* Space between brackets and d-pad */
         width: 100%;
         max-width: 100%;
         /* 增加底部安全区适配，防止按钮太靠下 */
@@ -645,6 +646,7 @@
         height: 180px;
         transform: scale(0.9); /* 整体缩放以适应小屏 */
         transform-origin: center; /* 改为居中缩放，视觉上会垂直居中 */
+        flex-shrink: 0;
     }
 
     /* Center Switch - Reactor Core */
@@ -804,97 +806,95 @@
     /* Active: Darken the face */
     .d-pad .btn-control.rotate-ccw:active::after { background: linear-gradient(135deg, #330000, #1a0000); }
     .d-pad .btn-control.rotate-cw:active::after { background: linear-gradient(135deg, #003333, #001a1a); }
-    /* Action Pad */
-    .action-pad {
+
+    /* Bracket Buttons (Hold & Hard Drop) */
+    .bracket-btn {
+        position: relative;
+        width: 45px;
+        height: 140px; /* Match approx height of d-pad interaction area */
+        background: linear-gradient(180deg, #333, #222);
+        border: 1px solid #444;
         display: flex;
-        flex-direction: column;
         justify-content: center;
         align-items: center;
-        width: 90px;
-        height: 130px;
-        padding: 0;
-        gap: 10px;
-        transform: scale(0.9); /* 整体缩放 */
-        transform-origin: center; /* 改为中间对齐缩放，配合 margin-bottom 保持与十字键中心对齐 */
-        margin-bottom: 25px; /* 向上移动以对齐十字键 */
+        font-size: 24px;
+        color: #aaa;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        transition: all 0.1s;
+        z-index: 10;
+        flex-shrink: 0;
     }
 
-    /* Hold & Drop - Chamfered Tech Buttons */
-    .btn-control.hold,
-    .btn-control.hard-drop {
-        position: static;
-        width: 70px;
-        height: 60px;
-        font-size: 24px;
-        /* Chamfered corners */
-        clip-path: polygon(
-            10px 0, 100% 0, 
-            100% calc(100% - 10px), calc(100% - 10px) 100%, 
-            0 100%, 0 10px
-        );
-        background: #333; /* Fallback */
-        border: none;
-        filter: drop-shadow(0 4px 0 #000);
-        margin-bottom: 0;
-        display: flex;
-        justify-content: center;
-        align-items: center;
+    .bracket-btn.left-bracket {
+        border-radius: 30px 8px 8px 30px; /* Curved left side */
+        margin-right: -5px; /* Pull closer */
+        border-right: 2px solid #111;
     }
-    
-    /* Inner styling */
-    .btn-control.hold::after,
-    .btn-control.hard-drop::after {
+
+    .bracket-btn.right-bracket {
+        border-radius: 8px 30px 30px 8px; /* Curved right side */
+        margin-left: -5px;
+        border-left: 2px solid #111;
+    }
+
+    /* Inner styling for depth */
+    .bracket-btn::after {
         content: '';
         position: absolute;
         inset: 0;
-        background: linear-gradient(180deg, #3a3a3a, #222);
-        z-index: -1;
-    }
-    
-    /* Colored Indicators */
-    .btn-control.hold { color: #ffaa00; }
-    .btn-control.hard-drop { color: #00ffff; }
-    
-    .btn-control.hold::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: 4px;
-        background: #ffaa00;
-        box-shadow: 0 0 5px #ffaa00;
-        z-index: 1;
-    }
-    
-    .btn-control.hard-drop::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: 4px;
-        background: #00ffff;
-        box-shadow: 0 0 5px #00ffff;
-        z-index: 1;
+        background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent);
+        border-radius: inherit;
+        pointer-events: none;
     }
 
-    .btn-control.hold:active, .btn-control.hold.active {
-        transform: translateY(4px);
-        /* Double drop-shadow for intense glow */
-        filter: drop-shadow(0 0 5px #ffaa00) drop-shadow(0 0 15px #ffaa00);
-        text-shadow: 0 0 10px #fff, 0 0 20px #ffaa00;
+    /* Specific colors */
+    .bracket-btn.hold { color: #ffaa00; text-shadow: 0 0 5px rgba(255, 170, 0, 0.5); }
+    .bracket-btn.hard-drop { color: #00ffff; text-shadow: 0 0 5px rgba(0, 255, 255, 0.5); }
+
+    /* Side Glow Indicators */
+    .bracket-btn.hold::before {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 20%;
+        bottom: 20%;
+        width: 3px;
+        background: #ffaa00;
+        box-shadow: 0 0 8px #ffaa00;
+        border-radius: 2px;
+        opacity: 0.6;
+    }
+
+    .bracket-btn.hard-drop::before {
+        content: '';
+        position: absolute;
+        right: 4px;
+        top: 20%;
+        bottom: 20%;
+        width: 3px;
+        background: #00ffff;
+        box-shadow: 0 0 8px #00ffff;
+        border-radius: 2px;
+        opacity: 0.6;
+    }
+
+    /* Active states */
+    .bracket-btn:active, .bracket-btn.active {
+        background: linear-gradient(180deg, #222, #111);
+        transform: scale(0.95);
     }
     
-    .btn-control.hard-drop:active, .btn-control.hard-drop.active {
-        transform: translateY(4px);
-        /* Double drop-shadow for intense glow */
-        filter: drop-shadow(0 0 5px #00ffff) drop-shadow(0 0 15px #00ffff);
-        text-shadow: 0 0 10px #fff, 0 0 20px #00ffff;
+    .bracket-btn.hold:active, .bracket-btn.hold.active {
+        box-shadow: 0 0 15px rgba(255, 170, 0, 0.3);
+        border-color: #ffaa00;
+        color: #fff;
     }
-    
-    .btn-control.hold:active::after { background: #221100; }
-    .btn-control.hard-drop:active::after { background: #002222; }
+
+    .bracket-btn.hard-drop:active, .bracket-btn.hard-drop.active {
+        box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+        border-color: #00ffff;
+        color: #fff;
+    }
 
     /* Positioning for D-Pad (Keep same logic) */
     .btn-control.rotate-ccw { top: 6px; left: 6px; }

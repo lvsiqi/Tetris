@@ -132,6 +132,14 @@
 
     <!-- 移动端控制器 -->
     <div class="mobile-controls">
+      <!-- 左侧暂存按钮 -->
+      <button class="btn-control hold bracket-btn left-bracket" 
+        :class="{ 'active': activeButtons['hold'] }"
+        @touchstart="handleTouchStart('hold', null, $event)" 
+        @touchend="handleTouchEnd('hold', $event)"
+        @touchcancel="handleTouchEnd('hold', $event)"
+      >⇄</button>
+
       <div class="d-pad">
         <button class="btn-control rotate-ccw" 
           :class="{ 'hidden': !isHardcoreMode, 'active': activeButtons['rotateCCW'] }"
@@ -199,20 +207,14 @@
           <span class="switch-icon">{{ isHardcoreMode ? '×' : '⚙' }}</span>
         </button>
       </div>
-      <div class="action-pad">
-        <button class="btn-control hold" 
-          :class="{ 'active': activeButtons['hold'] }"
-          @touchstart="handleTouchStart('hold', null, $event)" 
-          @touchend="handleTouchEnd('hold', $event)"
-          @touchcancel="handleTouchEnd('hold', $event)"
-        >⇄</button>
-        <button class="btn-control hard-drop" 
-          :class="{ 'active': activeButtons['hardDrop'] }"
-          @touchstart="handleTouchStart('hardDrop', null, $event)" 
-          @touchend="handleTouchEnd('hardDrop', $event)"
-          @touchcancel="handleTouchEnd('hardDrop', $event)"
-        >⤓</button>
-      </div>
+
+      <!-- 右侧硬降按钮 -->
+      <button class="btn-control hard-drop bracket-btn right-bracket" 
+        :class="{ 'active': activeButtons['hardDrop'] }"
+        @touchstart="handleTouchStart('hardDrop', null, $event)" 
+        @touchend="handleTouchEnd('hardDrop', $event)"
+        @touchcancel="handleTouchEnd('hardDrop', $event)"
+      >⤓</button>
     </div>
   </div>
 </template>

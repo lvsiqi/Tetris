@@ -1,4 +1,5 @@
-import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, GHOST_ALPHA, GHOST_HIDE_HEIGHT } from './constants'
+import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, GHOST_ALPHA, GHOST_HIDE_HEIGHT, BLOCK_TYPES } from './constants'
+import { isDynamic, getRenderColor } from './BlockBehavior'
 
 export class TetrisRenderer {
     constructor(canvas, nextCanvas, holdCanvas) {
@@ -94,7 +95,7 @@ export class TetrisRenderer {
         if (this.bombLocations.length > 0) {
             this.bombLocations.forEach(bomb => {
                 // Re-verify bomb is still there (safety check)
-                if (game.board[bomb.y] && game.board[bomb.y][bomb.x] === 8) {
+                if (game.board[bomb.y] && isDynamic(game.board[bomb.y][bomb.x])) {
                     // Draw single bomb
                     // We can reuse drawMatrix logic but for single cell
                     // Or just call strategy directly if we want to be super fast
@@ -124,7 +125,7 @@ export class TetrisRenderer {
                     // Actually, let's just use a shared static 1x1 matrix for bombs.
                     
                     // Reuse a static 1x1 matrix to avoid GC
-                    if (!this._bombMatrix) this._bombMatrix = [[8]];
+                    if (!this._bombMatrix) this._bombMatrix = [[BLOCK_TYPES.BOMB]];
                     this.drawMatrix(this.ctx, this._bombMatrix, {x: bomb.x, y: bomb.y});
                 }
             });
@@ -145,7 +146,7 @@ export class TetrisRenderer {
         }
 
         // 6. 绘制预览和暂存 (仅当需要时重绘，或者包含炸弹时需要持续重绘以显示闪烁动画)
-        const hasBomb = (piece) => piece && piece.matrix && piece.matrix.some(row => row.some(val => val === 8));
+        const hasBomb = (piece) => piece && piece.matrix && piece.matrix.some(row => row.some(val => isDynamic(val)));
 
         if (game.nextDirty || hasBomb(game.nextPiece)) {
             this.drawNextPiece(game.nextPiece)
@@ -173,13 +174,13 @@ export class TetrisRenderer {
         
         for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
-                if (board[y][x] === 8) {
+                if (isDynamic(board[y][x])) {
                     this.bombLocations.push({x, y});
                 }
             }
         }
         
-        this.drawMatrix(this.staticCtx, board, { x: 0, y: 0 }, BLOCK_SIZE, (val) => val !== 8)
+        this.drawMatrix(this.staticCtx, board, { x: 0, y: 0 }, BLOCK_SIZE, (val) => !isDynamic(val))
     }
 
     // 增量绘制：仅将新锁定的方块绘制到静态层，避免全量重绘
@@ -187,7 +188,7 @@ export class TetrisRenderer {
         // Update bomb cache incrementally
         piece.matrix.forEach((row, py) => {
             row.forEach((val, px) => {
-                if (val === 8) {
+                if (isDynamic(val)) {
                     this.bombLocations.push({
                         x: piece.x + px,
                         y: piece.y + py
@@ -196,7 +197,7 @@ export class TetrisRenderer {
             });
         });
         
-        this.drawMatrix(this.staticCtx, piece.matrix, { x: piece.x, y: piece.y }, BLOCK_SIZE, (val) => val !== 8)
+        this.drawMatrix(this.staticCtx, piece.matrix, { x: piece.x, y: piece.y }, BLOCK_SIZE, (val) => !isDynamic(val))
     }
 
     drawMatrix(ctx, matrix, offset, blockSize = BLOCK_SIZE, filter = null) {
@@ -224,14 +225,7 @@ export class TetrisRenderer {
                     strokePath.rect(px, py, blockSize, blockSize)
 
                     // 2. 收集填充路径 (按颜色分组)
-                    let color
-                    if (value === 8) {
-                        // 炸弹特殊处理：动态颜色
-                        const time = Date.now()
-                        color = (Math.floor(time / 150) % 2 === 0) ? '#ffffff' : COLORS[value]
-                    } else {
-                        color = COLORS[value] || '#ffffff'
-                    }
+                    let color = getRenderColor(value)
 
                     if (!batches[color]) {
                         batches[color] = new Path2D()
@@ -262,13 +256,7 @@ export class TetrisRenderer {
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
                     
-                    let color
-                    if (value === 8) {
-                        const time = Date.now()
-                        color = (Math.floor(time / 150) % 2 === 0) ? '#ffffff' : COLORS[value]
-                    } else {
-                        color = COLORS[value] || '#ffffff'
-                    }
+                    let color = getRenderColor(value)
 
                     // 1. 绘制圆角底色 (半透明)
                     ctx.fillStyle = this.hexToRgba(color, 0.85)
@@ -309,7 +297,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     // 1. 内部填充 (深色半透明，透出背景)
                     // 投影时让填充更淡
@@ -343,7 +331,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     // 极简折纸：对角线分割
                     
@@ -383,7 +371,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     // 4x4 像素点阵
                     const pixelSize = blockSize / 4
@@ -414,20 +402,28 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
+                    const color = getRenderColor(value)
                     
                     // 蓝晒底色
-                    ctx.fillStyle = 'rgba(0, 49, 83, 0.9)' // Prussian Blue
-                    ctx.fillRect(px, py, blockSize, blockSize)
+                    // 如果是炸弹闪烁状态(白色)，则使用反色背景
+                    if (color === '#ffffff') {
+                        ctx.fillStyle = '#ffffff'
+                        ctx.fillRect(px, py, blockSize, blockSize)
+                        ctx.strokeStyle = '#003153' // 反色线条
+                    } else {
+                        ctx.fillStyle = 'rgba(0, 49, 83, 0.9)' // Prussian Blue
+                        ctx.fillRect(px, py, blockSize, blockSize)
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
+                    }
                     
-                    // 白色虚线边框
-                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
+                    // 边框
                     ctx.lineWidth = 1.5
                     ctx.setLineDash([3, 2])
                     ctx.strokeRect(px + 2, py + 2, blockSize - 4, blockSize - 4)
                     ctx.setLineDash([]) // Reset
                     
                     // 内部辅助线 (对角线)
-                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'
+                    ctx.strokeStyle = (color === '#ffffff') ? 'rgba(0, 49, 83, 0.3)' : 'rgba(255, 255, 255, 0.3)'
                     ctx.lineWidth = 1
                     ctx.beginPath()
                     ctx.moveTo(px, py); ctx.lineTo(px + blockSize, py + blockSize)
@@ -435,7 +431,7 @@ export class TetrisRenderer {
                     ctx.stroke()
                     
                     // 测量标注点
-                    ctx.fillStyle = '#fff'
+                    ctx.fillStyle = (color === '#ffffff') ? '#003153' : '#fff'
                     ctx.fillRect(px + blockSize/2 - 1, py + blockSize/2 - 1, 2, 2)
                 }
             })
@@ -450,7 +446,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     const cx = px + blockSize / 2
                     const cy = py + blockSize / 2
@@ -491,18 +487,31 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
+                    const color = getRenderColor(value)
                     
                     // 金属底色 (古铜色渐变)
-                    const grad = ctx.createLinearGradient(px, py, px + blockSize, py + blockSize)
-                    grad.addColorStop(0, '#cd7f32') // Bronze
-                    grad.addColorStop(0.5, '#b87333') // Copper
-                    grad.addColorStop(1, '#8b4513') // SaddleBrown
-                    
-                    ctx.fillStyle = grad
-                    ctx.fillRect(px, py, blockSize, blockSize)
+                    // 如果是炸弹闪烁状态(白色)，则显示为高亮白热金属
+                    if (color === '#ffffff') {
+                        ctx.fillStyle = '#ffffff'
+                        ctx.fillRect(px, py, blockSize, blockSize)
+                        
+                        // 内部发光核心
+                        const grad = ctx.createRadialGradient(px + blockSize/2, py + blockSize/2, 0, px + blockSize/2, py + blockSize/2, blockSize/2)
+                        grad.addColorStop(0, '#fff')
+                        grad.addColorStop(1, '#ffaa00')
+                        ctx.fillStyle = grad
+                        ctx.fillRect(px, py, blockSize, blockSize)
+                    } else {
+                        const grad = ctx.createLinearGradient(px, py, px + blockSize, py + blockSize)
+                        grad.addColorStop(0, '#cd7f32') // Bronze
+                        grad.addColorStop(0.5, '#b87333') // Copper
+                        grad.addColorStop(1, '#8b4513') // SaddleBrown
+                        ctx.fillStyle = grad
+                        ctx.fillRect(px, py, blockSize, blockSize)
+                    }
                     
                     // 内部齿轮纹理 (简化为同心圆环)
-                    ctx.strokeStyle = 'rgba(0,0,0,0.3)'
+                    ctx.strokeStyle = (color === '#ffffff') ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)'
                     ctx.lineWidth = 2
                     ctx.beginPath()
                     ctx.arc(px + blockSize/2, py + blockSize/2, blockSize/3, 0, Math.PI*2)
@@ -539,7 +548,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     // 岩石底色
                     ctx.fillStyle = '#4a4a4a'
@@ -588,7 +597,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     // 粉笔线条：稍微抖动
                     ctx.strokeStyle = color
@@ -668,7 +677,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     // 优化：增强辨识度
                     // 1. 背景填充
@@ -725,7 +734,7 @@ export class TetrisRenderer {
                     const baseAlpha = ctx.globalAlpha // 记录基础透明度(处理幽灵方块)
                     
                     // 获取方块颜色
-                    const baseColor = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const baseColor = getRenderColor(value)
 
                     // 1. 宇宙深空底色 (纯黑背景，增强对比度)
                     ctx.fillStyle = '#000000'
@@ -784,7 +793,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     // 1. RGB 分离 (色差残影)
                     ctx.globalCompositeOperation = 'screen'
@@ -827,7 +836,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     const cx = px + blockSize / 2
                     const cy = py + blockSize / 2
@@ -865,7 +874,7 @@ export class TetrisRenderer {
 
                     const px = (x + offset.x) * blockSize
                     const py = (y + offset.y) * blockSize
-                    const color = (value === 8 && Math.floor(Date.now() / 150) % 2 === 0) ? '#ffffff' : (COLORS[value] || '#ffffff')
+                    const color = getRenderColor(value)
 
                     // 1. 底色
                     ctx.fillStyle = this.hexToRgba(color, 0.3)

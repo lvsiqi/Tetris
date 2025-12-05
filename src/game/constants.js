@@ -3,6 +3,18 @@ export const ROWS = 20
 export const BLOCK_SIZE = 30
 export const NEXT_BLOCK_SIZE = 25
 
+export const BLOCK_TYPES = {
+    EMPTY: 0,
+    I: 1,
+    J: 2,
+    L: 3,
+    O: 4,
+    S: 5,
+    T: 6,
+    Z: 7,
+    BOMB: 8
+}
+
 export const COLORS = [
     null,
     '#00f0f0', // I - Cyan

@@ -1,4 +1,5 @@
 import { BLOCK_SIZE, COLORS, COLS, ROWS } from './constants'
+import { getRenderColor } from './BlockBehavior'
 
 class ParticlePool {
     constructor(createFn, maxSize = 500) {
@@ -141,7 +142,7 @@ export class ParticleSystem {
         matrix.forEach((row, py) => {
             row.forEach((value, px) => {
                 if (value !== 0) {
-                    const color = COLORS[value];
+                    const color = getRenderColor(value);
                     const worldX = (pieceX + px) * BLOCK_SIZE;
                     
                     // 在路径上生成粒子

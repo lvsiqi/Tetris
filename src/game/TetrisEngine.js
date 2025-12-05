@@ -5,8 +5,9 @@ import { THEME_THRESHOLDS } from './gameConfig'
 import { 
     COLS, ROWS, SHAPES, JLSTZ_KICKS, I_KICKS, KICKS_180, COLORS,
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, SCORING, MAX_SPEED_LEVEL,
-    BOMB_PROBABILITY
+    BOMB_PROBABILITY, BLOCK_TYPES
 } from './constants'
+import { getRenderColor } from './BlockBehavior'
 
 // 优化：使用 Class 定义 Piece，利用 V8 Hidden Class 优化属性访问
 class Piece {
@@ -190,8 +191,8 @@ export class TetrisEngine {
         // 5% 概率生成炸弹方块 (独立于 7-Bag 机制)
         if (Math.random() < BOMB_PROBABILITY) {
             return new Piece(
-                8,
-                [[8]],
+                BLOCK_TYPES.BOMB,
+                [[BLOCK_TYPES.BOMB]],
                 Math.floor(COLS / 2),
                 0
             )
@@ -810,13 +811,13 @@ export class TetrisEngine {
                     // 严格检查边界，防止数组越界报错
                     if (boardY >= 0 && boardY < ROWS && boardX >= 0 && boardX < COLS) {
                         arena[boardY][boardX] = value
-                        if (value === 8) {
+                        if (value === BLOCK_TYPES.BOMB) {
                             bombs.push({x: boardX, y: boardY})
                         }
                         
                         // 添加锁定特效
                         const theme = this.renderer.currentTheme || 'classic'
-                        this.particleSystem.addLockEffect(boardX, boardY, theme, COLORS[value])
+                        this.particleSystem.addLockEffect(boardX, boardY, theme, getRenderColor(value))
                     } else if (boardY < 0) {
                         // 溢出屏幕上方，标记为游戏结束
                         isOffScreen = true
