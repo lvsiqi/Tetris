@@ -681,20 +681,17 @@
     }
 
     .switch-icon {
-        font-size: 12px; /* 缩小一倍 (24px -> 12px) */
-        color: #888;
-        text-shadow: 0 1px 0 rgba(0,0,0,0.5);
-        transition: all 0.3s;
-        line-height: 1;
         display: block;
-        margin-top: 0;
-        font-weight: 100;
-        transform: scale(1.2); /* 保持轻微缩放以维持形状比例 */
-        border: 1.5px solid #888; /* 使用边框代替字符，画一个真正的圆角矩形 */
-        width: 14px;
-        height: 14px;
+        width: 16px;
+        height: 16px;
+        border: 1.5px solid #888;
         border-radius: 4px;
-        color: transparent; /* 隐藏字符本身 */
+        transition: all 0.3s;
+        
+        /* 隐藏内部文字，防止重影 */
+        font-size: 0;
+        color: transparent;
+        text-shadow: none;
     }
     
     .d-pad .btn-control.center-switch:active .switch-icon {
