@@ -24,7 +24,7 @@ export const SCORE_MILESTONES = [
 ]
 
 export const THEME_THRESHOLDS = [
-    { score: 0, theme: 'origami' }, // 基础样式classic
+    { score: 0, theme: 'classic' }, // 基础样式classic
     { score: 100, theme: 'pixel' },      // 复古像素
     { score: 500, theme: 'glitch' },  // 信号故障
     { score: 1000, theme: 'origami' },   // 极简折纸

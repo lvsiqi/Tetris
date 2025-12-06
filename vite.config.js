@@ -30,26 +30,7 @@ export default defineConfig({
         unicodeEscapeSequence: false
       }
     }),
-    // 2. 高性能混淆：用于游戏核心逻辑
-    obfuscator({
-      include: ['src/game/TetrisEngine.js'],
-      options: {
-        compact: true,
-        controlFlowFlattening: false,
-        deadCodeInjection: false,
-        debugProtection: false,
-        disableConsoleOutput: true,
-        identifierNamesGenerator: 'mangled',
-        log: false,
-        renameGlobals: false,
-        rotateStringArray: true,
-        selfDefending: false,
-        stringArray: true,
-        stringArrayEncoding: [],
-        stringArrayThreshold: 0.3,
-        unicodeEscapeSequence: false
-      }
-    })
+
   ],
   base: './', // 使得打包后的路径为相对路径，方便直接打开
   build: {
