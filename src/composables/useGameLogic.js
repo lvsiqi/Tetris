@@ -72,6 +72,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       },
       onGameOver: (final) => {
         leaderboardState.handleGameOver(final)
+        gameState.startBtnText.value = '重新开始'
+        gameState.isPaused.value = false
       },
       onThemeLockChange: (locked) => {
         gameState.showEncouragementText(locked ? '特效已锁定' : '特效已解锁', 1)

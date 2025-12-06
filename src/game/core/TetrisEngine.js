@@ -19,16 +19,16 @@ import { Randomizer } from '../utils/Randomizer'
 import { Arena } from '../models/Arena'
 
 export class TetrisEngine {
-    constructor(canvas, nextCanvas, holdCanvas, callbacks = {}) {
-        this.renderer = new TetrisRenderer(canvas, nextCanvas, holdCanvas)
-        this.particleSystem = new ParticleSystem()
-        this.sound = new SoundManager()
-        this.haptics = new HapticManager()
-        this.scoring = new ScoringSystem()
-        this.randomizer = new Randomizer()
+    constructor(canvas, nextCanvas, holdCanvas, callbacks = {}, dependencies = {}) {
+        this.renderer = dependencies.renderer || new TetrisRenderer(canvas, nextCanvas, holdCanvas)
+        this.particleSystem = dependencies.particleSystem || new ParticleSystem()
+        this.sound = dependencies.sound || new SoundManager()
+        this.haptics = dependencies.haptics || new HapticManager()
+        this.scoring = dependencies.scoring || new ScoringSystem()
+        this.randomizer = dependencies.randomizer || new Randomizer()
         this.callbacks = callbacks
 
-        this.arena = new Arena(COLS, ROWS)
+        this.arena = dependencies.arena || new Arena(COLS, ROWS)
         this.currentPiece = null
         this.nextPiece = null
         this.holdPiece = null

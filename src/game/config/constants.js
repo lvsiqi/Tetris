@@ -79,3 +79,16 @@ export const GAME_STATES = {
     GAMEOVER: 'GAMEOVER',   // 结束
     ANIMATING: 'ANIMATING'  // 动画播放中 (预留)
 }
+
+export const ACTIONS = {
+    LEFT: 'left',
+    RIGHT: 'right',
+    SOFT_DROP: 'drop',
+    HARD_DROP: 'hardDrop',
+    ROTATE_CW: 'rotateCW',
+    ROTATE_CCW: 'rotateCCW',
+    ROTATE_180: 'rotate180',
+    HOLD: 'hold',
+    PAUSE: 'pause',
+    THEME_LOCK: 'themeLock'
+}

@@ -50,50 +50,45 @@ export class Arena {
     // 扫描并清除满行
     sweep() {
         let rowCount = 0
-        const clearedRows = [] // 记录被清除的行索引（用于特效）
-        const rowsToClear = [] // 待清除的行
+        const clearedRows = [] 
 
-        // 第一步：识别满行
-        outer: for (let y = this.matrix.length - 1; y >= 0; --y) {
+        // 1. 收集满行信息
+        for (let y = this.matrix.length - 1; y >= 0; --y) {
+            let isFull = true
             for (let x = 0; x < this.matrix[y].length; ++x) {
                 if (this.matrix[y][x] === 0) {
-                    continue outer
-                }
-            }
-            rowsToClear.push(y)
-        }
-
-        // 第二步：执行清除（从原来的逻辑迁移过来）
-        // 注意：原来的逻辑是 splice 后 unshift，这会改变索引。
-        // 为了保持逻辑一致，我们需要按顺序处理。
-        // 原逻辑：
-        // outer: for (let y = this.board.length - 1; y >= 0; --y) {
-        //     ... check ...
-        //     this.board.splice(y, 1)[0].fill(0)
-        //     this.board.unshift(row)
-        //     ++y // 因为删了一行，当前索引指向了下一行（原来的上一行），所以要 ++y 抵消循环的 --y，重新检查这一行
-        // }
-        
-        // 我们这里直接复用原逻辑的修改方式，但把副作用（特效）分离出去
-        outer: for (let y = this.matrix.length - 1; y >= 0; --y) {
-            for (let x = 0; x < this.matrix[y].length; ++x) {
-                if (this.matrix[y][x] === 0) {
-                    continue outer
+                    isFull = false
+                    break
                 }
             }
             
-            // 记录这一行的数据用于特效（在被清空前）
-            // 注意：我们需要克隆这一行，因为后面会 fill(0)
-            clearedRows.push({
-                index: y,
-                data: [...this.matrix[y]]
-            })
-
-            const row = this.matrix.splice(y, 1)[0].fill(0)
-            this.matrix.unshift(row)
-            ++y
-            rowCount++
+            if (isFull) {
+                clearedRows.push({
+                    index: y,
+                    data: [...this.matrix[y]]
+                })
+                rowCount++
+            }
         }
+
+        // 如果没有消除，直接返回
+        if (rowCount === 0) {
+            return { rowCount, clearedRows, isPerfectClear: false }
+        }
+
+        // 2. 构建新矩阵：保留未消除的行
+        const newMatrix = this.matrix.filter((row, index) => {
+            // 检查该行是否在 clearedRows 中
+            return !clearedRows.some(c => c.index === index)
+        })
+
+        // 3. 顶部补齐空行
+        while (newMatrix.length < this.height) {
+            newMatrix.unshift(new Array(this.width).fill(0))
+        }
+
+        // 4. 更新矩阵
+        this.matrix = newMatrix
 
         // 检查全清
         const isPerfectClear = this.matrix.every(row => row.every(cell => cell === 0))

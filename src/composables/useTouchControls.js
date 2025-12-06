@@ -5,9 +5,9 @@ export function useTouchControls(inputManagerRef) {
     }
   }
 
-  function stopMobileAction() {
+  function stopMobileAction(action) {
     if (inputManagerRef.value) {
-      inputManagerRef.value.stopMobileAction()
+      inputManagerRef.value.stopMobileAction(action)
     }
   }
 

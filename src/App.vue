@@ -257,7 +257,26 @@ const handleTouchEnd = (btnKey, event) => {
   if (btnKey) {
     activeButtons.value[btnKey] = false
   }
-  stopMobileAction()
+  // 传递具体的动作名称，以便 InputManager 只停止该动作
+  // 注意：这里我们需要从 btnKey 反推 action，或者直接传递 action
+  // 但由于 handleTouchEnd 只接收 btnKey，我们需要确保 btnKey 能够映射回 action
+  // 实际上，startMobileAction 接收的是 action，而 handleTouchStart 接收 (action, btnKey)
+  // 我们可以简单地约定：如果 btnKey 是 'left', 'right', 'down' 等，它们本身就是 action
+  // 如果是 'up' -> 'rotate' (但 rotate 不支持长按，所以无所谓)
+  
+  // 更好的做法是：handleTouchEnd 也接收 action 参数
+  // 但为了最小化修改模板，我们利用 btnKey 通常等于 action 的事实
+  // 特殊情况：'up' -> 'rotate', 'down' -> 'drop'
+  
+  let action = btnKey
+  if (btnKey === 'up') action = 'rotate'
+  if (btnKey === 'down') action = 'drop'
+  if (btnKey === 'rotateCW') action = 'rotateCW'
+  if (btnKey === 'rotateCCW') action = 'rotateCCW'
+  if (btnKey === 'rotate180_left') action = 'rotate180'
+  if (btnKey === 'rotate180_right') action = 'rotate180'
+  
+  stopMobileAction(action)
 }
 
 // 禁止右键菜单（防止移动端长按弹出菜单）

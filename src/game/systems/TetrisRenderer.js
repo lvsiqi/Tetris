@@ -2,21 +2,6 @@ import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, BLOCK_TYPES } from '..
 import { GHOST_ALPHA, GHOST_HIDE_HEIGHT } from '../config/config'
 import { isDynamic, getRenderColor } from '../utils/BlockBehavior'
 import { drawClassicStyle } from '../themes/classic'
-import { drawJellyStyle } from '../themes/jelly'
-import { drawNeonStyle } from '../themes/neon'
-import { drawOrigamiStyle } from '../themes/origami'
-import { drawPixelStyle } from '../themes/pixel'
-import { drawBlueprintStyle } from '../themes/blueprint'
-import { drawBubbleStyle } from '../themes/bubble'
-import { drawSteampunkStyle } from '../themes/steampunk'
-import { drawRunesStyle } from '../themes/runes'
-import { drawChalkStyle } from '../themes/chalk'
-import { drawAsciiStyle } from '../themes/ascii'
-import { drawConstellationStyle } from '../themes/constellation'
-import { drawUniverseStyle } from '../themes/universe'
-import { drawGlitchStyle } from '../themes/glitch'
-import { drawInkStyle } from '../themes/ink'
-import { drawCrystalStyle } from '../themes/crystal'
 
 export class TetrisRenderer {
     constructor(canvas, nextCanvas, holdCanvas) {
@@ -43,35 +28,67 @@ export class TetrisRenderer {
     }
 
     initThemeStrategies() {
-        this.themeStrategies = {
-            'classic': drawClassicStyle,
-            'jelly': drawJellyStyle,
-            'neon': drawNeonStyle,
-            'origami': drawOrigamiStyle,
-            'pixel': drawPixelStyle,
-            'blueprint': drawBlueprintStyle,
-            'bubble': drawBubbleStyle,
-            'steampunk': drawSteampunkStyle,
-            'runes': drawRunesStyle,
-            'chalk': drawChalkStyle,
-            'ascii': drawAsciiStyle,
-            'constellation': drawConstellationStyle,
-            'universe': drawUniverseStyle,
-            'glitch': drawGlitchStyle,
-            'ink': drawInkStyle,
-            'crystal': drawCrystalStyle
+        this.loadedStrategies = {
+            'classic': drawClassicStyle
+        }
+        
+        this.themeLoaders = {
+            'classic': () => Promise.resolve({ drawClassicStyle }),
+            'jelly': () => import('../themes/jelly'),
+            'neon': () => import('../themes/neon'),
+            'origami': () => import('../themes/origami'),
+            'pixel': () => import('../themes/pixel'),
+            'blueprint': () => import('../themes/blueprint'),
+            'bubble': () => import('../themes/bubble'),
+            'steampunk': () => import('../themes/steampunk'),
+            'runes': () => import('../themes/runes'),
+            'chalk': () => import('../themes/chalk'),
+            'ascii': () => import('../themes/ascii'),
+            'constellation': () => import('../themes/constellation'),
+            'universe': () => import('../themes/universe'),
+            'glitch': () => import('../themes/glitch'),
+            'ink': () => import('../themes/ink'),
+            'crystal': () => import('../themes/crystal')
         }
     }
 
     setTheme(theme) {
-        if (this.currentTheme !== theme) {
-            this.currentTheme = theme
-            this.currentDrawStrategy = this.themeStrategies[theme] || this.themeStrategies['classic']
-            this.markDirty() // 切换主题后强制重绘静态层
-            // 同时也需要重绘预览和暂存
-            // 注意：这里无法直接标记 game.nextDirty，因为 renderer 不持有 game 引用
-            // 但由于静态层重绘会在下一帧 render 中触发，动态层也会重绘，所以主画面没问题
-            // 预览和暂存的重绘依赖于外部调用或下一次 update
+        if (this.currentTheme === theme && this.currentDrawStrategy) return
+
+        this.currentTheme = theme
+        
+        // 1. 如果已经加载，直接使用
+        if (this.loadedStrategies[theme]) {
+            this.currentDrawStrategy = this.loadedStrategies[theme]
+            this.markDirty()
+            return
+        }
+
+        // 2. 如果未加载，发起加载
+        if (this.themeLoaders[theme]) {
+            this.themeLoaders[theme]().then(module => {
+                // 构造导出函数名: drawThemeStyle
+                const exportName = `draw${theme.charAt(0).toUpperCase() + theme.slice(1)}Style`
+                const strategy = module[exportName]
+                
+                if (strategy) {
+                    this.loadedStrategies[theme] = strategy
+                    // 只有当用户仍然停留在该主题时才应用
+                    if (this.currentTheme === theme) {
+                        this.currentDrawStrategy = strategy
+                        this.markDirty()
+                    }
+                } else {
+                    console.error(`Theme strategy ${exportName} not found in module`)
+                }
+            }).catch(err => {
+                console.error(`Failed to load theme: ${theme}`, err)
+            })
+        }
+        
+        // 3. 加载期间保持当前策略，或者回退到 classic (如果当前策略为空)
+        if (!this.currentDrawStrategy) {
+            this.currentDrawStrategy = this.loadedStrategies['classic']
         }
     }
 
