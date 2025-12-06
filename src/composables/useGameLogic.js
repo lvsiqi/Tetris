@@ -146,8 +146,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
 
   function startGame() {
     if (engine.sound) engine.sound.init()
-    engine.start()
+    
+    // 1. 重置 Vue 状态 (包括主题名)
     gameState.resetGameState()
+    
+    // 2. 同步引擎主题
+    engine.setTheme(gameState.currentThemeName.value)
+    
+    engine.start()
     document.activeElement.blur()
     
     // 确保输入循环运行

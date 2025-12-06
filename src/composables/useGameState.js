@@ -30,7 +30,11 @@ export function useGameState() {
     combo.value = 0
     isPaused.value = false
     startBtnText.value = '暂停游戏'
-    // currentThemeName.value = defaultTheme // 不要重置主题名，保持用户选择
+    
+    // 游戏重置时，将主题重置为默认主题 (classic)
+    // 这样可以确保分数归零后，主题与分数匹配
+    currentThemeName.value = defaultTheme 
+    
     triggeredMilestones.clear()
     showEncouragement.value = false
   }
