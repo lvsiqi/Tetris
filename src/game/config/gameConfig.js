@@ -37,12 +37,14 @@ export const THEME_THRESHOLDS = [
     { score: 6000, theme: 'ascii' },     // 代码矩阵
     { score: 8000, theme: 'steampunk' }, // 蒸汽朋克
     { score: 10000, theme: 'runes' },     // 远古符文
-    { score: 12000, theme: 'alchemy' },   // 神秘炼金 (New)
+    { score: 12000, theme: 'alchemy' },   // 神秘炼金
     { score: 15000, theme: 'blueprint' },    // 工程蓝图
     { score: 20000, theme: 'neon' },      // 赛博霓虹
-    { score: 25000, theme: 'circuit' },   // 电子回路
+    { score: 25000, theme: 'stainedglass' },   // 彩绘玻璃 (New)
     { score: 30000, theme: 'crystal' }, // 棱镜晶体
-    { score: 40000, theme: 'constellation' },   // 星际星座
-    { score: 60000, theme: 'hologram' },  // 全息投影
+    { score: 40000, theme: 'porcelain' }, // 青花瓷 (New)
+    { score: 50000, theme: 'circuit' }, // 电子回路
+    { score: 60000, theme: 'constellation' },   // 星际星座
+    { score: 80000, theme: 'hologram' },  // 全息投影
     { score: 100000, theme: 'universe' }   // 浩瀚宇宙 (终极形态)
 ]

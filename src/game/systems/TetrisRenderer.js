@@ -63,7 +63,9 @@ export class TetrisRenderer {
             'hologram': () => import('../themes/hologram'),
             'circuit': () => import('../themes/circuit'),
             'comic': () => import('../themes/comic'),
-            'alchemy': () => import('../themes/alchemy')
+            'alchemy': () => import('../themes/alchemy'),
+            'porcelain': () => import('../themes/porcelain'),
+            'stainedglass': () => import('../themes/stainedglass')
         }
     }
 
