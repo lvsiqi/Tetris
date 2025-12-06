@@ -327,33 +327,32 @@ export class ParticleSystem {
             
             const size = p.size || 4
             
-            // Optimization: Use setTransform instead of save/restore for better performance
-            // Note: This assumes the parent context has identity transform, which is true for this game engine
+            // Use save/restore to preserve DPR scaling from parent context
             
             if (p.type === 'confetti') {
                 // 彩带：模拟 3D 翻转
                 const length = p.size;
                 const width = (p.size * 0.3) * Math.abs(Math.cos(p.tiltAngle)); 
                 
+                ctx.save();
                 ctx.translate(p.x, p.y);
                 ctx.rotate(p.tiltAngle); 
                 
                 ctx.fillRect(-width / 2, -length / 2, width, length);
                 
-                // Reset transform
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.restore();
             } else if (p.type === 'trail') {
                 // 尾迹粒子：简单的圆形或矩形，不旋转
                 // No rotation needed, just draw at position
                 ctx.fillRect(p.x - size/2, p.y - size/2, size, size)
             } else {
                 // 普通粒子：旋转的方块
+                ctx.save();
                 ctx.translate(p.x, p.y)
                 ctx.rotate(p.life * 10) 
                 ctx.fillRect(-size/2, -size/2, size, size)
                 
-                // Reset transform
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.restore();
             }
         })
         ctx.restore()
