@@ -332,7 +332,8 @@ const isSwiping = ref(false)
 import { THEME_THRESHOLDS } from './game/config/gameConfig'
 
 const updateThemeNames = () => {
-  const unlockedThemes = THEME_THRESHOLDS
+  const unlockedThemes = [...THEME_THRESHOLDS]
+    .sort((a, b) => a.score - b.score)
     .filter(t => score.value >= t.score)
     .map(t => t.theme)
   
@@ -391,8 +392,9 @@ const handleThemeTouchEnd = (e) => {
 
   const deltaY = e.changedTouches[0].clientY - touchStartY.value
   if (Math.abs(deltaY) > 30) {
-    // 触发切换
-    cycleTheme()
+    // 触发切换：上滑(deltaY < 0)下一个，下滑(deltaY > 0)上一个
+    const direction = deltaY > 0 ? -1 : 1
+    cycleTheme(direction)
   }
 }
 

@@ -198,11 +198,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     return isThemeLocked.value
   }
 
-  function cycleTheme() {
+  function cycleTheme(direction = 1) {
     if (!engine) return
 
-    // 1. 获取当前分数已解锁的所有主题
-    const unlockedThemes = THEME_THRESHOLDS
+    // 1. 获取当前分数已解锁的所有主题 (确保有序)
+    const unlockedThemes = [...THEME_THRESHOLDS]
+        .sort((a, b) => a.score - b.score)
         .filter(t => gameState.score.value >= t.score)
         .map(t => t.theme)
     
@@ -214,7 +215,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     // 3. 计算下一个主题
     let nextIndex = 0
     if (currentIndex !== -1) {
-        nextIndex = (currentIndex + 1) % unlockedThemes.length
+        nextIndex = (currentIndex + direction + unlockedThemes.length) % unlockedThemes.length
     }
     
     const nextTheme = unlockedThemes[nextIndex]
