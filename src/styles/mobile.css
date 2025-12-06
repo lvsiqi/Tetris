@@ -385,17 +385,6 @@
         transform: scale(0.8) perspective(50px) rotateX(-20deg);
     }
 
-    .theme-label {
-        position: absolute;
-        bottom: 1px;
-        font-size: 0.35rem;
-        color: #444;
-        font-family: sans-serif;
-        font-weight: bold;
-        letter-spacing: 0.5px;
-        z-index: 3;
-    }
-
     /* 分数：核心数据 - 亮青色 */
     .stat-item:nth-child(1) .value {
         color: #00f3ff;

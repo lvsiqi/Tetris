@@ -69,7 +69,6 @@
           <div class="theme-item current">{{ currentThemeName }}</div>
           <div class="theme-item next">{{ nextThemeName }}</div>
         </div>
-        <div class="theme-label">THEME</div>
       </div>
 
       <div class="box controls-box">
