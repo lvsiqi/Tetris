@@ -22,6 +22,13 @@ export class TetrisRenderer {
         this.currentTheme = 'classic' // 默认主题
         this.bombLocations = [] // Cache for bomb locations to avoid full board scan
         
+        // Optimization: Reusable 3x3 matrix for bomb rendering with context
+        this._temp3x3Matrix = [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+        ]
+        
         // Optimization: Strategy Pattern for rendering
         this.initThemeStrategies()
         this.setTheme('classic')
@@ -150,37 +157,40 @@ export class TetrisRenderer {
             this.bombLocations.forEach(bomb => {
                 // Re-verify bomb is still there (safety check)
                 if (game.board[bomb.y] && isDynamic(game.board[bomb.y][bomb.x])) {
-                    // Draw single bomb
-                    // We can reuse drawMatrix logic but for single cell
-                    // Or just call strategy directly if we want to be super fast
-                    // But drawMatrix expects a matrix. Let's make a mini matrix or just call strategy.
-                    // Calling strategy directly is complex because it expects matrix.
-                    // Let's use a helper or just call drawMatrix with a 1x1 matrix? No, overhead.
-                    // Actually drawMatrix iterates.
-                    // Let's just call the strategy with a 1x1 matrix constructed on the fly? No, GC.
-                    // Best way: The strategy methods iterate the matrix.
-                    // We should probably expose a method to draw a single block in the strategy.
-                    // But for now, let's just use the strategy with a dummy 1x1 matrix or modify strategies.
-                    // Modifying all strategies is too much change.
-                    // Let's just use drawMatrix with a filter that matches only this bomb? No, that scans.
-                    // Let's just use drawMatrix with a 1x1 matrix representing the bomb.
-                    // const miniMatrix = [[8]];
-                    // this.drawMatrix(this.ctx, miniMatrix, {x: bomb.x, y: bomb.y});
-                    // This creates arrays every frame.
-                    // Better: Just iterate the bombLocations and draw them manually?
-                    // No, we want to respect themes.
-                    // Let's look at drawMatrix again. It calls currentDrawStrategy.
-                    // Strategies iterate matrix.
-                    // We can't easily reuse strategies for single blocks without refactoring strategies.
-                    // Wait, the user said "Bomb Scanning Optimization".
-                    // The scan is the loop over 200 items.
-                    // If I loop over bombLocations (e.g. 2 items), and for each item I call drawMatrix with 1x1 matrix.
-                    // The overhead of creating [[8]] is small compared to 200 iterations?
-                    // Actually, let's just use a shared static 1x1 matrix for bombs.
-                    
-                    // Reuse a static 1x1 matrix to avoid GC
-                    if (!this._bombMatrix) this._bombMatrix = [[BLOCK_TYPES.BOMB]];
-                    this.drawMatrix(this.ctx, this._bombMatrix, {x: bomb.x, y: bomb.y});
+                    // Context-aware rendering:
+                    // 1. Fill reusable 3x3 matrix with neighbors to support connected textures
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            const ny = bomb.y + dy
+                            const nx = bomb.x + dx
+                            // Boundary check: if out of bounds, use 0 (Empty)
+                            const val = (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS) 
+                                ? game.board[ny][nx] 
+                                : 0
+                            this._temp3x3Matrix[dy + 1][dx + 1] = val
+                        }
+                    }
+
+                    // 2. Clip to the specific bomb cell to avoid drawing neighbors
+                    this.ctx.save()
+                    this.ctx.beginPath()
+                    this.ctx.rect(
+                        bomb.x * BLOCK_SIZE, 
+                        bomb.y * BLOCK_SIZE, 
+                        BLOCK_SIZE, 
+                        BLOCK_SIZE
+                    )
+                    this.ctx.clip()
+
+                    // 3. Draw the 3x3 matrix centered on the bomb
+                    // Offset is (bomb.x - 1, bomb.y - 1) so that the center of 3x3 (1,1) lands on (bomb.x, bomb.y)
+                    this.drawMatrix(
+                        this.ctx, 
+                        this._temp3x3Matrix, 
+                        { x: bomb.x - 1, y: bomb.y - 1 }
+                    )
+
+                    this.ctx.restore()
                 }
             });
         }

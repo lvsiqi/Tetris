@@ -5,10 +5,12 @@ import { initUser } from '../api/userScore'
 import { useGameState } from './useGameState'
 import { useLeaderboard } from './useLeaderboard'
 import { useTouchControls } from './useTouchControls'
+import { THEME_THRESHOLDS } from '../game/config/gameConfig'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   let engine = null
   const inputManager = ref(null)
+  const isThemeLocked = ref(false)
 
   // 1. 游戏状态管理
   const gameState = useGameState()
@@ -26,6 +28,20 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
 
     engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, {
       onScore: (stats) => {
+        // 主题自动更新逻辑
+        if (!isThemeLocked.value) {
+            const targetTheme = [...THEME_THRESHOLDS]
+                .reverse()
+                .find(t => stats.score >= t.score)
+                ?.theme || 'classic'
+            
+            if (gameState.currentThemeName.value !== targetTheme) {
+                engine.setTheme(targetTheme)
+                // 更新 gameState 中的主题名
+                gameState.currentThemeName.value = targetTheme
+            }
+        }
+
         gameState.updateStats(stats, {
             onMilestone: () => {
                 if (engine && engine.sound) engine.sound.milestone()
@@ -74,18 +90,33 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         leaderboardState.handleGameOver(final)
         gameState.startBtnText.value = '重新开始'
         gameState.isPaused.value = false
-      },
-      onThemeLockChange: (locked) => {
-        gameState.showEncouragementText(locked ? '特效已锁定' : '特效已解锁', 1)
+        // 游戏结束，停止输入循环
+        if (inputManager.value) inputManager.value.stopLoop()
       }
     })
+
+    // 初始化默认主题
+    const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
+    if (defaultTheme !== 'classic') {
+        engine.setTheme(defaultTheme)
+        gameState.currentThemeName.value = defaultTheme
+    }
 
     inputManager.value = new InputManager(engine, {
       onPause: () => {
         if (engine.isGameOver) return
         gameState.isPaused.value = engine.pause()
         gameState.startBtnText.value = gameState.isPaused.value ? '继续游戏' : '暂停游戏'
-      }
+        
+        // 暂停时停止输入循环，恢复时启动
+        if (gameState.isPaused.value) {
+            inputManager.value.stopLoop()
+        } else {
+            inputManager.value.startLoop()
+        }
+      },
+      onThemeLock: toggleThemeLock,
+      onThemeSwitch: cycleTheme
     })
     inputManager.value.attach()
   })
@@ -103,6 +134,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       gameState.isPaused.value = engine.pause()
       gameState.startBtnText.value = gameState.isPaused.value ? '继续游戏' : '暂停游戏'
       document.activeElement.blur()
+      
+      // 暂停时停止输入循环，恢复时启动
+      if (gameState.isPaused.value) {
+          inputManager.value.stopLoop()
+      } else {
+          inputManager.value.startLoop()
+      }
     }
   }
 
@@ -111,6 +149,18 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     engine.start()
     gameState.resetGameState()
     document.activeElement.blur()
+    
+    // 确保输入循环运行
+    if (inputManager.value) inputManager.value.startLoop()
+    
+    // 重置主题逻辑（可选：是否重置锁定状态？通常新游戏开始可以重置）
+    // 如果想保留用户的锁定偏好，可以不重置 isThemeLocked
+    // 这里我们选择不重置锁定状态，但会根据分数刷新一次主题
+    if (!isThemeLocked.value) {
+        const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
+        engine.setTheme(defaultTheme)
+        gameState.currentThemeName.value = defaultTheme
+    }
   }
 
   function handleRestart() {
@@ -123,15 +173,56 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   }
 
   function toggleThemeLock() {
-    if (engine) {
-      return engine.toggleThemeLock()
+    isThemeLocked.value = !isThemeLocked.value
+    
+    // 如果解锁，立即检查更新
+    if (!isThemeLocked.value && engine) {
+        const targetTheme = [...THEME_THRESHOLDS]
+            .reverse()
+            .find(t => gameState.score.value >= t.score)
+            ?.theme || 'classic'
+        
+        if (gameState.currentThemeName.value !== targetTheme) {
+            engine.setTheme(targetTheme)
+            gameState.currentThemeName.value = targetTheme
+        }
     }
-    return false
+    
+    gameState.showEncouragementText(isThemeLocked.value ? '特效已锁定' : '特效已解锁', 1)
+    return isThemeLocked.value
   }
 
   function cycleTheme() {
-    if (engine) {
-      engine.cycleTheme()
+    if (!engine) return
+
+    // 1. 获取当前分数已解锁的所有主题
+    const unlockedThemes = THEME_THRESHOLDS
+        .filter(t => gameState.score.value >= t.score)
+        .map(t => t.theme)
+    
+    if (unlockedThemes.length <= 1) return 
+
+    // 2. 找到当前主题的索引
+    const currentIndex = unlockedThemes.indexOf(gameState.currentThemeName.value)
+    
+    // 3. 计算下一个主题
+    let nextIndex = 0
+    if (currentIndex !== -1) {
+        nextIndex = (currentIndex + 1) % unlockedThemes.length
+    }
+    
+    const nextTheme = unlockedThemes[nextIndex]
+    
+    // 4. 切换主题
+    if (gameState.currentThemeName.value !== nextTheme) {
+        engine.setTheme(nextTheme)
+        gameState.currentThemeName.value = nextTheme
+        
+        // 5. 手动切换后，自动开启锁定
+        if (!isThemeLocked.value) {
+            isThemeLocked.value = true
+            gameState.showEncouragementText('特效已锁定', 1)
+        }
     }
   }
 

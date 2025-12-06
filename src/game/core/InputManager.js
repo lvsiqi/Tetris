@@ -18,13 +18,26 @@ export class InputManager {
     attach() {
         this.keyboard.attach()
         this.touch.attach()
-        this.inputAnimationFrameId = requestAnimationFrame(this.boundInputLoop)
+        this.startLoop()
     }
 
     detach() {
         this.keyboard.detach()
         this.touch.detach()
-        if (this.inputAnimationFrameId) cancelAnimationFrame(this.inputAnimationFrameId)
+        this.stopLoop()
+    }
+
+    startLoop() {
+        if (!this.inputAnimationFrameId) {
+            this.inputAnimationFrameId = requestAnimationFrame(this.boundInputLoop)
+        }
+    }
+
+    stopLoop() {
+        if (this.inputAnimationFrameId) {
+            cancelAnimationFrame(this.inputAnimationFrameId)
+            this.inputAnimationFrameId = null
+        }
     }
 
     // 供子模块调用
@@ -43,8 +56,8 @@ export class InputManager {
             case ACTIONS.ROTATE_180: this.engine.rotate(2); break;
             case ACTIONS.HARD_DROP: this.engine.hardDrop(); break;
             case ACTIONS.HOLD: this.engine.hold(); break;
-            case ACTIONS.THEME_LOCK: this.engine.toggleThemeLock(); break;
-            case ACTIONS.THEME_SWITCH: this.engine.cycleTheme(); break;
+            case ACTIONS.THEME_LOCK: this.callbacks.onThemeLock?.(); break;
+            case ACTIONS.THEME_SWITCH: this.callbacks.onThemeSwitch?.(); break;
         }
     }
 

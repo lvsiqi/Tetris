@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { SCORE_MILESTONES } from '../game/config/gameConfig'
+import { SCORE_MILESTONES, THEME_THRESHOLDS } from '../game/config/gameConfig'
 
 export function useGameState() {
   // 游戏基础状态
@@ -14,7 +14,11 @@ export function useGameState() {
   const encouragementText = ref('')
   const showEncouragement = ref(false)
   const encouragementLevel = ref(1) // 1: 普通, 2: 进阶, 3: 高级, 4: 史诗, 5: 传说
-  const currentThemeName = ref('classic') // 新增：当前主题名称
+  
+  // 动态获取默认主题
+  const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
+  const currentThemeName = ref(defaultTheme) // 新增：当前主题名称
+  
   const triggeredMilestones = new Set()
   let encouragementTimeout = null
   let comboTimeout = null
@@ -26,7 +30,7 @@ export function useGameState() {
     combo.value = 0
     isPaused.value = false
     startBtnText.value = '暂停游戏'
-    // currentThemeName.value = 'classic' // 不要重置主题名，保持用户选择
+    // currentThemeName.value = defaultTheme // 不要重置主题名，保持用户选择
     triggeredMilestones.clear()
     showEncouragement.value = false
   }

@@ -294,10 +294,7 @@ const handleTouchEnd = (btnKey, event) => {
   stopMobileAction(action)
 }
 
-// 禁止右键菜单（防止移动端长按弹出菜单）
-const preventContextMenu = (e) => {
-  e.preventDefault()
-}
+
 
 const getComboColor = (c) => {
   const colors = [
@@ -312,13 +309,7 @@ const getComboColor = (c) => {
   return colors[Math.min(c - 2, colors.length - 1)]
 }
 
-onMounted(() => {
-  document.addEventListener('contextmenu', preventContextMenu)
-})
 
-onUnmounted(() => {
-  document.removeEventListener('contextmenu', preventContextMenu)
-})
 
 const {
   score, lines, level, combo, isPaused, startBtnText,
@@ -438,6 +429,35 @@ const handleCenterTouchEnd = (event) => {
     toggleHardcoreMode()
   }
 }
+
+// 禁止右键菜单（防止移动端长按弹出菜单）
+const preventContextMenu = (e) => {
+  e.preventDefault()
+}
+
+// 全局触摸结束处理（防止按钮卡死）
+const handleGlobalTouchEnd = (e) => {
+  // 检查是否有激活的按钮
+  const hasActive = Object.values(activeButtons.value).some(v => v)
+  if (hasActive) {
+    // 重置所有按钮状态
+    activeButtons.value = {}
+    // 停止所有移动端动作
+    stopMobileAction(null)
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('contextmenu', preventContextMenu)
+  window.addEventListener('touchend', handleGlobalTouchEnd)
+  window.addEventListener('mouseup', handleGlobalTouchEnd)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('contextmenu', preventContextMenu)
+  window.removeEventListener('touchend', handleGlobalTouchEnd)
+  window.removeEventListener('mouseup', handleGlobalTouchEnd)
+})
 </script>
 
 <style scoped>

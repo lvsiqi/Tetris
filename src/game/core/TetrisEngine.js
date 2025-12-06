@@ -2,7 +2,6 @@ import { SoundManager } from '../systems/SoundManager'
 import { ParticleSystem } from '../systems/ParticleSystem'
 import { TetrisRenderer } from '../systems/TetrisRenderer'
 import { HapticManager } from '../systems/HapticManager'
-import { THEME_THRESHOLDS } from '../config/gameConfig'
 import { 
     COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
 } from '../config/constants'
@@ -51,8 +50,6 @@ export class TetrisEngine {
         this.nextDirty = true
         this.holdDirty = true
         
-        this.isThemeLocked = false 
-
         this.resetBoard()
         this.nextPiece = null
         this.currentPiece = null
@@ -71,78 +68,11 @@ export class TetrisEngine {
         this.renderer.markDirty()
     }
 
-    checkThemeUpdate() {
-        if (this.isThemeLocked) return 
-
-        const targetTheme = [...THEME_THRESHOLDS]
-            .reverse()
-            .find(t => this.scoring.score >= t.score)
-            ?.theme || 'classic'
-            
-        if (this.renderer.currentTheme !== targetTheme) {
-            this.renderer.setTheme(targetTheme)
+    setTheme(theme) {
+        if (this.renderer.currentTheme !== theme) {
+            this.renderer.setTheme(theme)
             this.nextDirty = true
             this.holdDirty = true
-            
-            // 通知外部主题已变更
-            this.callbacks.onScore({
-                ...this.scoring.getStats(),
-                theme: targetTheme
-            })
-        }
-    }
-
-    toggleThemeLock() {
-        this.isThemeLocked = !this.isThemeLocked
-        if (!this.isThemeLocked) {
-            this.checkThemeUpdate()
-        }
-        
-        if (this.callbacks.onThemeLockChange) {
-            this.callbacks.onThemeLockChange(this.isThemeLocked)
-        }
-        
-        return this.isThemeLocked
-    }
-
-    cycleTheme() {
-        // 1. 获取当前分数已解锁的所有主题
-        const unlockedThemes = THEME_THRESHOLDS
-            .filter(t => this.scoring.score >= t.score)
-            .map(t => t.theme)
-        
-        if (unlockedThemes.length <= 1) return // 只有一个主题，无需切换
-
-        // 2. 找到当前主题的索引
-        const currentIndex = unlockedThemes.indexOf(this.renderer.currentTheme)
-        
-        // 3. 计算下一个主题
-        let nextIndex = 0
-        if (currentIndex !== -1) {
-            nextIndex = (currentIndex + 1) % unlockedThemes.length
-        }
-        
-        const nextTheme = unlockedThemes[nextIndex]
-        
-        // 4. 切换主题
-        if (this.renderer.currentTheme !== nextTheme) {
-            this.renderer.setTheme(nextTheme)
-            this.nextDirty = true
-            this.holdDirty = true
-            
-            // 5. 手动切换后，自动开启锁定，防止被自动切回
-            if (!this.isThemeLocked) {
-                this.isThemeLocked = true
-                if (this.callbacks.onThemeLockChange) {
-                    this.callbacks.onThemeLockChange(this.isThemeLocked)
-                }
-            }
-            
-            // 通知外部主题已变更
-            this.callbacks.onScore({
-                ...this.scoring.getStats(),
-                theme: nextTheme
-            })
         }
     }
 
@@ -154,12 +84,6 @@ export class TetrisEngine {
         
         this.dropInterval = DEFAULT_DROP_INTERVAL
         this.state = GAME_STATES.PLAYING
-        
-        // 如果用户没有手动锁定主题，则根据初始分数检查更新
-        // 如果已经锁定（用户手动切换过），则保持当前主题
-        if (!this.isThemeLocked) {
-            this.checkThemeUpdate()
-        }
         
         this.holdPiece = null
         this.canHold = true
@@ -394,7 +318,6 @@ export class TetrisEngine {
             this.dropInterval = this.scoring.getDropInterval()
             
             this.callbacks.onScore(result)
-            this.checkThemeUpdate()
         } else {
              if (result.combo === 0) {
                  this.callbacks.onScore(result)
