@@ -150,6 +150,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     // 1. 重置 Vue 状态 (包括主题名)
     gameState.resetGameState()
     
+    // 重置主题锁定状态，确保新游戏开始时主题随分数变化
+    isThemeLocked.value = false
+    
     // 2. 同步引擎主题
     engine.setTheme(gameState.currentThemeName.value)
     
@@ -159,14 +162,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     // 确保输入循环运行
     if (inputManager.value) inputManager.value.startLoop()
     
-    // 重置主题逻辑（可选：是否重置锁定状态？通常新游戏开始可以重置）
-    // 如果想保留用户的锁定偏好，可以不重置 isThemeLocked
-    // 这里我们选择不重置锁定状态，但会根据分数刷新一次主题
-    if (!isThemeLocked.value) {
-        const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
-        engine.setTheme(defaultTheme)
-        gameState.currentThemeName.value = defaultTheme
-    }
+    // 强制应用初始主题
+    const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
+    engine.setTheme(defaultTheme)
+    gameState.currentThemeName.value = defaultTheme
   }
 
   function handleRestart() {
