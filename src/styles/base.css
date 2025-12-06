@@ -34,6 +34,11 @@ body {
     user-select: none;
 }
 
+/* 移动端隐藏 */
+.mobile-only {
+    display: none;
+}
+
 /* Vignette effect */
 body::after {
     content: '';

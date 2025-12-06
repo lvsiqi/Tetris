@@ -14,6 +14,7 @@ export function useGameState() {
   const encouragementText = ref('')
   const showEncouragement = ref(false)
   const encouragementLevel = ref(1) // 1: 普通, 2: 进阶, 3: 高级, 4: 史诗, 5: 传说
+  const currentThemeName = ref('classic') // 新增：当前主题名称
   const triggeredMilestones = new Set()
   let encouragementTimeout = null
   let comboTimeout = null
@@ -25,6 +26,7 @@ export function useGameState() {
     combo.value = 0
     isPaused.value = false
     startBtnText.value = '暂停游戏'
+    // currentThemeName.value = 'classic' // 不要重置主题名，保持用户选择
     triggeredMilestones.clear()
     showEncouragement.value = false
   }
@@ -33,6 +35,11 @@ export function useGameState() {
     score.value = stats.score
     lines.value = stats.lines
     level.value = stats.level
+    
+    // 更新主题名
+    if (stats.theme) {
+        currentThemeName.value = stats.theme
+    }
     
     checkMilestones(score.value, callbacks)
 
@@ -84,7 +91,7 @@ export function useGameState() {
 
   return {
     score, lines, level, combo, isPaused, startBtnText,
-    encouragementText, showEncouragement, encouragementLevel,
+    encouragementText, showEncouragement, encouragementLevel, currentThemeName,
     resetGameState, updateStats, showEncouragementText
   }
 }

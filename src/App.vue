@@ -58,6 +58,20 @@
         </div>
       </div>
 
+      <!-- 移动端主题切换按钮 -->
+      <div class="theme-switch-btn mobile-only" 
+           @touchstart="handleThemeTouchStart"
+           @touchmove="handleThemeTouchMove"
+           @touchend="handleThemeTouchEnd"
+           @click="cycleTheme">
+        <div class="theme-roller">
+          <div class="theme-item prev">{{ prevThemeName }}</div>
+          <div class="theme-item current">{{ currentThemeName }}</div>
+          <div class="theme-item next">{{ nextThemeName }}</div>
+        </div>
+        <div class="theme-label">THEME</div>
+      </div>
+
       <div class="box controls-box">
         <h3>操作说明</h3>
         <p>← → : 移动</p>
@@ -68,6 +82,7 @@
         <p>空格 : 直接落底</p>
         <p>C / Shift : 暂存</p>
         <p>L : 锁定/解锁特效</p>
+        <p>T : 切换主题</p>
         <p>P : 暂停/开始</p>
       </div>
 
@@ -313,8 +328,82 @@ const {
   encouragementText, showEncouragement, encouragementLevel,
   handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
   startMobileAction, stopMobileAction,
-  getRankByScore, toggleThemeLock
+  getRankByScore, toggleThemeLock, cycleTheme, currentThemeName
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas)
+
+// 主题滚轮逻辑
+const prevThemeName = ref('')
+const nextThemeName = ref('')
+const touchStartY = ref(0)
+const isSwiping = ref(false)
+
+// 计算前后主题名
+import { THEME_THRESHOLDS } from './game/config/gameConfig'
+
+const updateThemeNames = () => {
+  const unlockedThemes = THEME_THRESHOLDS
+    .filter(t => score.value >= t.score)
+    .map(t => t.theme)
+  
+  if (unlockedThemes.length === 0) {
+    prevThemeName.value = ''
+    nextThemeName.value = ''
+    return
+  }
+
+  const currentIndex = unlockedThemes.indexOf(currentThemeName.value)
+  if (currentIndex === -1) return
+
+  // 逻辑：如果只有一个主题，上下都为空
+  if (unlockedThemes.length === 1) {
+    prevThemeName.value = ''
+    nextThemeName.value = ''
+    return
+  }
+
+  // 逻辑：循环列表
+  // 上一个：如果是第一个，则上一个是最后一个
+  const prevIndex = (currentIndex - 1 + unlockedThemes.length) % unlockedThemes.length
+  // 下一个：如果是最后一个，则下一个是第一个
+  const nextIndex = (currentIndex + 1) % unlockedThemes.length
+
+  prevThemeName.value = unlockedThemes[prevIndex]
+  nextThemeName.value = unlockedThemes[nextIndex]
+}
+
+// 监听当前主题变化，更新前后主题名
+import { watch } from 'vue'
+watch(currentThemeName, updateThemeNames)
+watch(score, updateThemeNames) // 分数变化可能解锁新主题
+
+// 初始化时立即计算一次
+onMounted(() => {
+  // 稍微延迟一下，确保 score 和 currentThemeName 已初始化
+  setTimeout(updateThemeNames, 100)
+})
+
+const handleThemeTouchStart = (e) => {
+  touchStartY.value = e.touches[0].clientY
+  isSwiping.value = false
+}
+
+const handleThemeTouchMove = (e) => {
+  const deltaY = e.touches[0].clientY - touchStartY.value
+  if (Math.abs(deltaY) > 10) {
+    isSwiping.value = true
+    e.preventDefault() // 阻止页面滚动
+  }
+}
+
+const handleThemeTouchEnd = (e) => {
+  if (!isSwiping.value) return // 如果只是点击，由 click 事件处理
+
+  const deltaY = e.changedTouches[0].clientY - touchStartY.value
+  if (Math.abs(deltaY) > 30) {
+    // 触发切换
+    cycleTheme()
+  }
+}
 
 const centerBtnTimer = ref(null)
 

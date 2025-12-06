@@ -106,4 +106,13 @@ export class ScoringSystem {
             return 20
         }
     }
+
+    getStats() {
+        return {
+            score: this.score,
+            lines: this.lines,
+            level: this.level,
+            combo: this.combo
+        }
+    }
 }

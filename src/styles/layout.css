@@ -45,6 +45,13 @@
     /* overflow: hidden;  允许特效文字溢出，制造弹出屏幕的效果 */
 }
 
+/* 桌面端主画布尺寸限制 */
+.game-board canvas {
+    width: 300px;
+    height: 600px;
+    display: block;
+}
+
 /* 信息面板 */
 .info-panel {
     display: flex;

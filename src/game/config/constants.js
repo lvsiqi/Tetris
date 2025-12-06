@@ -90,5 +90,6 @@ export const ACTIONS = {
     ROTATE_180: 'rotate180',
     HOLD: 'hold',
     PAUSE: 'pause',
-    THEME_LOCK: 'themeLock'
+    THEME_LOCK: 'themeLock',
+    THEME_SWITCH: 'themeSwitch'
 }

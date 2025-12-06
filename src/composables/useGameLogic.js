@@ -129,6 +129,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     return false
   }
 
+  function cycleTheme() {
+    if (engine) {
+      engine.cycleTheme()
+    }
+  }
+
   return {
     ...gameState,
     ...leaderboardState,
@@ -136,6 +142,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     handleStartBtn,
     handleRestart,
     handleCancelSave: handleCancelSaveWrapper,
-    toggleThemeLock
+    toggleThemeLock,
+    cycleTheme
   }
 }

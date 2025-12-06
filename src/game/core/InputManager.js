@@ -44,6 +44,7 @@ export class InputManager {
             case ACTIONS.HARD_DROP: this.engine.hardDrop(); break;
             case ACTIONS.HOLD: this.engine.hold(); break;
             case ACTIONS.THEME_LOCK: this.engine.toggleThemeLock(); break;
+            case ACTIONS.THEME_SWITCH: this.engine.cycleTheme(); break;
         }
     }
 

@@ -93,25 +93,43 @@ export class TetrisRenderer {
     }
 
     initCanvas() {
-        // 设置主画布尺寸
-        this.canvas.width = COLS * BLOCK_SIZE
-        this.canvas.height = ROWS * BLOCK_SIZE
+        const dpr = window.devicePixelRatio || 1
         
-        // 设置静态画布尺寸
+        // 1. 计算逻辑尺寸
+        const logicalWidth = COLS * BLOCK_SIZE
+        const logicalHeight = ROWS * BLOCK_SIZE
+        const previewSize = 4 * NEXT_BLOCK_SIZE
+
+        // 2. 设置主画布 (物理尺寸 * dpr)
+        this.canvas.width = logicalWidth * dpr
+        this.canvas.height = logicalHeight * dpr
+        // 3. 缩放坐标系
+        this.ctx.scale(dpr, dpr)
+        
+        // --- 静态层 Canvas (离屏) ---
         this.staticCanvas.width = this.canvas.width
         this.staticCanvas.height = this.canvas.height
-
-        // 设置预览画布尺寸
-        this.nextCanvas.width = 4 * NEXT_BLOCK_SIZE
-        this.nextCanvas.height = 4 * NEXT_BLOCK_SIZE
-        this.holdCanvas.width = 4 * NEXT_BLOCK_SIZE
-        this.holdCanvas.height = 4 * NEXT_BLOCK_SIZE
+        // 静态层不需要 style 尺寸，因为它不直接上屏
+        this.staticCtx.scale(dpr, dpr)
+        
+        // --- 预览画布 (Next) ---
+        this.nextCanvas.width = previewSize * dpr
+        this.nextCanvas.height = previewSize * dpr
+        this.nextCtx.scale(dpr, dpr)
+        
+        // --- 暂存画布 (Hold) ---
+        this.holdCanvas.width = previewSize * dpr
+        this.holdCanvas.height = previewSize * dpr
+        this.holdCtx.scale(dpr, dpr)
     }
 
     markDirty() {
         this.isDirty = true
     }
     render(game, particleSystem) {
+        const logicalWidth = COLS * BLOCK_SIZE
+        const logicalHeight = ROWS * BLOCK_SIZE
+
         // 1. 仅当静态层脏了才重绘 (炸弹不再导致重绘)
         if (this.isDirty) {
             this.renderStaticLayer(game.board)
@@ -119,10 +137,12 @@ export class TetrisRenderer {
         }
 
         // 2. 清空主画布
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
+        this.ctx.clearRect(0, 0, logicalWidth, logicalHeight)
 
         // 3. 绘制静态层到主画布
-        this.ctx.drawImage(this.staticCanvas, 0, 0)
+        // 关键修复：指定目标尺寸为逻辑尺寸，因为 ctx 已经缩放了 dpr 倍
+        // 而 staticCanvas 本身已经是 dpr 倍的物理尺寸
+        this.ctx.drawImage(this.staticCanvas, 0, 0, logicalWidth, logicalHeight)
 
         // 3.5 绘制炸弹 (动态闪烁效果，独立于静态层)
         // Optimization: Use cached bomb locations instead of scanning the whole board
@@ -191,7 +211,8 @@ export class TetrisRenderer {
     }
     
     renderStaticLayer(board) {
-        this.staticCtx.clearRect(0, 0, this.staticCanvas.width, this.staticCanvas.height)
+        // 使用逻辑尺寸清空，因为 staticCtx 已经缩放
+        this.staticCtx.clearRect(0, 0, COLS * BLOCK_SIZE, ROWS * BLOCK_SIZE)
         this.bombLocations = [] // Reset cache
         
         // 绘制已锁定的方块，但跳过炸弹 (type 8)

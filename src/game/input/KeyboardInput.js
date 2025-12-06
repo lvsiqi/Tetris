@@ -14,6 +14,7 @@ const KEY_BINDINGS = {
     'ShiftLeft': ACTIONS.HOLD,
     'ShiftRight': ACTIONS.HOLD,
     'KeyL': ACTIONS.THEME_LOCK,
+    'KeyT': ACTIONS.THEME_SWITCH,
     'KeyP': ACTIONS.PAUSE
 }
 
@@ -45,7 +46,7 @@ export class KeyboardInput {
         const action = KEY_BINDINGS[e.code]
         
         // 阻止游戏按键的默认行为（滚动等）
-        if (action && action !== ACTIONS.PAUSE && action !== ACTIONS.THEME_LOCK) {
+        if (action && action !== ACTIONS.PAUSE && action !== ACTIONS.THEME_LOCK && action !== ACTIONS.THEME_SWITCH) {
             if (e.cancelable) e.preventDefault()
         }
         
