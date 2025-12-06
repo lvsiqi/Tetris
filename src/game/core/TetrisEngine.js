@@ -55,6 +55,7 @@ export class TetrisEngine {
         this.nextPiece = null
         this.currentPiece = null
         this.ghostY = 0
+        this.wasLanded = false // 初始化落地状态
         
         this.renderer.drawNextPiece(null)
         this.renderer.render(this, this.particleSystem)
@@ -221,19 +222,29 @@ export class TetrisEngine {
 
         if (isUserAction) {
             if (isLanded) {
-                this.sound.land() 
-                if (this.haptics) this.haptics.medium() 
+                // 只有当之前未落地时，才播放落地音效
+                if (!this.wasLanded) {
+                    this.sound.land()
+                    if (this.haptics) this.haptics.medium()
+                }
                 this.dropCounter = 0 
             } else {
-                this.sound.move()
+                // 软掉落时，不播放普通移动音效，避免噪音
+                // this.sound.move() 
             }
         } else if (isLanded) {
-            this.sound.land()
-            if (this.haptics) this.haptics.medium() 
+            // 自然下落触底
+            if (!this.wasLanded) {
+                this.sound.land()
+                if (this.haptics) this.haptics.medium() 
+            }
             if (this.dropInterval > SOFT_DROP_THRESHOLD) {
                 this.dropCounter = this.dropInterval - SOFT_DROP_THRESHOLD
             }
         }
+        
+        // 更新落地状态记录
+        this.wasLanded = isLanded
     }
 
     lockPiece() {
@@ -350,6 +361,7 @@ export class TetrisEngine {
             
             this.updateGhost()
             this.dropCounter = 0
+            this.wasLanded = false // 重置落地状态
         }
         
         this.holdDirty = true 
@@ -392,6 +404,7 @@ export class TetrisEngine {
                     this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
                 }
             }
+            this.wasLanded = this.isLanded()
         }
     }
 
@@ -423,7 +436,6 @@ export class TetrisEngine {
                 this.lastMoveWasRotate = true
                 this.lastMoveWasRotate180 = (dir === 2)
                 this.updateGhost() 
-                
                 if (this.isLanded()) {
                     if (!wasLanded) this.sound.land() 
 
@@ -432,8 +444,10 @@ export class TetrisEngine {
                         this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
                     }
                 }
+                this.wasLanded = this.isLanded()
                 return
             }
+            kickIndex++
             kickIndex++
         }
     }

@@ -2,6 +2,7 @@ export class SoundManager {
     constructor() {
         this.ctx = null
         this.enabled = true
+        this.lastPlayTime = {} // 用于防抖
     }
 
     init() {
@@ -9,9 +10,22 @@ export class SoundManager {
             this.ctx = new (window.AudioContext || window.webkitAudioContext)()
         }
     }
+    
+    // 简单的防抖检查
+    canPlay(key, minInterval = 50) {
+        const now = Date.now()
+        if (this.lastPlayTime[key] && (now - this.lastPlayTime[key] < minInterval)) {
+            return false
+        }
+        this.lastPlayTime[key] = now
+        return true
+    }
 
     playTone(freq, type, duration, vol = 0.1) {
         if (!this.enabled) return
+        // 旋转音效防抖
+        if (type === 'sine' && duration === 0.05 && !this.canPlay('rotate', 50)) return
+
         this.init()
         if (this.ctx.state === 'suspended') this.ctx.resume()
         
@@ -56,7 +70,10 @@ export class SoundManager {
     }
 
     move() { 
-        this.playTone(300, 'triangle', 0.05, 0.05) 
+        // 移动音效：清脆的机械“咔”声 (Tetris.io 风格)
+        if (!this.canPlay('move', 50)) return
+        // 使用方波 (square) 产生机械感，快速扫频 (600Hz -> 100Hz) 产生打击感
+        this.playPercussion(600, 100, 'square', 0.03, 0.04)
     }
 
     rotate() { 
@@ -64,14 +81,16 @@ export class SoundManager {
     }
 
     land() {
-        // 触底音效：麻将牌轻碰的声音 (高频正弦波快速滑落，清脆)
-        this.playPercussion(1200, 600, 'sine', 0.03, 0.1)
+        // 触底音效：沉闷的“笃”声 (Tetris.io 风格)
+        // 低频正弦波快速下潜，音量较小，不喧宾夺主
+        this.playPercussion(350, 50, 'sine', 0.03, 0.08)
     }
 
     drop() { 
-        // 锁定音效：同接触音效材质 (正弦波)，音量更大，更清脆
-        // 保持高频特性，避免低频造成的沉闷感
-        this.playPercussion(1200, 600, 'sine', 0.05, 0.25) 
+        // 锁定音效：干脆的撞击声 (Tetris.io 风格)
+        // 降低起始频率避免"啾"声，使用锯齿波 (sawtooth) 增加粗糙感和冲击力
+        // 频率快速下潜 (220Hz -> 20Hz)，模拟重物落地的短促低音
+        this.playPercussion(220, 20, 'sawtooth', 0.04, 0.15) 
     }
     
     clear(lines) {
