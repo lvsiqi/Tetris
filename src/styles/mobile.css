@@ -275,6 +275,12 @@
         font-weight: bold;
         font-size: 0.8rem; /* 稍微调小字体 */
         letter-spacing: 0;
+        /* 防止长分数换行撑高，或过长撑宽 */
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 80px;
+        text-align: right;
     }
 
     /* 移动端主题切换按钮 - 滚轮风格 */
