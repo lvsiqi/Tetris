@@ -1,5 +1,26 @@
 import { getRenderColor } from '../utils/BlockBehavior'
 import { hexToRgba } from './utils'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawChalkLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Chalk Style: 粉笔灰 (白色粉尘)
+    const t = 1 - alpha
+    
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`
+    
+    // 随机散落的粉尘点
+    for(let i=0; i<5; i++) {
+        const px = x + BLOCK_SIZE/2 + (Math.random()-0.5) * BLOCK_SIZE * 1.5 * t
+        const py = y + BLOCK_SIZE/2 + (Math.random()-0.5) * BLOCK_SIZE * 1.5 * t
+        const size = Math.random() * 2
+        
+        ctx.fillRect(px, py, size, size)
+    }
+}
 
 export function drawChalkStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

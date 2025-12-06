@@ -1,5 +1,44 @@
 import { getRenderColor } from '../utils/BlockBehavior'
 import { hexToRgba } from './utils'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawOrigamiLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Origami Style: 盖章式放大 (Stamp)
+    const t = 1 - alpha
+    // 瞬间放大然后迅速恢复
+    const scale = 1 + Math.sin(t * Math.PI) * 0.15
+    
+    const cx = x + BLOCK_SIZE / 2
+    const cy = y + BLOCK_SIZE / 2
+    
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(scale, scale)
+    
+    // 绘制折纸样式覆盖
+    ctx.fillStyle = hexToRgba(effect.color, alpha)
+    
+    // 左上
+    ctx.beginPath()
+    ctx.moveTo(-BLOCK_SIZE/2, -BLOCK_SIZE/2)
+    ctx.lineTo(BLOCK_SIZE/2, -BLOCK_SIZE/2)
+    ctx.lineTo(-BLOCK_SIZE/2, BLOCK_SIZE/2)
+    ctx.fill()
+    
+    // 右下 (深色)
+    ctx.fillStyle = hexToRgba(effect.color, alpha * 0.6)
+    ctx.beginPath()
+    ctx.moveTo(BLOCK_SIZE/2, -BLOCK_SIZE/2)
+    ctx.lineTo(BLOCK_SIZE/2, BLOCK_SIZE/2)
+    ctx.lineTo(-BLOCK_SIZE/2, BLOCK_SIZE/2)
+    ctx.fill()
+    
+    ctx.restore()
+}
 
 export function drawOrigamiStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

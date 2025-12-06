@@ -1,4 +1,32 @@
 import { getRenderColor } from '../utils/BlockBehavior'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawBlueprintLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Blueprint Style: 扫描线 (水平线扫过)
+    const t = 1 - alpha
+    
+    ctx.save()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
+    ctx.lineWidth = 2
+    
+    // 扫描线位置
+    const scanY = y + t * BLOCK_SIZE
+    
+    ctx.beginPath()
+    ctx.moveTo(x, scanY)
+    ctx.lineTo(x + BLOCK_SIZE, scanY)
+    ctx.stroke()
+    
+    // 扫描后的高亮区域
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'
+    ctx.fillRect(x, y, BLOCK_SIZE, t * BLOCK_SIZE)
+    
+    ctx.restore()
+}
 
 export function drawBlueprintStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

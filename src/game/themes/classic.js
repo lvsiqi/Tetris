@@ -1,4 +1,24 @@
 import { getRenderColor } from '../utils/BlockBehavior'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawClassicLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Classic Style
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.25})`
+    ctx.fillRect(x, y, BLOCK_SIZE, BLOCK_SIZE)
+    
+    const scale = 1 + (1 - alpha) * 0.4
+    const offset = (scale - 1) * BLOCK_SIZE / 2
+    
+    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`
+    ctx.lineWidth = 2
+    ctx.strokeRect(x - offset, y - offset, BLOCK_SIZE * scale, BLOCK_SIZE * scale)
+    ctx.globalCompositeOperation = 'source-over'
+}
 
 export function drawClassicStyle(ctx, matrix, offset, blockSize, filter) {
     // 批量渲染优化：按颜色分组

@@ -1,4 +1,29 @@
 import { getRenderColor } from '../utils/BlockBehavior'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawGlitchLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Glitch Style: 剧烈抖动 + 噪点
+    const t = 1 - alpha
+    // 随机抖动位移
+    const offsetX = (Math.random() - 0.5) * 10 * alpha
+    const offsetY = (Math.random() - 0.5) * 5 * alpha
+    
+    ctx.save()
+    ctx.translate(x + offsetX, y + offsetY)
+    
+    // 绘制 RGB 分离残影
+    ctx.globalCompositeOperation = 'screen'
+    ctx.fillStyle = 'rgba(255, 0, 0, 0.8)'
+    ctx.fillRect(-2, 0, BLOCK_SIZE, BLOCK_SIZE)
+    ctx.fillStyle = 'rgba(0, 255, 255, 0.8)'
+    ctx.fillRect(2, 0, BLOCK_SIZE, BLOCK_SIZE)
+    
+    ctx.restore()
+}
 
 export function drawGlitchStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

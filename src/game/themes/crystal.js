@@ -1,5 +1,44 @@
 import { getRenderColor } from '../utils/BlockBehavior'
 import { hexToRgba } from './utils'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawCrystalLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Crystal Style: 十字星芒 (Lens Flare)
+    const t = 1 - alpha
+    const cx = x + BLOCK_SIZE / 2
+    const cy = y + BLOCK_SIZE / 2
+    
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.translate(cx, cy)
+    
+    // 旋转星芒
+    ctx.rotate(t * Math.PI)
+    
+    // 调整：缩短星芒长度 (原来是 1+t，太长了)
+    const size = BLOCK_SIZE * (0.6 + t * 0.4)
+    // 调整：降低亮度 alpha -> alpha * 0.4
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.4})`
+    
+    // 绘制十字
+    ctx.beginPath()
+    ctx.moveTo(-size, 0); ctx.lineTo(size, 0) // 水平
+    ctx.moveTo(0, -size); ctx.lineTo(0, size) // 垂直
+    ctx.lineWidth = 2
+    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.4})`
+    ctx.stroke()
+    
+    // 中心亮斑
+    ctx.beginPath()
+    ctx.arc(0, 0, 4, 0, Math.PI*2)
+    ctx.fill()
+    
+    ctx.restore()
+}
 
 export function drawCrystalStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

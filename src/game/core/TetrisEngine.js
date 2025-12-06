@@ -21,6 +21,7 @@ export class TetrisEngine {
     constructor(canvas, nextCanvas, holdCanvas, callbacks = {}, dependencies = {}) {
         this.renderer = dependencies.renderer || new TetrisRenderer(canvas, nextCanvas, holdCanvas)
         this.particleSystem = dependencies.particleSystem || new ParticleSystem()
+        this.renderer.setParticleSystem(this.particleSystem)
         this.sound = dependencies.sound || new SoundManager()
         this.haptics = dependencies.haptics || new HapticManager()
         this.scoring = dependencies.scoring || new ScoringSystem()
@@ -73,6 +74,9 @@ export class TetrisEngine {
             this.renderer.setTheme(theme)
             this.nextDirty = true
             this.holdDirty = true
+            // 强制重绘预览区域
+            this.renderer.drawNextPiece(this.nextPiece)
+            this.renderer.drawHoldPiece(this.holdPiece)
         }
     }
 

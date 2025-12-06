@@ -1,4 +1,40 @@
 import { getRenderColor } from '../utils/BlockBehavior'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawRunesLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Runes Style: 魔法激活 (符文闪光上升)
+    // 调整：降低整体亮度和线条粗细，减少晃眼感
+    const t = 1 - alpha
+    const cx = x + BLOCK_SIZE / 2
+    const cy = y + BLOCK_SIZE / 2
+    
+    ctx.save()
+    ctx.strokeStyle = effect.color
+    ctx.lineWidth = 1.5 // 变细 2 -> 1.5
+    ctx.globalAlpha = alpha * 0.5 // 大幅降低不透明度 1.0 -> 0.5
+    
+    // 符文符号上升
+    const lift = t * 10 // 减慢上升幅度 15 -> 10
+    
+    ctx.beginPath()
+    // 简单的魔法阵圆圈
+    ctx.arc(cx, cy - lift, BLOCK_SIZE/3, 0, Math.PI*2)
+    ctx.stroke()
+    
+    // 内部符号
+    ctx.beginPath()
+    ctx.moveTo(cx, cy - lift - BLOCK_SIZE/3)
+    ctx.lineTo(cx, cy - lift + BLOCK_SIZE/3)
+    ctx.moveTo(cx - BLOCK_SIZE/3, cy - lift)
+    ctx.lineTo(cx + BLOCK_SIZE/3, cy - lift)
+    ctx.stroke()
+    
+    ctx.restore()
+}
 
 export function drawRunesStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

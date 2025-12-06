@@ -1,4 +1,33 @@
 import { getRenderColor } from '../utils/BlockBehavior'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawSteampunkLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Steampunk Style: 蒸汽喷射 (向上飘的烟雾)
+    // 调整：降低不透明度，让蒸汽更淡，不遮挡视线
+    const t = 1 - alpha
+    
+    ctx.save()
+    // 降低 alpha 倍率从 0.6 -> 0.3，颜色稍微偏白一点
+    ctx.fillStyle = `rgba(240, 240, 240, ${alpha * 0.3})`
+    
+    // 绘制几个圆形模拟烟雾团
+    const puffCount = 3
+    for(let i=0; i<puffCount; i++) {
+        const px = x + BLOCK_SIZE/2 + (Math.random()-0.5) * 10
+        const py = y + BLOCK_SIZE/2 - t * 15 - i*4 // 稍微减慢上升速度
+        const r = 4 + t * 8 // 稍微减小半径
+        
+        ctx.beginPath()
+        ctx.arc(px, py, r, 0, Math.PI*2)
+        ctx.fill()
+    }
+    
+    ctx.restore()
+}
 
 export function drawSteampunkStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

@@ -1,3 +1,21 @@
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawAsciiLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // ASCII Style: 字符闪动 (0/1 向上飘)
+    const t = 1 - alpha
+    
+    ctx.fillStyle = '#0f0'
+    ctx.font = '12px monospace'
+    ctx.globalAlpha = alpha
+    
+    const char = Math.random() > 0.5 ? '1' : '0'
+    ctx.fillText(char, x + BLOCK_SIZE/2, y + BLOCK_SIZE/2 - t * 20)
+}
+
 export function drawAsciiStyle(ctx, matrix, offset, blockSize, filter) {
     ctx.font = `${blockSize * 0.8}px monospace`
     ctx.textAlign = 'center'

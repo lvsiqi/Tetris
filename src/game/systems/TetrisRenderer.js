@@ -1,7 +1,7 @@
 import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, BLOCK_TYPES } from '../config/constants'
 import { GHOST_ALPHA, GHOST_HIDE_HEIGHT } from '../config/config'
 import { isDynamic, getRenderColor } from '../utils/BlockBehavior'
-import { drawClassicStyle } from '../themes/classic'
+import { drawClassicStyle, drawClassicLock } from '../themes/classic'
 
 export class TetrisRenderer {
     constructor(canvas, nextCanvas, holdCanvas) {
@@ -36,11 +36,14 @@ export class TetrisRenderer {
 
     initThemeStrategies() {
         this.loadedStrategies = {
-            'classic': drawClassicStyle
+            'classic': {
+                draw: drawClassicStyle,
+                lock: drawClassicLock
+            }
         }
         
         this.themeLoaders = {
-            'classic': () => Promise.resolve({ drawClassicStyle }),
+            'classic': () => Promise.resolve({ drawClassicStyle, drawClassicLock }),
             'jelly': () => import('../themes/jelly'),
             'neon': () => import('../themes/neon'),
             'origami': () => import('../themes/origami'),
@@ -55,7 +58,20 @@ export class TetrisRenderer {
             'universe': () => import('../themes/universe'),
             'glitch': () => import('../themes/glitch'),
             'ink': () => import('../themes/ink'),
-            'crystal': () => import('../themes/crystal')
+            'crystal': () => import('../themes/crystal'),
+            'lego': () => import('../themes/lego'),
+            'hologram': () => import('../themes/hologram'),
+            'circuit': () => import('../themes/circuit'),
+            'comic': () => import('../themes/comic'),
+            'alchemy': () => import('../themes/alchemy')
+        }
+    }
+
+    setParticleSystem(particleSystem) {
+        this.particleSystem = particleSystem
+        // Apply current theme's lock strategy if available
+        if (this.loadedStrategies[this.currentTheme] && this.loadedStrategies[this.currentTheme].lock) {
+            this.particleSystem.setLockStrategy(this.loadedStrategies[this.currentTheme].lock)
         }
     }
 
@@ -66,27 +82,42 @@ export class TetrisRenderer {
         
         // 1. 如果已经加载，直接使用
         if (this.loadedStrategies[theme]) {
-            this.currentDrawStrategy = this.loadedStrategies[theme]
+            const strategy = this.loadedStrategies[theme]
+            this.currentDrawStrategy = strategy.draw
+            if (this.particleSystem && strategy.lock) {
+                this.particleSystem.setLockStrategy(strategy.lock)
+            }
             this.markDirty()
+            this.forceRedrawNext = true
             return
         }
 
         // 2. 如果未加载，发起加载
         if (this.themeLoaders[theme]) {
             this.themeLoaders[theme]().then(module => {
-                // 构造导出函数名: drawThemeStyle
-                const exportName = `draw${theme.charAt(0).toUpperCase() + theme.slice(1)}Style`
-                const strategy = module[exportName]
+                const themeName = theme.charAt(0).toUpperCase() + theme.slice(1)
+                const drawExportName = `draw${themeName}Style`
+                const lockExportName = `draw${themeName}Lock`
                 
-                if (strategy) {
-                    this.loadedStrategies[theme] = strategy
+                const drawStrategy = module[drawExportName]
+                const lockStrategy = module[lockExportName]
+                
+                if (drawStrategy) {
+                    this.loadedStrategies[theme] = {
+                        draw: drawStrategy,
+                        lock: lockStrategy
+                    }
                     // 只有当用户仍然停留在该主题时才应用
                     if (this.currentTheme === theme) {
-                        this.currentDrawStrategy = strategy
+                        this.currentDrawStrategy = drawStrategy
+                        if (this.particleSystem && lockStrategy) {
+                            this.particleSystem.setLockStrategy(lockStrategy)
+                        }
                         this.markDirty()
+                        this.forceRedrawNext = true
                     }
                 } else {
-                    console.error(`Theme strategy ${exportName} not found in module`)
+                    console.error(`Theme strategy ${drawExportName} not found in module`)
                 }
             }).catch(err => {
                 console.error(`Failed to load theme: ${theme}`, err)
@@ -212,12 +243,15 @@ export class TetrisRenderer {
         // 6. 绘制预览和暂存 (仅当需要时重绘，或者包含炸弹时需要持续重绘以显示闪烁动画)
         const hasBomb = (piece) => piece && piece.matrix && piece.matrix.some(row => row.some(val => isDynamic(val)));
 
-        if (game.nextDirty || hasBomb(game.nextPiece)) {
+        if (game.nextDirty || hasBomb(game.nextPiece) || this.forceRedrawNext) {
             this.drawNextPiece(game.nextPiece)
         }
-        if (game.holdDirty || hasBomb(game.holdPiece)) {
+        if (game.holdDirty || hasBomb(game.holdPiece) || this.forceRedrawNext) {
             this.drawHoldPiece(game.holdPiece)
         }
+        
+        // 重置强制重绘标志
+        this.forceRedrawNext = false;
     }
     
     renderStaticLayer(board) {

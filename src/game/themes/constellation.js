@@ -1,5 +1,31 @@
 import { getRenderColor } from '../utils/BlockBehavior'
 import { hexToRgba } from './utils'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawConstellationLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Constellation Style: 星光连线 (闪烁)
+    const t = 1 - alpha
+    const cx = x + BLOCK_SIZE / 2
+    const cy = y + BLOCK_SIZE / 2
+    
+    ctx.save()
+    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`
+    ctx.lineWidth = 1
+    
+    // 十字星光闪烁
+    // 调整：大幅缩短星光长度 0.8 -> 0.4
+    const len = BLOCK_SIZE * 0.4 * (1 - t) 
+    ctx.beginPath()
+    ctx.moveTo(cx - len, cy); ctx.lineTo(cx + len, cy)
+    ctx.moveTo(cx, cy - len); ctx.lineTo(cx, cy + len)
+    ctx.stroke()
+    
+    ctx.restore()
+}
 
 export function drawConstellationStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

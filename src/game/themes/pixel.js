@@ -1,5 +1,37 @@
 import { getRenderColor } from '../utils/BlockBehavior'
 import { hexToRgba } from './utils'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawPixelLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Pixel Style: 像素溶解 (方块分解为小点)
+    const t = 1 - alpha
+    const pixelSize = BLOCK_SIZE / 4
+    
+    ctx.fillStyle = effect.color
+    
+    // 模拟像素散开
+    for(let i=0; i<4; i++) {
+        for(let j=0; j<4; j++) {
+            // 随着时间推移，像素点向四周扩散
+            const offsetX = (j - 1.5) * t * 10
+            const offsetY = (i - 1.5) * t * 10
+            
+            // 随机消失
+            if (Math.random() > t) {
+                ctx.globalAlpha = alpha
+                ctx.fillRect(
+                    x + j*pixelSize + offsetX, 
+                    y + i*pixelSize + offsetY, 
+                    pixelSize, pixelSize
+                )
+            }
+        }
+    }
+}
 
 export function drawPixelStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

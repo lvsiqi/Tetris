@@ -1,5 +1,34 @@
 import { getRenderColor } from '../utils/BlockBehavior'
 import { hexToRgba } from './utils'
+import { BLOCK_SIZE } from '../config/constants'
+
+export function drawUniverseLock(ctx, effect) {
+    const alpha = Math.max(0, effect.life)
+    const x = effect.x * BLOCK_SIZE
+    const y = effect.y * BLOCK_SIZE
+
+    // Universe Style: 奇点爆发 (Singularity)
+    // 调整：极度柔和，半透明暗紫色收缩，无描边，无纯黑
+    const t = 1 - alpha
+    const cx = x + BLOCK_SIZE / 2
+    const cy = y + BLOCK_SIZE / 2
+    
+    ctx.save()
+    
+    // 核心坍缩
+    if (t < 0.8) {
+        // 使用半透明的深紫色，而不是纯黑，避免视觉突兀
+        ctx.fillStyle = `rgba(30, 0, 50, ${alpha * 0.5})`
+        ctx.beginPath()
+        // 尺寸从 0.6 倍方块大小缩小到 0
+        ctx.arc(cx, cy, (BLOCK_SIZE * 0.6) * (1 - t/0.8), 0, Math.PI*2)
+        ctx.fill()
+        
+        // 移除所有描边
+    }
+    
+    ctx.restore()
+}
 
 export function drawUniverseStyle(ctx, matrix, offset, blockSize, filter) {
     matrix.forEach((row, y) => {

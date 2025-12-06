@@ -30,14 +30,19 @@ export const THEME_THRESHOLDS = [
     { score: 1000, theme: 'origami' },   // 极简折纸
     { score: 1500, theme: 'chalk' },     // 粉笔涂鸦
     { score: 2000, theme: 'ink' },       // 泼墨写意
+    { score: 2500, theme: 'comic' },     // 美漫风格
     { score: 3000, theme: 'bubble' },    // 梦幻气泡
     { score: 4000, theme: 'jelly' },     // Q弹果冻
+    { score: 5000, theme: 'lego' },      // 积木拼接
     { score: 6000, theme: 'ascii' },     // 代码矩阵
     { score: 8000, theme: 'steampunk' }, // 蒸汽朋克
     { score: 10000, theme: 'runes' },     // 远古符文
+    { score: 12000, theme: 'alchemy' },   // 神秘炼金 (New)
     { score: 15000, theme: 'blueprint' },    // 工程蓝图
     { score: 20000, theme: 'neon' },      // 赛博霓虹
+    { score: 25000, theme: 'circuit' },   // 电子回路
     { score: 30000, theme: 'crystal' }, // 棱镜晶体
     { score: 40000, theme: 'constellation' },   // 星际星座
+    { score: 60000, theme: 'hologram' },  // 全息投影
     { score: 100000, theme: 'universe' }   // 浩瀚宇宙 (终极形态)
 ]
