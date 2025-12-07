@@ -68,6 +68,14 @@ export class GamepadInput {
 
         if (!gp) return
 
+        // Check for any input to report type
+        const hasInput = gp.buttons.some(b => b.pressed) || 
+                         gp.axes.some(a => Math.abs(a) > this.stickThreshold)
+        
+        if (hasInput) {
+            this.inputManager.reportInputType('gamepad')
+        }
+
         // Handle Pause (Start Button) - Always check regardless of game state
         if (gp.buttons[9].pressed && !this.prevButtons[9]) {
              this.inputManager.callbacks.onPause?.()

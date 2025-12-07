@@ -11,6 +11,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   let engine = null
   const inputManager = ref(null)
   const isThemeLocked = ref(false)
+  const inputType = ref('keyboard')
 
   // 1. 游戏状态管理
   const gameState = useGameState()
@@ -134,7 +135,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         }
       },
       onThemeLock: toggleThemeLock,
-      onThemeSwitch: cycleTheme
+      onThemeSwitch: cycleTheme,
+      onInputTypeChange: (type) => {
+        inputType.value = type
+      }
     })
     inputManager.value.attach()
   })
@@ -258,6 +262,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     handleRestart,
     handleCancelSave: handleCancelSaveWrapper,
     toggleThemeLock,
-    cycleTheme
+    cycleTheme,
+    inputType
   }
 }

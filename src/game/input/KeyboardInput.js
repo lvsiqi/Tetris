@@ -45,6 +45,7 @@ export class KeyboardInput {
     }
 
     handleKeyDown(e) {
+        this.inputManager.reportInputType('keyboard')
         const action = KEY_BINDINGS[e.code]
         
         // 阻止游戏按键的默认行为（滚动等）

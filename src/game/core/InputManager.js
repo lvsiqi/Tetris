@@ -8,6 +8,7 @@ export class InputManager {
     constructor(engine, callbacks = {}) {
         this.engine = engine
         this.callbacks = callbacks
+        this.lastInputType = 'keyboard'
         
         this.keyboard = new KeyboardInput(this)
         this.touch = new TouchInput(this)
@@ -15,6 +16,13 @@ export class InputManager {
 
         this.inputAnimationFrameId = null
         this.boundInputLoop = this.inputLoop.bind(this)
+    }
+
+    reportInputType(type) {
+        if (this.lastInputType !== type) {
+            this.lastInputType = type
+            this.callbacks.onInputTypeChange?.(type)
+        }
     }
 
     attach() {
