@@ -43,6 +43,9 @@ export function drawCircuitStyle(ctx, matrix, offset, blockSize, filter) {
     // if the context has residual shadow state from previous operations.
     ctx.shadowBlur = 0
     ctx.shadowColor = 'transparent'
+    
+    // Check if we are drawing a ghost piece
+    const isGhost = ctx.globalAlpha < 0.9;
 
     matrix.forEach((row, y) => {
         row.forEach((value, x) => {
@@ -64,14 +67,16 @@ export function drawCircuitStyle(ctx, matrix, offset, blockSize, filter) {
                 ctx.lineWidth = 1
 
                 // 1. PCB Background (Brighter Green/Black)
-                ctx.fillStyle = '#1a3a1a' // Was #0a1a0a
+                // 恢复原始背景色，让 globalAlpha 控制透明度
+                ctx.fillStyle = '#1a3a1a' 
                 ctx.fillRect(px, py, blockSize, blockSize)
                 
                 // Border
-                ctx.strokeStyle = '#2a4a2a' // Was #1a2a1a
+                ctx.strokeStyle = '#2a4a2a' 
                 ctx.strokeRect(px, py, blockSize, blockSize)
 
                 // 2. Traces (using block color)
+                // 恢复原始颜色设置
                 ctx.strokeStyle = color
                 ctx.fillStyle = color
                 ctx.lineWidth = 2
@@ -169,20 +174,24 @@ export function drawCircuitStyle(ctx, matrix, offset, blockSize, filter) {
                 
                 ctx.stroke()
                 
-                // Glow for lines
-                ctx.shadowBlur = 5
-                ctx.shadowColor = color
-                ctx.stroke()
+                // Glow for lines (Only if not ghost)
+                if (!isGhost) {
+                    ctx.shadowBlur = 5
+                    ctx.shadowColor = color
+                    ctx.stroke()
+                }
                 
                 // Draw Node (Circle)
                 ctx.beginPath()
                 ctx.arc(cx, cy, r, 0, Math.PI * 2)
                 ctx.fill()
                 
-                // Glow for node
-                ctx.shadowBlur = 5
-                ctx.shadowColor = color
-                ctx.fill()
+                // Glow for node (Only if not ghost)
+                if (!isGhost) {
+                    ctx.shadowBlur = 5
+                    ctx.shadowColor = color
+                    ctx.fill()
+                }
                 
                 ctx.restore()
             }

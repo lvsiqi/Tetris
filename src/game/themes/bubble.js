@@ -42,6 +42,10 @@ export function drawBubbleLock(ctx, effect) {
 }
 
 export function drawBubbleStyle(ctx, matrix, offset, blockSize, filter) {
+    // Check if we are drawing a ghost piece based on globalAlpha
+    // Standard draw uses 1.0, ghost uses GHOST_ALPHA (0.3)
+    const isGhost = ctx.globalAlpha < 0.9;
+
     matrix.forEach((row, y) => {
         row.forEach((value, x) => {
             if (value !== 0) {
@@ -57,10 +61,11 @@ export function drawBubbleStyle(ctx, matrix, offset, blockSize, filter) {
 
                 ctx.save()
 
-                // 1. 整体辉光 (Outer Glow) - 增加鲜艳度
-                // 使用颜色本身的辉光，让气泡看起来在发光
-                ctx.shadowColor = color
-                ctx.shadowBlur = 8
+                // 1. 整体辉光 (Outer Glow) - Ghost 模式下禁用以避免过度叠加
+                if (!isGhost) {
+                    ctx.shadowColor = color
+                    ctx.shadowBlur = 8
+                }
                 
                 // 2. 气泡主体 (Bubble Body)
                 // 使用径向渐变，边缘色彩浓郁，中心通透
@@ -79,25 +84,34 @@ export function drawBubbleStyle(ctx, matrix, offset, blockSize, filter) {
                 ctx.shadowColor = 'transparent'
                 ctx.shadowBlur = 0
 
-                // 3. 顶部强高光 (Main Highlight) - 模拟窗户反射
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
-                ctx.beginPath()
-                // 变形的椭圆，更有液态感
-                ctx.ellipse(cx - r*0.35, cy - r*0.35, r*0.25, r*0.15, Math.PI/4, 0, Math.PI*2)
-                ctx.fill()
-                
-                // 4. 底部反光 (Secondary Highlight)
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
-                ctx.beginPath()
-                ctx.arc(cx + r*0.3, cy + r*0.3, r*0.1, 0, Math.PI*2)
-                ctx.fill()
+                if (!isGhost) {
+                    // 3. 顶部强高光 (Main Highlight) - 模拟窗户反射
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
+                    ctx.beginPath()
+                    // 变形的椭圆，更有液态感
+                    ctx.ellipse(cx - r*0.35, cy - r*0.35, r*0.25, r*0.15, Math.PI/4, 0, Math.PI*2)
+                    ctx.fill()
+                    
+                    // 4. 底部反光 (Secondary Highlight)
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+                    ctx.beginPath()
+                    ctx.arc(cx + r*0.3, cy + r*0.3, r*0.1, 0, Math.PI*2)
+                    ctx.fill()
 
-                // 5. 边缘亮线 (Rim Light) - 增加轮廓清晰度
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'
-                ctx.lineWidth = 1
-                ctx.beginPath()
-                ctx.arc(cx, cy, r - 0.5, 0, Math.PI * 2)
-                ctx.stroke()
+                    // 5. 边缘亮线 (Rim Light) - 增加轮廓清晰度
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, r - 0.5, 0, Math.PI * 2)
+                    ctx.stroke()
+                } else {
+                    // Ghost 模式下加一个简单的边缘线，增加辨识度
+                    ctx.strokeStyle = hexToRgba(color, 0.5)
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, r - 0.5, 0, Math.PI * 2)
+                    ctx.stroke()
+                }
 
                 ctx.restore()
             }

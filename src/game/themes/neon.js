@@ -43,22 +43,25 @@ export function drawNeonStyle(ctx, matrix, offset, blockSize, filter) {
                 const color = getRenderColor(value)
 
                 // 1. 内部填充 (深色半透明，透出背景)
-                // 投影时让填充更淡
-                ctx.fillStyle = hexToRgba(color, isGhost ? 0.1 : 0.1)
+                // 保持一致的填充度，让 globalAlpha 控制最终透明度
+                ctx.fillStyle = hexToRgba(color, 0.1)
                 ctx.fillRect(px + 2, py + 2, blockSize - 4, blockSize - 4)
 
                 // 2. 强力发光边框
-                // 投影时大幅降低发光强度
-                ctx.shadowBlur = isGhost ? 5 : 10
+                // 投影时移除发光，避免过度叠加
+                ctx.shadowBlur = isGhost ? 0 : 10
                 ctx.shadowColor = color
-                // 关键：投影时降低线条本身的透明度
-                ctx.strokeStyle = isGhost ? hexToRgba(color, 0.6) : color
-                ctx.lineWidth = isGhost ? 1 : 2
+                
+                // 恢复线条颜色，让 globalAlpha 控制透明度
+                ctx.strokeStyle = color
+                ctx.lineWidth = 2
                 ctx.strokeRect(px + 2, py + 2, blockSize - 4, blockSize - 4)
                 
                 // 3. 核心高亮 (增加层次)
                 ctx.shadowBlur = 0
-                ctx.fillStyle = isGhost ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.3)'
+                // 投影时也可以保留高亮，但因为 globalAlpha 的存在，它会自动变暗
+                // 为了保持 Neon 的通透感，我们保留它
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
                 ctx.fillRect(px + 8, py + 8, blockSize - 16, blockSize - 16)
             }
         })

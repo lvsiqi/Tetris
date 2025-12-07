@@ -28,6 +28,9 @@ export function drawConstellationLock(ctx, effect) {
 }
 
 export function drawConstellationStyle(ctx, matrix, offset, blockSize, filter) {
+    // Check if we are drawing a ghost piece
+    const isGhost = ctx.globalAlpha < 0.9;
+
     matrix.forEach((row, y) => {
         row.forEach((value, x) => {
             if (value !== 0) {
@@ -41,10 +44,12 @@ export function drawConstellationStyle(ctx, matrix, offset, blockSize, filter) {
 
                 // 优化：增强辨识度
                 // 1. 背景填充
+                // 恢复原始设置，让 globalAlpha 控制
                 ctx.fillStyle = hexToRgba(color, 0.25)
                 ctx.fillRect(px, py, blockSize, blockSize)
                 
                 // 2. 边框
+                // 恢复原始设置
                 ctx.strokeStyle = hexToRgba(color, 0.5)
                 ctx.lineWidth = 1
                 ctx.strokeRect(px, py, blockSize, blockSize)
@@ -54,13 +59,20 @@ export function drawConstellationStyle(ctx, matrix, offset, blockSize, filter) {
                 const cy = py + blockSize/2
                 
                 ctx.fillStyle = '#fff'
-                ctx.shadowBlur = 4
-                ctx.shadowColor = '#fff'
+                // 仅在 Ghost 模式下移除发光
+                if (!isGhost) {
+                    ctx.shadowBlur = 4
+                    ctx.shadowColor = '#fff'
+                } else {
+                    ctx.shadowBlur = 0
+                }
+                
                 ctx.beginPath()
                 ctx.arc(cx, cy, 2, 0, Math.PI*2)
                 ctx.fill()
                 
                 // 连线 (向四周连接)
+                // 恢复原始设置
                 ctx.strokeStyle = hexToRgba(color, 0.8)
                 ctx.lineWidth = 1.5
                 ctx.shadowBlur = 0 // 连线不需要阴影
