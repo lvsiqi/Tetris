@@ -1,4 +1,4 @@
-import { SCORING, MAX_SPEED_LEVEL } from '../config/config'
+import { SCORING, MAX_SPEED_LEVEL, LEVEL_SPEEDS } from '../config/config'
 
 export class ScoringSystem {
     constructor() {
@@ -45,6 +45,10 @@ export class ScoringSystem {
             if (rowCount === 4) {
                 specialEvent = 'tetris'
                 isDifficult = true
+            } else if (rowCount === 3) {
+                specialEvent = 'triple'
+            } else if (rowCount === 2) {
+                specialEvent = 'double'
             }
         }
         
@@ -80,7 +84,17 @@ export class ScoringSystem {
 
         this.score += roundScore
         this.lines += rowCount
-        this.level = Math.floor(this.lines / 10) + 1
+        
+        // Level calculation:
+        // Level 1: 0-10 lines (11 lines total)
+        // Level 2: 11-20 lines (10 lines total)
+        // Level 3: 21-30 lines (10 lines total)
+        // Formula: floor((lines - 1) / 10) + 1, but ensuring level 1 for 0 lines.
+        if (this.lines <= 10) {
+            this.level = 1
+        } else {
+            this.level = Math.floor((this.lines - 1) / 10) + 1
+        }
 
         return {
             score: this.score,
@@ -98,12 +112,11 @@ export class ScoringSystem {
     }
 
     getDropInterval() {
-        if (this.level <= 10) {
-            return 1000 - (this.level - 1) * 100
-        } else if (this.level <= MAX_SPEED_LEVEL) {
-            return 100 - (this.level - 10) * 8
+        // 优化后的速度曲线 (单位: ms)
+        if (this.level <= 20) {
+            return LEVEL_SPEEDS[this.level - 1];
         } else {
-            return 20
+            return LEVEL_SPEEDS[LEVEL_SPEEDS.length - 1];
         }
     }
 

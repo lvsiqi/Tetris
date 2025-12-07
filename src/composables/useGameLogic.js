@@ -63,6 +63,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
             text += 'TETRIS!'
             evtLevel = Math.max(evtLevel, 3)
           }
+          else if (stats.event.includes('triple')) {
+            text += 'TRIPLE!'
+            evtLevel = Math.max(evtLevel, 2)
+          }
+          else if (stats.event.includes('double')) {
+            text += 'DOUBLE!'
+            evtLevel = Math.max(evtLevel, 2)
+          }
           else if (stats.event.includes('perfect')) {
             text += 'PERFECT CLEAR!'
             evtLevel = 5
