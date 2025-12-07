@@ -194,6 +194,8 @@ export class TetrisEngine {
     }
 
     drop(isUserAction = false, forceLock = false) {
+        if (!this.currentPiece) return
+
         this.currentPiece.y++
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
             this.currentPiece.y--
@@ -341,7 +343,7 @@ export class TetrisEngine {
     }
 
     hold() {
-        if (!this.canHold || this.state !== GAME_STATES.PLAYING) return
+        if (!this.canHold || this.state !== GAME_STATES.PLAYING || !this.currentPiece) return
         
         this.sound.move()
         
@@ -369,6 +371,8 @@ export class TetrisEngine {
     }
 
     hardDrop() {
+        if (!this.currentPiece) return
+
         if (this.ghostY > this.currentPiece.y) {
             this.particleSystem.createHardDropTrail(this.currentPiece, this.currentPiece.y, this.ghostY)
             
@@ -386,6 +390,8 @@ export class TetrisEngine {
     }
 
     move(dir) {
+        if (!this.currentPiece) return
+        
         const wasLanded = this.isLanded()
         this.currentPiece.x += dir
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
@@ -409,6 +415,8 @@ export class TetrisEngine {
     }
 
     rotate(dir = 1) {
+        if (!this.currentPiece) return
+
         const wasLanded = this.isLanded()
         const p = this.currentPiece
         const newRotation = (p.rotation + dir + 4) % 4

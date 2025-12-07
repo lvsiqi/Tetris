@@ -15,7 +15,9 @@ const KEY_BINDINGS = {
     'ShiftRight': ACTIONS.HOLD,
     'KeyL': ACTIONS.THEME_LOCK,
     'KeyT': ACTIONS.THEME_SWITCH,
-    'KeyP': ACTIONS.PAUSE
+    'KeyP': ACTIONS.PAUSE,
+    'Enter': ACTIONS.PAUSE,
+    'Escape': ACTIONS.PAUSE
 }
 
 export class KeyboardInput {

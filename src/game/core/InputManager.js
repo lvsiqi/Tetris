@@ -2,6 +2,7 @@ import { DAS, ARR } from '../config/config'
 import { ACTIONS } from '../config/constants'
 import { KeyboardInput } from '../input/KeyboardInput'
 import { TouchInput } from '../input/TouchInput'
+import { GamepadInput } from '../input/GamepadInput'
 
 export class InputManager {
     constructor(engine, callbacks = {}) {
@@ -10,6 +11,7 @@ export class InputManager {
         
         this.keyboard = new KeyboardInput(this)
         this.touch = new TouchInput(this)
+        this.gamepad = new GamepadInput(this)
 
         this.inputAnimationFrameId = null
         this.boundInputLoop = this.inputLoop.bind(this)
@@ -18,12 +20,14 @@ export class InputManager {
     attach() {
         this.keyboard.attach()
         this.touch.attach()
+        this.gamepad.attach()
         this.startLoop()
     }
 
     detach() {
         this.keyboard.detach()
         this.touch.detach()
+        this.gamepad.detach()
         this.stopLoop()
     }
 
@@ -56,6 +60,7 @@ export class InputManager {
             case ACTIONS.ROTATE_180: this.engine.rotate(2); break;
             case ACTIONS.HARD_DROP: this.engine.hardDrop(); break;
             case ACTIONS.HOLD: this.engine.hold(); break;
+            case ACTIONS.PAUSE: this.callbacks.onPause?.(); break;
             case ACTIONS.THEME_LOCK: this.callbacks.onThemeLock?.(); break;
             case ACTIONS.THEME_SWITCH: this.callbacks.onThemeSwitch?.(); break;
         }
@@ -75,6 +80,9 @@ export class InputManager {
     }
 
     inputLoop(time) {
+        // Update Gamepad State first
+        this.gamepad.update()
+
         if (!this.canInput()) {
             this.inputAnimationFrameId = requestAnimationFrame(this.boundInputLoop)
             return
@@ -90,10 +98,14 @@ export class InputManager {
         const mobileRight = this.touch.getState(ACTIONS.RIGHT)
         const mobileDown = this.touch.getState(ACTIONS.SOFT_DROP)
 
-        // 合并左右移动状态 (键盘 + 触摸)
-        // 逻辑：只要有一方按下，就视为按下；如果两方都按下，取最新的 timer
-        const leftState = this.mergeInputStates(leftKey, mobileLeft)
-        const rightState = this.mergeInputStates(rightKey, mobileRight)
+        // 3. 处理手柄输入
+        const gamepadLeft = this.gamepad.getState(ACTIONS.LEFT)
+        const gamepadRight = this.gamepad.getState(ACTIONS.RIGHT)
+        const gamepadDown = this.gamepad.getState(ACTIONS.SOFT_DROP)
+
+        // 合并左右移动状态 (键盘 + 触摸 + 手柄)
+        const leftState = this.mergeInputStates(leftKey, mobileLeft, gamepadLeft)
+        const rightState = this.mergeInputStates(rightKey, mobileRight, gamepadRight)
         
         // 处理左右移动 (SOCD)
         if (leftState.pressed && rightState.pressed) {
@@ -109,7 +121,7 @@ export class InputManager {
         }
 
         // 处理软降
-        const downState = this.mergeInputStates(downKey, mobileDown)
+        const downState = this.mergeInputStates(downKey, mobileDown, gamepadDown)
         if (downState.pressed) {
             if (performance.now() - downState.timer > DAS) {
                 this.engine.drop(true)
@@ -119,14 +131,16 @@ export class InputManager {
         this.inputAnimationFrameId = requestAnimationFrame(this.boundInputLoop)
     }
 
-    mergeInputStates(stateA, stateB) {
-        if (!stateA.pressed && !stateB.pressed) return { pressed: false }
-        if (stateA.pressed && !stateB.pressed) return stateA
-        if (!stateA.pressed && stateB.pressed) return stateB
+    mergeInputStates(...states) {
+        // Filter out unpressed states
+        const pressedStates = states.filter(s => s && s.pressed)
         
-        // 两者都按下，返回 timer 较大的那个（较晚按下的），或者合并逻辑
-        // 这里我们简单地返回 timer 较大的那个，以便 SOCD 逻辑能正确判断“最后按下”
-        return stateA.timer > stateB.timer ? stateA : stateB
+        if (pressedStates.length === 0) return { pressed: false }
+        
+        // Return the one with the largest timer (latest press)
+        return pressedStates.reduce((latest, current) => {
+            return current.timer > latest.timer ? current : latest
+        })
     }
 
     // 代理移动端方法

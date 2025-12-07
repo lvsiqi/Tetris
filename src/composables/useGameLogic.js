@@ -112,7 +112,17 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
 
     inputManager.value = new InputManager(engine, {
       onPause: () => {
-        if (engine.isGameOver) return
+        if (engine.isGameOver) {
+            startGame()
+            return
+        }
+        
+        // 如果游戏未开始（READY状态），则开始游戏
+        if (!engine.animationId && !engine.isPaused) {
+            startGame()
+            return
+        }
+
         gameState.isPaused.value = engine.pause()
         gameState.startBtnText.value = gameState.isPaused.value ? '继续游戏' : '暂停游戏'
         
