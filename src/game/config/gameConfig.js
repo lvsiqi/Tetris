@@ -28,23 +28,23 @@ export const THEME_THRESHOLDS = [
     { score: 100, theme: 'pixel' },      // 复古像素
     { score: 500, theme: 'glitch' },  // 信号故障
     { score: 1000, theme: 'origami' },   // 极简折纸
-    { score: 1500, theme: 'chalk' },     // 粉笔涂鸦
-    { score: 2000, theme: 'ink' },       // 泼墨写意
-    { score: 2500, theme: 'comic' },     // 美漫风格
-    { score: 3000, theme: 'bubble' },    // 梦幻气泡
-    { score: 4000, theme: 'jelly' },     // Q弹果冻
-    { score: 5000, theme: 'lego' },      // 积木拼接
-    { score: 6000, theme: 'ascii' },     // 代码矩阵
-    { score: 8000, theme: 'steampunk' }, // 蒸汽朋克
-    { score: 10000, theme: 'runes' },     // 远古符文
-    { score: 12000, theme: 'alchemy' },   // 神秘炼金
-    { score: 15000, theme: 'blueprint' },    // 工程蓝图
-    { score: 20000, theme: 'neon' },      // 赛博霓虹
-    { score: 25000, theme: 'stainedglass' },   // 彩绘玻璃 (New)
-    { score: 30000, theme: 'crystal' }, // 棱镜晶体
-    { score: 40000, theme: 'porcelain' }, // 青花瓷 (New)
-    { score: 50000, theme: 'circuit' }, // 电子回路
-    { score: 60000, theme: 'constellation' },   // 星际星座
-    { score: 80000, theme: 'hologram' },  // 全息投影
-    { score: 100000, theme: 'universe' }   // 浩瀚宇宙 (终极形态)
+    { score: 2000, theme: 'chalk' },     // 粉笔涂鸦
+    { score: 3000, theme: 'ink' },       // 泼墨写意
+    { score: 4500, theme: 'comic' },     // 美漫风格
+    { score: 6000, theme: 'bubble' },    // 梦幻气泡
+    { score: 8000, theme: 'jelly' },     // Q弹果冻
+    { score: 10000, theme: 'lego' },      // 积木拼接
+    { score: 12500, theme: 'ascii' },     // 代码矩阵
+    { score: 15000, theme: 'steampunk' }, // 蒸汽朋克
+    { score: 18000, theme: 'runes' },     // 远古符文
+    { score: 22000, theme: 'alchemy' },   // 神秘炼金
+    { score: 26000, theme: 'blueprint' },    // 工程蓝图
+    { score: 32000, theme: 'neon' },      // 赛博霓虹
+    { score: 40000, theme: 'stainedglass' },   // 彩绘玻璃 (New)
+    { score: 50000, theme: 'crystal' }, // 棱镜晶体
+    { score: 65000, theme: 'porcelain' }, // 青花瓷 (New)
+    { score: 80000, theme: 'circuit' }, // 电子回路
+    { score: 95000, theme: 'constellation' },   // 星际星座
+    { score: 110000, theme: 'hologram' },  // 全息投影
+    { score: 130000, theme: 'universe' }   // 浩瀚宇宙 (终极形态)
 ]
