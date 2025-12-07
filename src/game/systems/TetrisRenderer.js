@@ -57,7 +57,7 @@ export class TetrisRenderer {
             'constellation': () => import('../themes/constellation'),
             'universe': () => import('../themes/universe'),
             'glitch': () => import('../themes/glitch'),
-            'ink': () => import('../themes/ink'),
+            'go': () => import('../themes/go'),
             'crystal': () => import('../themes/crystal'),
             'lego': () => import('../themes/lego'),
             'hologram': () => import('../themes/hologram'),

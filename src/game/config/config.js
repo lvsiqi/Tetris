@@ -1,4 +1,4 @@
-export const LOCK_DELAY_MS = 300
+export const LOCK_DELAY_MS = 350
 export const DEFAULT_DROP_INTERVAL = 1000
 export const FPS = 60
 export const DAS = 130

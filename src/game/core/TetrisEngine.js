@@ -231,8 +231,8 @@ export class TetrisEngine {
                 }
                 this.dropCounter = 0 
             } else {
-                // 软掉落时，不播放普通移动音效，避免噪音
-                // this.sound.move() 
+                // 软掉落时，播放移动音效
+                this.sound.move() 
             }
         } else if (isLanded) {
             // 自然下落触底

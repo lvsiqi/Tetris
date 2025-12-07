@@ -2,23 +2,61 @@ import { getRenderColor } from '../utils/BlockBehavior'
 import { BLOCK_SIZE } from '../config/constants'
 
 export function drawComicLock(ctx, effect) {
-    const alpha = Math.max(0, effect.life)
+    const life = Math.max(0, effect.life)
     const x = effect.x * BLOCK_SIZE
     const y = effect.y * BLOCK_SIZE
-    
-    // Comic: Simple white flash (No starburst)
-    ctx.save()
     const cx = x + BLOCK_SIZE / 2
     const cy = y + BLOCK_SIZE / 2
     
-    // Simple expanding white flash
-    const r = (BLOCK_SIZE * 0.4) * (1 + (1 - alpha) * 0.5)
+    ctx.save()
     
-    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`
+    // 漫画风格：爆炸气泡 "POW!" 风格
+    // 随时间放大并淡出
+    const scale = 0.4 + (1 - life) * 0.5
+    ctx.translate(cx, cy)
+    ctx.scale(scale, scale)
+    // 随机旋转一点角度增加动感
+    ctx.rotate((x + y) % 2 === 0 ? 0.2 : -0.2)
+    
+    // 绘制爆炸形状 (不规则多角星)
     ctx.beginPath()
-    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    const spikes = 7
+    const outerRadius = BLOCK_SIZE * 0.6
+    const innerRadius = BLOCK_SIZE * 0.25
+    
+    for (let i = 0; i < spikes * 2; i++) {
+        const r = (i % 2 === 0) ? outerRadius : innerRadius
+        // 稍微随机化一点角度，让形状看起来不那么规则
+        const angle = (Math.PI * i) / spikes - Math.PI / 2
+        const px = Math.cos(angle) * r
+        const py = Math.sin(angle) * r
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+    }
+    ctx.closePath()
+    
+    // 填充黄色
+    ctx.fillStyle = `rgba(255, 220, 0, ${life})` 
     ctx.fill()
     
+    // 黑色粗描边
+    ctx.strokeStyle = `rgba(0, 0, 0, ${life})`
+    ctx.lineWidth = 2
+    ctx.stroke()
+    
+    // 内部加几条放射线 (Action Lines)
+    ctx.beginPath()
+    for (let i = 0; i < 4; i++) {
+        const angle = (Math.PI * 2 * i) / 4 + Math.PI / 4
+        const r1 = innerRadius * 0.5
+        const r2 = outerRadius * 0.8
+        ctx.moveTo(Math.cos(angle) * r1, Math.sin(angle) * r1)
+        ctx.lineTo(Math.cos(angle) * r2, Math.sin(angle) * r2)
+    }
+    ctx.strokeStyle = `rgba(0, 0, 0, ${life * 0.5})`
+    ctx.lineWidth = 1
+    ctx.stroke()
+
     ctx.restore()
 }
 
