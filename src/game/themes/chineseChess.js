@@ -155,11 +155,13 @@ export function drawChineseChessStyle(ctx, matrix, offset, blockSize, filter) {
                 let char, charColor
                 if (value <= 4) { // 红方 (Red)
                     // 使用 globalX 和 矩阵内部 y 作为种子
-                    const index = Math.abs((globalX * 7 + y * 13)) % RED_CHARS.length
+                    // Fix: globalX 可能是小数 (在预览区域居中时)，导致索引为小数，取数组得到 undefined
+                    // 需要 Math.floor 取整
+                    const index = Math.floor(Math.abs((globalX * 7 + y * 13))) % RED_CHARS.length
                     char = RED_CHARS[index]
                     charColor = '#c0392b'
                 } else if (value <= 7) { // 黑方 (Black)
-                    const index = Math.abs((globalX * 11 + y * 17)) % BLACK_CHARS.length
+                    const index = Math.floor(Math.abs((globalX * 11 + y * 17))) % BLACK_CHARS.length
                     char = BLACK_CHARS[index]
                     charColor = '#2c3e50'
                 } else { // 炸弹 (Bomb)
