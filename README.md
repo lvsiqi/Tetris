@@ -1,6 +1,6 @@
-# Vue 3 俄罗斯方块项目文档
+# Vue 3 俄罗斯方块 (Tetris H5) 项目文档
 
-本项目已使用 Vue 3 + Vite 重构，支持代码混淆和模块化开发。
+本项目是一个基于 Vue 3 + Vite 构建的高性能、响应式 H5 俄罗斯方块游戏。项目采用模块化架构，支持双端（桌面/移动）适配，内置多种视觉主题和丰富的游戏策略机制。
 
 ## 目录结构
 
@@ -9,18 +9,82 @@ vue-tetris-h5/
 ├── dist/               # 打包输出目录
 ├── public/             # 静态资源
 ├── src/
-│   ├── api/            # API 交互模块
-│   │   └── userScore.js
-│   ├── game/           # 游戏核心逻辑
-│   │   └── TetrisEngine.js
+│   ├── api/            # API 交互模块 (用户分数等)
+│   ├── composables/    # Vue 组合式函数 (游戏逻辑与UI的桥梁)
+│   │   ├── useGameLogic.js   # 核心游戏逻辑绑定
+│   │   ├── useGameState.js   # 状态管理
+│   │   └── ...
+│   ├── game/           # 游戏核心引擎 (独立于 Vue)
+│   │   ├── config/     # 配置文件 (常量、参数)
+│   │   ├── core/       # 核心类 (Engine, Input)
+│   │   ├── input/      # 输入适配器 (Keyboard, Touch, Gamepad)
+│   │   ├── models/     # 数据模型 (Piece, Arena)
+│   │   ├── systems/    # 子系统 (Renderer, Sound, Particles, Scoring)
+│   │   ├── themes/     # 视觉主题策略
+│   │   └── utils/      # 工具函数 (Rules, Collision, Randomizer)
+│   ├── styles/         # CSS 样式文件 (分模块管理)
 │   ├── App.vue         # 主应用组件
-│   ├── main.js         # 入口文件
-│   └── style.css       # 全局样式
+│   └── main.js         # 入口文件
 ├── index.html          # HTML 入口
 ├── package.json        # 项目配置
-├── vite.config.js      # Vite 构建配置
-└── README.md           # 说明文档
+└── vite.config.js      # Vite 构建配置
 ```
+
+## 1. 双端页面布局与样式
+
+项目采用 Flexbox 布局实现响应式设计，通过 CSS 变量实现主题定制。
+
+*   **桌面端布局**:
+    *   采用左右分栏结构：左侧为游戏主区域 (`.game-area`)，右侧为信息面板 (`.info-panel`)。
+    *   视觉风格：科技感 (Tech) 主题，使用 Cyan 色调 (`var(--tech-cyan)`) 和多边形裁剪 (`clip-path`) 营造未来感。
+*   **移动端适配 (`mobile.css`)**:
+    *   **断点**: `max-width: 768px`。
+    *   **布局调整**: 切换为纵向 Flex 布局，游戏区域置顶，信息面板紧随其后。
+    *   **交互优化**: 隐藏键盘操作提示，显示触摸控制区域。
+    *   **视口适配**: 针对移动端浏览器地址栏高度问题进行了优化。
+
+## 2. 游戏引擎架构 (`src/game/core/`)
+
+游戏核心逻辑与 UI 框架解耦，主要由 `TetrisEngine` 类驱动。
+
+*   **核心循环**: 基于 `requestAnimationFrame` 的游戏主循环，精确控制帧率 (FPS) 和时间步长 (`timeStep`)。
+*   **状态机**: 管理 `READY`, `PLAYING`, `PAUSED`, `GAME_OVER` 等状态。
+*   **模块化设计**:
+    *   **Arena**: 负责网格数据管理、碰撞检测、行消除逻辑。
+    *   **Piece**: 负责方块的状态（坐标、旋转、形状）。
+    *   **InputManager**: 统一管理键盘、手柄和触摸输入。
+
+## 3. 渲染逻辑 (`src/game/systems/TetrisRenderer.js`)
+
+渲染系统基于 HTML5 Canvas (2D Context)，采用**策略模式**实现多主题切换。
+
+*   **分层渲染**:
+    *   **主画布**: 绘制动态下落的方块、特效。
+    *   **静态层 (Off-screen Canvas)**: 缓存已锁定的方块堆叠，仅在场地变化时重绘 (`isDirty` 标记)，极大提升性能。
+*   **主题系统 (`src/game/themes/`)**:
+    *   每个主题（如 `classic`, `neon`, `pixel`）都是一个独立的策略模块。
+    *   **动态加载**: 使用 `import()` 懒加载主题文件，减少首屏体积。
+    *   支持自定义方块绘制 (`draw`) 和锁定动画 (`lock`)。
+*   **特效系统**: 集成粒子系统 (`ParticleSystem`)，用于消除、连击、升级等视觉反馈。
+
+## 4. 游戏策略与规则
+
+严格遵循现代俄罗斯方块标准 (Guideline) 实现。
+
+*   **旋转系统 (SRS)**:
+    *   实现了超级旋转系统 (Super Rotation System)。
+    *   支持踢墙 (Wall Kicks)，包括 I 型和 T 型方块的特殊踢墙表 (`Rules.js`)。
+*   **随机生成器**:
+    *   采用 7-Bag 随机算法 (`Randomizer.js`)，保证方块序列的公平性。
+*   **评分系统 (`ScoringSystem.js`)**:
+    *   **基础消除**: 1-4 行消除得分。
+    *   **高级技巧**: 支持 T-Spin (Mini/Normal)、Back-to-Back (B2B) 连击加成。
+    *   **连击 (Combo)**: 连续消除会有额外的连击倍率。
+    *   **全清 (Perfect Clear)**: 给予高额奖励。
+*   **辅助功能**:
+    *   **Ghost Piece**: 幽灵方块显示落点。
+    *   **Hold**: 暂存功能。
+    *   **Lock Delay**: 落地后的锁定延迟，允许滑步操作。
 
 ## 开发运行
 
@@ -33,21 +97,11 @@ vue-tetris-h5/
     ```bash
     npm run dev
     ```
-    访问控制台输出的地址（通常是 `http://localhost:5173`）。
 
-## 打包构建
-
-本项目配置了 `terser` 进行代码混淆和压缩。
-
-1.  **构建生产版本**
+3.  **构建生产版本**
     ```bash
     npm run build
     ```
-
-2.  **构建产物**
-    构建完成后，文件会生成在 `dist` 目录下。
-    *   `dist/index.html`: 入口文件
-    *   `dist/assets/`: 包含混淆后的 JS 和 CSS 文件
 
 3.  **本地预览打包结果**
     ```bash
