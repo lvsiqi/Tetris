@@ -25,15 +25,48 @@
         position: relative;
         z-index: 1;
         
-        background-color: #1a1a1a;
-        background-image: radial-gradient(circle at 50% 30%, #2a2a2a, #111);
+        background-color: #000000;
+        background-image: 
+            /* 极光 (Aurora) - 增强可见度 */
+            radial-gradient(ellipse at 10% 20%, rgba(16, 185, 129, 0.15) 0%, transparent 60%),
+            radial-gradient(ellipse at 85% 85%, rgba(139, 92, 246, 0.18) 0%, transparent 60%),
+            linear-gradient(160deg, transparent 40%, rgba(56, 189, 248, 0.1) 50%, transparent 60%),
+
+            /* 星云 (Nebula) - 不规则分布的深空色彩 */
+            radial-gradient(circle at 20% 40%, rgba(76, 29, 149, 0.1) 0%, transparent 50%),
+            radial-gradient(circle at 70% 60%, rgba(15, 23, 42, 0.3) 0%, transparent 50%),
+            radial-gradient(circle at 40% 10%, rgba(236, 72, 153, 0.05) 0%, transparent 40%),
+
+            /* 星星 - 保持点点星光 */
+            radial-gradient(1px 1px at 20px 30px, #ccc, rgba(0,0,0,0)),
+            radial-gradient(1px 1px at 40px 70px, #fff, rgba(0,0,0,0)),
+            radial-gradient(1px 1px at 50px 160px, #bbb, rgba(0,0,0,0)),
+            radial-gradient(1px 1px at 90px 40px, #fff, rgba(0,0,0,0)),
+            radial-gradient(1px 1px at 130px 80px, #fff, rgba(0,0,0,0)),
+            radial-gradient(1px 1px at 160px 120px, #ddd, rgba(0,0,0,0)),
+            
+            /* 深空底色 */
+            linear-gradient(to bottom, #020205 0%, #000000 100%);
+            
+        background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat, repeat, repeat, repeat, repeat, no-repeat;
+        background-size: 
+            /* 极光 */ 100% 100%, 100% 100%, 100% 100%,
+            /* 星云 */ 100% 100%, 100% 100%, 100% 100%,
+            /* 星星 */ 200px 200px, 200px 200px, 200px 200px, 200px 200px, 200px 200px, 200px 200px,
+            /* 底色 */ 100% 100%;
+        background-position: 
+            0 0, 0 0, 0 0, /* 极光 */
+            0 0, 0 0, 0 0, /* 星云 */
+            0 0, 0 0, 0 0, 0 0, 0 0, 0 0, /* 星星 */
+            0 0; /* 底色 */
         
-        /* 减小边框宽度，节省空间 */
-        border: 2px solid #333;
-        border-top-color: #444;
-        border-left-color: #3a3a3a;
-        border-right-color: #222;
-        border-bottom-color: #111;
+        /* 边框调整：极细，半透明，融合背景 */
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-left: 1px solid rgba(255, 255, 255, 0.03); 
+        border-right: 1px solid rgba(255, 255, 255, 0.03);
+        border-top-color: rgba(255, 255, 255, 0.1);
+        border-bottom-color: rgba(0, 0, 0, 0.5);
+        
         border-radius: 12px; /* 减小圆角 */
         
         box-shadow: 
@@ -72,7 +105,7 @@
         max-width: 100%;
         max-height: 100%;
         
-        background: #000;
+        background: rgba(0, 0, 0, 0.1);
         border: 1px solid #333;
         border-radius: 4px;
         
