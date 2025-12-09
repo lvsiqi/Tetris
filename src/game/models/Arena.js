@@ -90,14 +90,14 @@ export class Arena {
         // 4. 更新矩阵
         this.matrix = newMatrix
 
-        // 检查全清
-        const isPerfectClear = this.matrix.every(row => row.every(cell => cell === 0))
-
         return {
             rowCount,
-            clearedRows, // 包含 {index, data}，用于播放爆炸特效
-            isPerfectClear
+            clearedRows // 包含 {index, data}，用于播放爆炸特效
         }
+    }
+
+    isEmpty() {
+        return this.matrix.every(row => row.every(cell => cell === 0))
     }
 
     // 处理炸弹爆炸清除

@@ -17,11 +17,15 @@ export class ScoringSystem {
         this.b2b = false
     }
 
-    calculate(rowCount, spinType, isPerfectClear) {
+    calculate(rowCount, spinType, arena, hasExploded = false) {
         let roundScore = 0
         let specialEvent = null
         let isDifficult = false
         
+        // Check for Perfect Clear
+        // 只有在有消除行且没有发生炸弹爆炸的情况下，才检查全清
+        const isPerfectClear = rowCount > 0 && !hasExploded && arena.isEmpty()
+
         // 限制分数倍率上限
         const scoreMultiplier = Math.min(this.level, MAX_SPEED_LEVEL)
 

@@ -16,6 +16,7 @@ import { Rules } from '../utils/Rules'
 import { Piece } from '../models/Piece'
 import { Randomizer } from '../utils/Randomizer'
 import { Arena } from '../models/Arena'
+import { BombSystem } from '../systems/BombSystem'
 
 export class TetrisEngine {
     constructor(canvas, nextCanvas, holdCanvas, callbacks = {}, dependencies = {}) {
@@ -29,6 +30,7 @@ export class TetrisEngine {
         this.callbacks = callbacks
 
         this.arena = dependencies.arena || new Arena(COLS, ROWS)
+        this.bombSystem = new BombSystem(this.arena, this.particleSystem, this.sound, this.renderer)
         this.currentPiece = null
         this.nextPiece = null
         this.holdPiece = null
@@ -291,10 +293,7 @@ export class TetrisEngine {
         const pieceY = this.currentPiece.y
         const pieceMatrix = this.currentPiece.matrix
 
-        const { rowCount, clearedRows, isPerfectClear } = this.arena.sweep()
-
-        // 如果是炸弹爆炸导致的清屏，不算 Perfect Clear
-        const validPerfectClear = isPerfectClear && !hasExploded
+        const { rowCount, clearedRows } = this.arena.sweep()
         
         if (clearedRows.length > 0) {
             clearedRows.forEach(({ index, data }) => {
@@ -303,7 +302,7 @@ export class TetrisEngine {
             this.renderer.markDirty()
         }
         
-        const result = this.scoring.calculate(rowCount, spinLabel, validPerfectClear)
+        const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
         
         if (result.roundScore > 0 || result.event) {
              if (result.event) {
@@ -498,7 +497,7 @@ export class TetrisEngine {
         this.renderer.drawStaticPiece(player)
         
         if (bombs.length > 0) {
-            this.triggerExplosion(bombs)
+            this.bombSystem.process(bombs)
         }
 
         if (isOffScreen) {
@@ -509,17 +508,7 @@ export class TetrisEngine {
         return { hasExploded: bombs.length > 0 }
     }
 
-    triggerExplosion(bombs) {
-        this.sound.explode()
-        
-        const explodedCells = this.arena.explode(bombs)
-        
-        explodedCells.forEach(cell => {
-            this.particleSystem.createBlockExplosion(cell.x, cell.y, COLORS[cell.value])
-        })
-        
-        this.renderer.markDirty()
-    }
+
 
     gameOver() {
         this.state = GAME_STATES.GAMEOVER

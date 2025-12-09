@@ -10,6 +10,13 @@ vue-tetris-h5/
 ├── public/             # 静态资源
 ├── src/
 │   ├── api/            # API 交互模块 (用户分数等)
+│   ├── components/     # UI 组件
+│   │   ├── GameControls.vue   # 游戏操作说明
+│   │   ├── GameOverModal.vue  # 游戏结束弹窗
+│   │   ├── GameStats.vue      # 游戏状态面板
+│   │   ├── Leaderboard.vue    # 排行榜
+│   │   ├── MobileControls.vue # 移动端控制器
+│   │   └── ThemeSwitcher.vue  # 主题切换器
 │   ├── composables/    # Vue 组合式函数 (游戏逻辑与UI的桥梁)
 │   │   ├── useGameLogic.js   # 核心游戏逻辑绑定
 │   │   ├── useGameState.js   # 状态管理
@@ -19,7 +26,7 @@ vue-tetris-h5/
 │   │   ├── core/       # 核心类 (Engine, Input)
 │   │   ├── input/      # 输入适配器 (Keyboard, Touch, Gamepad)
 │   │   ├── models/     # 数据模型 (Piece, Arena)
-│   │   ├── systems/    # 子系统 (Renderer, Sound, Particles, Scoring)
+│   │   ├── systems/    # 子系统 (Renderer, Sound, Particles, Scoring, Bomb)
 │   │   ├── themes/     # 视觉主题策略
 │   │   └── utils/      # 工具函数 (Rules, Collision, Randomizer)
 │   ├── styles/         # CSS 样式文件 (分模块管理)
@@ -53,6 +60,7 @@ vue-tetris-h5/
     *   **Arena**: 负责网格数据管理、碰撞检测、行消除逻辑。
     *   **Piece**: 负责方块的状态（坐标、旋转、形状）。
     *   **InputManager**: 统一管理键盘、手柄和触摸输入。
+    *   **BombSystem**: 负责处理特殊方块（炸弹）的爆炸逻辑、音效及特效协调。
 
 ## 3. 渲染逻辑 (`src/game/systems/TetrisRenderer.js`)
 
@@ -85,6 +93,25 @@ vue-tetris-h5/
     *   **Ghost Piece**: 幽灵方块显示落点。
     *   **Hold**: 暂存功能。
     *   **Lock Delay**: 落地后的锁定延迟，允许滑步操作。
+
+## 5. 特殊机制
+
+*   **炸弹方块 (Bomb Block)**:
+    *   **触发条件**: 当炸弹方块被锁定在场地中时触发。
+    *   **效果**: 消除以炸弹为中心的 3x3 区域内的所有方块。
+    *   **表现**: 伴随爆炸音效和粒子特效，且炸弹方块本身具有动态闪烁效果 (`BlockBehavior.js`)。
+
+## 6. UI 组件架构
+
+项目采用组件化开发，将 UI 拆分为独立的 Vue 组件，提升代码可维护性。
+
+*   **App.vue**: 顶层容器，负责布局和核心游戏引擎的初始化。
+*   **GameControls**: 桌面端游戏操作说明面板。
+*   **GameStats**: 游戏状态显示（分数、等级、消除行数）。
+*   **MobileControls**: 封装移动端触摸控制逻辑（虚拟按键、手势）。
+*   **ThemeSwitcher**: 封装主题切换逻辑（滚轮交互、滑动切换）。
+*   **Leaderboard**: 独立展示排行榜数据。
+*   **GameOverModal**: 处理游戏结束后的交互（分数提交、重开）。
 
 ## 开发运行
 
