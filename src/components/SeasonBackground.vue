@@ -26,7 +26,7 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 const seasonConfig = {
   spring: {
     title: '春',
-    poem: '夜来风雨声，花落知多少',
+    poem: '夜来风雨声 花落知多少',
     bg: 'linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)',
     particleCount: 120,
     type: 'rain',
@@ -34,7 +34,7 @@ const seasonConfig = {
   },
   summer: {
     title: '夏',
-    poem: '轻罗小扇扑流萤，',
+    poem: '轻罗小扇扑流萤',
     bg: 'linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)',
     particleCount: 50,
     type: 'firefly',
@@ -42,7 +42,7 @@ const seasonConfig = {
   },
   autumn: {
     title: '秋',
-    poem: '星垂平野阔，月涌大江流',
+    poem: '星垂平野阔 月涌大江流',
     bg: 'linear-gradient(180deg, #0d1b2a 0%, #1b263b 50%, #415a77 100%)',
     particleCount: 100,
     type: 'star',
@@ -50,7 +50,7 @@ const seasonConfig = {
   },
   winter: {
     title: '冬',
-    poem: '柴门闻犬吠，风雪夜归人',
+    poem: '柴门闻犬吠 风雪夜归人',
     bg: 'linear-gradient(135deg, #232526 0%, #414345 100%)',
     particleCount: 150,
     type: 'snow',
