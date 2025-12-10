@@ -148,7 +148,7 @@ class Particle {
         this.y = -20
         this.x = Math.random() * width
       }
-    } else {
+    } else if (config.type === 'winter'){
       this.y += this.vy
       this.x += this.vx + Math.sin(this.y * 0.01) * config.wind
       this.angle += this.spin

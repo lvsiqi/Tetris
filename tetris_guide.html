@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>俄罗斯方块百科全书：机制、战术与SRS系统</title>
+    <style>
+        :root {
+            --bg-body: #111118;
+            --bg-sidebar: #1a1a24;
+            --bg-card: #1f1f2e;
+            --bg-card-hover: #252538;
+            
+            --accent: #ff0055; /* 赛博霓虹红 */
+            --accent-glow: rgba(255, 0, 85, 0.4);
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0b0;
+            --border: rgba(255,255,255,0.08);
+
+            /* Tetrominos */
+            --c-i: #00f0f0; --c-j: #0000f0; --c-l: #f0a000;
+            --c-o: #f0f000; --c-s: #00f000; --c-t: #a000f0;
+            --c-z: #f00000; 
+            --c-garbage: #555;
+            --c-ghost: rgba(255,255,255,0.15);
+        }
+
+        /* --- 基础布局 --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* --- 侧边导航栏 --- */
+        .sidebar {
+            width: 260px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            padding: 2rem;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 2rem;
+            text-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        .nav-links a {
+            display: block;
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.8rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            transition: 0.3s;
+            font-size: 0.95rem;
+        }
+
+        .nav-links a:hover { color: var(--text-primary); padding-left: 5px; }
+        .nav-links strong { color: var(--accent); display: block; margin-top: 1.5rem; margin-bottom: 0.5rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* --- 主内容区 --- */
+        .main-content {
+            flex: 1;
+            margin-left: 260px; /* 留出侧边栏宽度 */
+            padding: 4rem;
+            max-width: 1200px;
+        }
+
+        h1 { font-size: 3rem; margin-bottom: 1rem; line-height: 1.2; }
+        h1 span { color: var(--accent); }
+        .lead { font-size: 1.2rem; color: var(--text-secondary); margin-bottom: 3rem; max-width: 800px; }
+
+        h2 { font-size: 2rem; margin-top: 4rem; margin-bottom: 1.5rem; padding-bottom: 10px; border-bottom: 2px solid var(--border); color: #fff; }
+        h3 { font-size: 1.4rem; margin-top: 2rem; margin-bottom: 1rem; color: var(--c-i); display: flex; align-items: center; gap: 10px; }
+        
+        p { margin-bottom: 1.2rem; color: #ccc; line-height: 1.8; }
+        strong { color: #fff; font-weight: 600; }
+        
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+        
+        /* --- 视觉化图表系统 --- */
+        .visual-row { display: flex; gap: 2rem; flex-wrap: wrap; margin: 1rem 0; }
+        
+        .tetris-grid {
+            background: #000;
+            border: 2px solid #333;
+            padding: 5px;
+            display: inline-grid;
+            gap: 1px;
+            background-color: #1a1a1a; /* grid lines */
+        }
+
+        .cell { width: 20px; height: 20px; }
+        .c-i { background: var(--c-i); box-shadow: inset 0 0 0 2px rgba(0,0,0,0.1); }
+        .c-j { background: var(--c-j); }
+        .c-l { background: var(--c-l); }
+        .c-o { background: var(--c-o); }
+        .c-s { background: var(--c-s); }
+        .c-t { background: var(--c-t); }
+        .c-z { background: var(--c-z); }
+        .c-g { background: var(--c-garbage); border: 1px solid #000; } /* 垃圾行 */
+        .c-x { background: transparent; }
+        .c-w { background: #444; border: 1px outset #555; } /* 墙壁 */
+        
+        /* 标记点 (用于解释旋转中心或判定点) */
+        .point { position:relative; }
+        .point::after {
+            content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 6px; height: 6px; background: #fff; border-radius: 50%; box-shadow: 0 0 5px #fff;
+        }
+
+        /* 按键样式 */
+        kbd {
+            background: #333;
+            border: 1px solid #555;
+            border-bottom: 3px solid #000;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-family: monospace;
+            font-size: 0.9em;
+            color: #fff;
+            margin: 0 4px;
+        }
+
+        /* 列表优化 */
+        ul { padding-left: 20px; color: var(--text-secondary); margin-bottom: 1.5rem; }
+        li { margin-bottom: 8px; }
+
+        @media (max-width: 900px) {
+            .sidebar { display: none; }
+            .main-content { margin-left: 0; padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 侧边导航 -->
+    <nav class="sidebar">
+        <div class="logo">Tetris Docs</div>
+        <div class="nav-links">
+            <a href="#basics">基础机制 (Mechanics)</a>
+            <a href="#7bag">7-Bag 发牌系统</a>
+            
+            <strong>核心系统</strong>
+            <a href="#srs">SRS 旋转系统</a>
+            <a href="#lock-delay">锁定延迟 (Lock Delay)</a>
+            
+            <strong>高分技巧</strong>
+            <a href="#t-spin">该死的 T-Spin</a>
+            <a href="#stacking">堆叠流派: 9-0 vs 6-3</a>
+            
+            <strong>进阶术语</strong>
+            <a href="#terms">Finesse / PC / 4-Wide</a>
+        </div>
+    </nav>
+
+    <!-- 主内容 -->
+    <main class="main-content">
+        
+        <header>
+            <h1>俄罗斯方块 <span style="font-size:0.6em; vertical-align: middle; border: 1px solid var(--accent); padding: 5px 15px; border-radius: 20px; color:var(--text-secondary);">MASTER GUIDE</span></h1>
+            <p class="lead">从入门到精通：深度解析现代俄罗斯方块的判定逻辑、SRS 踢墙原理以及竞技级战术。</p>
+        </header>
+
+        <!-- 1. 基础机制 -->
+        <section id="basics">
+            <h2>01. 基础机制概论</h2>
+            <p>标准的现代俄罗斯方块（Guideline Tetris）并不只是简单的消除游戏，它由一系列严格定义的物理规则组成。</p>
+            
+            <div class="visual-row">
+                <div class="card" style="flex:1">
+                    <h3>Matrix (矩阵)</h3>
+                    <p>标准的场地大小为 <strong>10列 x 20行</strong>（可视区域）。实际上顶部还有 20 行不可见的缓冲区 (Buffer Zone)，方块是在第 21/22 行生成的。如果第 21 行被完全堵死导致新方块无法生成，则判定为由于<strong>顶出 (Top Out)</strong> 而失败。</p>
+                </div>
+                <div class="card" style="flex:1">
+                    <h3>Hold (暂存) 与 Next</h3>
+                    <p><strong>Hold:</strong> 允许按 <kbd>Shift</kbd> 或 <kbd>C</kbd> 将当前下落的方块暂存起来，并在之后取出。这是战术规划的核心。</p>
+                    <p><strong>Next Queue:</strong> 现代标准通常显示接下来的 5-6 个方块，这不再是反应力游戏，而是<strong>规划游戏</strong>。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 7-Bag 随机机制 -->
+        <section id="7bag">
+            <h2>02. 7-Bag Randomizer (核心概率论)</h2>
+            <div class="card">
+                <p>新手常抱怨：“怎么总是来我不想要的方块？”<br>事实上，现代方块的随机并非“真随机”，而是采用 <strong>7-Bag (七个一包)</strong> 系统。</p>
+                <hr style="border:0; border-top:1px solid #333; margin:1rem 0;">
+                <p><strong>原理：</strong> 想象一个袋子，里面装有 I, J, L, O, S, T, Z 七种方块各一个。系统会把它们摇乱，然后依次拿出来给你。拿完这7个后，再换一个新的袋子（包含新的7个方块）。</p>
+                <div style="display:flex; gap:5px; margin: 1rem 0;">
+                    <span style="background:#222; padding:5px; border:1px solid #444;">[ T O Z I J L S ]</span>
+                    <span>➜</span>
+                    <span style="background:#222; padding:5px; border:1px solid #444;">[ S Z L O J I T ]</span>
+                </div>
+                <ul style="color:#eee">
+                    <li><strong>必然性：</strong> 每 7 个方块中，你<strong>一定</strong>会得到一个长条 (I块)。</li>
+                    <li><strong>间距限制：</strong> 两个相同方块之间的最大间隔是 12 个（Bag A 的第1个 和 Bag B 的第7个）。</li>
+                    <li><strong>战术意义：</strong> 你可以利用这个特性进行“算牌”，比如这轮还没出 I 块，那接下来的几步内它必出。</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 3. SRS 旋转系统 -->
+        <section id="srs">
+            <h2>03. SRS: Super Rotation System</h2>
+            <p>这是现代俄罗斯方块的物理引擎核心。它规定了方块如何旋转，以及当旋转遇到障碍物时，方块如何“瞬移”到合法位置。</p>
+
+            <div class="visual-row">
+                <div class="card" style="flex:1; min-width: 300px;">
+                    <h3>偏移与踢墙 (Wall Kicks)</h3>
+                    <p>当你按下旋转键时，系统进行如下判定：</p>
+                    <ol style="margin-left:20px; color:#aaa; line-height: 1.8;">
+                        <li><strong>基本旋转：</strong> 尝试在原地旋转 90 度。</li>
+                        <li><strong>检测碰撞：</strong> 如果原地旋转后会重叠到墙壁或已有方块，判定为“位置非法”。</li>
+                        <li><strong>SRS 表查询：</strong> 系统会依次尝试预设的 4 个偏移位置（比如向右移1格、向右移1格+向上移1格等）。</li>
+                        <li><strong>执行踢墙：</strong> 一旦找到合法的空位，方块就会“瞬移”过去。这就是为什么 T 块可以钻进狭缝的原因。</li>
+                    </ol>
+                </div>
+                <div class="card" style="flex:1; min-width: 300px; display:flex; flex-direction:column; align-items:center;">
+                    <h3>S/Z 块的旋转中心说明</h3>
+                    <p style="font-size:0.9rem">很多方块是在 3x3 的网格中围绕中心点旋转的:</p>
+                    <!-- S Piece Rotation Demo -->
+                    <div class="tetris-grid" style="grid-template-columns: repeat(3, 20px);">
+                        <div class="cell c-x"></div><div class="cell c-s"></div><div class="cell c-s"></div>
+                        <div class="cell c-s"></div><div class="cell c-s point"></div><div class="cell c-x"></div>
+                        <div class="cell c-x"></div><div class="cell c-x"></div><div class="cell c-x"></div>
+                    </div>
+                    <p style="margin-top:10px; font-size:0.8rem; color:#666;">中心点在 (2,2) 处</p>
+                    <p style="margin-top:10px;">而 I 块（长条）是在 4x4 网格中旋转，这导致了它更为复杂的踢墙判定。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. 锁定延迟 -->
+        <section id="lock-delay">
+            <h2>04. 锁定延迟 (Lock Delay)</h2>
+            <p>方块触碰到地面时<strong>不会立即卡死</strong>，这大约有 0.5 秒的窗口期，称为 Lock Delay。</p>
+            <div class="card">
+                <ul style="list-style: none;">
+                    <li>⏳ <strong>基本规则：</strong> 触地后你有 0.5秒 时间进行移动或旋转。</li>
+                    <li>🔄 <strong>重置规则 (Infinity)</strong>：在现代规则中，<strong>每次移动或旋转方块，倒计时都会重置。</strong></li>
+                    <li>🛑 <strong>最大限制：</strong> 为了防止玩家无限拖延，通常限制单个方块最多重置 15 次，或总触地时间不超过数秒。</li>
+                </ul>
+                <p><strong>战术应用：</strong> 利用这个机制，你可以在高压高速下，让方块在表面“滑行”，寻找合适的落点，或者反复旋转方块来思考下一步。这叫“Stalling”。</p>
+            </div>
+        </section>
+
+        <!-- 5. T-Spin 详解 -->
+        <section id="t-spin">
+            <h2>05. T-Spin：从判定到实战</h2>
+            <p>T旋（T-Spin）是指利用 SRS 系统将 T 方块旋入一个 T 型槽。它能带来巨大的分数加成和垃圾行攻击力。</p>
+
+            <h3>判定原理：三角法则 (3-Corner Rule)</h3>
+            <p>系统如何判定你这是一次普通的消除，还是一次 T-Spin？它检查 T 块中心点周围的 4 个对角线角落。</p>
+            
+            <div class="visual-row">
+                <div class="card" style="display:flex; gap:20px; align-items:center;">
+                    <div class="tetris-grid" style="grid-template-columns: repeat(3, 20px);">
+                        <div class="cell c-w"></div><div class="cell c-t"></div><div class="cell c-w"></div>
+                        <div class="cell c-t"></div><div class="cell c-t point"></div><div class="cell c-t"></div>
+                        <div class="cell c-w"></div><div class="cell c-x"></div><div class="cell c-x"></div>
+                    </div>
+                    <div>
+                        <strong>满足条件：</strong><br>
+                        T块旋转锁定后，其四个角落（左上、右上、左下、右下）中，<strong>至少有 3 个</strong>被墙壁或死块占据。<br>
+                        <small style="color:var(--accent)">上图所示：3个角落是墙壁(灰色)，判定成功。</small>
+                    </div>
+                </div>
+            </div>
+            
+            <h3>常见 T-Spin 结构</h3>
+            <div class="visual-row">
+                 <!-- TSD Setup -->
+                 <div style="text-align:center;">
+                    <div class="tetris-grid" style="grid-template-columns: repeat(5, 20px);">
+                        <div class="cell c-x"></div><div class="cell c-x"></div><div class="cell c-x"></div><div class="cell c-g"></div><div class="cell c-x"></div>
+                        <div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-x"></div><div class="cell c-g"></div><div class="cell c-x"></div>
+                        <div class="cell c-g"></div><div class="cell c-x"></div><div class="cell c-x"></div><div class="cell c-g"></div><div class="cell c-x"></div>
+                        <div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-x"></div>
+                    </div>
+                    <p style="margin-top:5px; font-size:0.8rem; color:var(--c-t);">TSD (T异形槽)</p>
+                </div>
+                <!-- STSD -->
+                <div style="text-align:center;">
+                    <div class="tetris-grid" style="grid-template-columns: repeat(5, 20px);">
+                        <div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-x"></div><div class="cell c-g"></div><div class="cell c-g"></div>
+                        <div class="cell c-g"></div><div class="cell c-x"></div><div class="cell c-x"></div><div class="cell c-g"></div><div class="cell c-g"></div>
+                        <div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-x"></div><div class="cell c-g"></div><div class="cell c-g"></div>
+                        <div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-g"></div><div class="cell c-g"></div>
+                    </div>
+                    <p style="margin-top:5px; font-size:0.8rem; color:var(--c-t);">STSD (双T槽)</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. 堆叠流派 -->
+        <section id="stacking">
+            <h2>06. 堆叠流派：9-0 vs 6-3</h2>
+            <p>如何摆放方块决定了你的上限。这里介绍两种最主流的策略。</p>
+            
+            <div class="visual-row">
+                <div class="card" style="flex:1;">
+                    <h3 style="color: var(--c-i)">9-0 Stacking (传统井)</h3>
+                    <p>最经典的玩法。左边堆满9列，最右边留1列空隙。</p>
+                    <ul style="font-size:0.9rem">
+                        <li>✅ <strong>优点：</strong> 简单直观，适合新手，主要依靠 I 块消四行。</li>
+                        <li>❌ <strong>缺点：</strong> 容易过于依赖 I 块；在高速对战中灵活性较差。</li>
+                    </ul>
+                </div>
+                <div class="card" style="flex:1; border-color: var(--accent);">
+                    <h3 style="color: var(--accent)">6-3 Stacking (竞技主流)</h3>
+                    <p>左边堆6列，中间留1列空隙，右边堆3列。</p>
+                    <ul style="font-size:0.9rem">
+                        <li>✅ <strong>优点：</strong> 
+                            1. 极大地增加了 T-Spin 的机会（利用右侧3列构造屋檐）。<br>
+                            2. 减少了方块来回移动的距离（Finesse）。
+                        </li>
+                        <li>❌ <strong>缺点：</strong> 需要极强的堆叠平整度控制能力。</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. 高端术语 -->
+        <section id="terms">
+            <h2>07. 大师术语表</h2>
+            <dl style="display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem;">
+                <div class="card">
+                    <dt style="color:var(--c-l); font-weight:bold; font-size:1.1rem">Finesse (极简操作)</dt>
+                    <dd style="margin-top:0.5rem; font-size:0.9rem">
+                        指将方块移动到目标位置所需的<strong>最少按键次数</strong>。每个方块的每个位置都有理论最优解。
+                        <br><em>例如：要将方块移到最左边，不要按左键5次，而是长按左键直到撞墙(DAS)，然后回退一格。</em>
+                    </dd>
+                </div>
+                <div class="card">
+                    <dt style="color:var(--c-j); font-weight:bold; font-size:1.1rem">PC (Perfect Clear)</dt>
+                    <dd style="margin-top:0.5rem; font-size:0.9rem">
+                        <strong>全清。</strong> 消除后场地内没有任何残留方块。这是攻击力最强的手段，但在开局后很难达成。通常有固定的开局定式来追求 PC。
+                    </dd>
+                </div>
+                <div class="card">
+                    <dt style="color:var(--c-z); font-weight:bold; font-size:1.1rem">DAS / ARR</dt>
+                    <dd style="margin-top:0.5rem; font-size:0.9rem">
+                        <strong>DAS (Delayed Auto Shift):</strong> 长按方向键多久后开始自动快速移动。<br>
+                        <strong>ARR (Auto Repeat Rate):</strong> 自动移动的速度频率。<br>
+                        <em>高手会将这些参数调至极快（如 DAS 100ms, ARR 0ms）。</em>
+                    </dd>
+                </div>
+                <div class="card">
+                    <dt style="color:var(--c-t); font-weight:bold; font-size:1.1rem">4-Wide (四列宽)</dt>
+                    <dd style="margin-top:0.5rem; font-size:0.9rem">
+                        留出 4 列宽的空隙，利用剩余的 3 个空列堆叠连击 (Combo)。这是一种能够造成巨额伤害的战术，但也因收益过高而被部分玩家诟病。
+                    </dd>
+                </div>
+            </dl>
+        </section>
+        
+        <footer style="margin-top: 5rem; border-top: 1px solid #333; padding-top: 2rem; color: #666; font-size: 0.8rem;">
+            <p>Tetris &copy; Tetris Holding. 此页面为粉丝自制指南，用于学习与研究 SRS 算法及对战策略。</p>
+        </footer>
+
+    </main>
+</body>
+</html>
