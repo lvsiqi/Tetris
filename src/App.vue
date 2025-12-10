@@ -1,4 +1,7 @@
 <template>
+  <!-- 四季背景 (仅桌面端) -->
+  <SeasonBackground />
+
   <div class="container">
     <!-- 左侧：游戏主区域 -->
     <div class="game-area">
@@ -103,6 +106,7 @@ import GameControls from './components/GameControls.vue'
 import GameStats from './components/GameStats.vue'
 import MobileControls from './components/MobileControls.vue'
 import ThemeSwitcher from './components/ThemeSwitcher.vue'
+import SeasonBackground from './components/SeasonBackground.vue'
 
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)

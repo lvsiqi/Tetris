@@ -16,12 +16,8 @@ html, body {
 
 body {
     background-color: var(--bg-color);
-    /* Sci-Fi Grid Background */
-    background-image: 
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: 40px 40px;
-    background-position: center center;
+    /* 桌面端背景由 SeasonBackground 组件控制 */
+    background-image: none;
     color: #fff;
     display: flex;
     justify-content: center;
@@ -47,7 +43,13 @@ body {
     display: none;
 }
 
-/* Vignette effect */
+/* Vignette effect - 仅桌面端 */
+@media (min-width: 769px) {
+    body::after {
+        display: none; /* 桌面端由 SeasonBackground 控制暗角 */
+    }
+}
+
 body::after {
     content: '';
     position: fixed;
