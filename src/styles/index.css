@@ -3,4 +3,5 @@
 @import './layout.css';
 @import './components.css';
 @import './effects.css';
+@import './desktop-macos.css';
 @import './mobile.css';

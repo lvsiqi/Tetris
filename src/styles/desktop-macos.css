@@ -1,0 +1,547 @@
+/* ==========================================
+   macOS 风格桌面端样式
+   仅在 min-width: 769px 时生效
+   ========================================== */
+
+@media (min-width: 769px) {
+    /* ========== 变量覆盖 ========== */
+    :root {
+        --macos-bg: rgba(30, 30, 30, 0.45);
+        --macos-bg-light: rgba(50, 50, 50, 0.5);
+        --macos-border: rgba(255, 255, 255, 0.1);
+        --macos-border-light: rgba(255, 255, 255, 0.15);
+        --macos-text: rgba(255, 255, 255, 0.9);
+        --macos-text-secondary: rgba(255, 255, 255, 0.6);
+        --macos-accent: #007AFF;
+        --macos-accent-hover: #0A84FF;
+        --macos-green: #30D158;
+        --macos-red: #FF453A;
+        --macos-orange: #FF9F0A;
+        --macos-radius: 12px;
+        --macos-radius-sm: 8px;
+    }
+
+    /* ========== 主容器 - 毛玻璃效果 ========== */
+    .container {
+        background: var(--macos-bg);
+        backdrop-filter: blur(40px) saturate(180%);
+        -webkit-backdrop-filter: blur(40px) saturate(180%);
+        border: 1px solid var(--macos-border);
+        border-radius: var(--macos-radius);
+        box-shadow:
+            0 20px 60px rgba(0, 0, 0, 0.4),
+            0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+        clip-path: none;
+        padding: 20px;
+        gap: 16px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    /* 移除科技风角标 */
+    .container::before {
+        display: none;
+    }
+
+    /* ========== 游戏区域 ========== */
+    .game-area {
+        border: 1px solid var(--macos-border-light);
+        border-radius: var(--macos-radius-sm);
+        background: rgba(0, 0, 0, 0.2);
+        box-shadow:
+            0 4px 16px rgba(0, 0, 0, 0.3),
+            inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        overflow: hidden;
+    }
+
+    .game-board canvas {
+        border-radius: calc(var(--macos-radius-sm) - 1px);
+    }
+
+    /* ========== 信息面板 ========== */
+    .info-panel {
+        gap: 12px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto auto 1fr auto;
+        width: 220px;
+    }
+
+    /* 暂存和下一个并排 */
+    .info-panel .hold-piece-box {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .info-panel .next-piece-box {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    /* 统计数据占满一行 */
+    .info-panel .stats-box {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    /* 主题切换器占满一行 */
+    .info-panel .theme-switcher {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+
+    /* 操作说明占满一行，自适应高度 */
+    .info-panel .controls-box {
+        grid-column: 1 / -1;
+        grid-row: 4;
+    }
+
+    /* 按钮组占满一行 */
+    .info-panel .btn-group {
+        grid-column: 1 / -1;
+        grid-row: 5;
+    }
+
+    /* ========== 通用盒子 - 毛玻璃卡片 ========== */
+    .box {
+        background: var(--macos-bg-light);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--macos-border);
+        border-radius: var(--macos-radius-sm);
+        padding: 12px;
+        clip-path: none;
+        box-shadow:
+            0 2px 8px rgba(0, 0, 0, 0.2),
+            inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    /* 移除科技风角标 */
+    .box::before,
+    .box::after {
+        display: none;
+    }
+
+    .box h3 {
+        color: var(--macos-text-secondary);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 0.75rem;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        text-shadow: none;
+        margin-bottom: 10px;
+    }
+
+    /* ========== 预览框 ========== */
+    .next-piece-box,
+    .hold-piece-box {
+        padding: 8px;
+    }
+
+    /* 并排时标题更紧凑 */
+    .next-piece-box h3,
+    .hold-piece-box h3 {
+        margin-bottom: 6px;
+        font-size: 0.7rem;
+    }
+
+    /* 并排时 canvas 更小 */
+    .next-piece-box canvas,
+    .hold-piece-box canvas {
+        width: 70px;
+        height: 70px;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+    }
+
+    /* ========== 统计数据 ========== */
+    .stats-box {
+        padding: 12px 14px;
+    }
+
+    .stat-item {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        padding: 6px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .stat-item:last-child {
+        border-bottom: none;
+    }
+
+    .stat-item .label {
+        color: var(--macos-text-secondary);
+        font-size: 0.8rem;
+        font-weight: 400;
+    }
+
+    .stat-item .value {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-weight: 600;
+        font-size: 1.1rem;
+        color: var(--macos-text);
+        text-shadow: none;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* 分数高亮 */
+    .stat-item:first-child .value {
+        color: var(--macos-accent);
+    }
+
+    /* ========== 操作说明 ========== */
+    .controls-box {
+        padding: 12px;
+    }
+
+    .controls-box p {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-size: 0.75rem;
+        color: var(--macos-text-secondary);
+        line-height: 1.5;
+    }
+
+    .controls-box kbd {
+        display: inline-block;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 4px;
+        padding: 2px 6px;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Mono', monospace;
+        font-size: 0.7rem;
+        color: var(--macos-text);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    /* ========== 按钮组 ========== */
+    .btn-group {
+        gap: 8px;
+    }
+
+    /* ========== 主按钮 - macOS 风格 ========== */
+    #start-btn {
+        background: var(--macos-accent);
+        border: none;
+        border-radius: var(--macos-radius-sm);
+        color: white;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 0.9rem;
+        font-weight: 600;
+        height: 40px;
+        line-height: 40px;
+        padding: 0;
+        text-transform: none;
+        letter-spacing: 0;
+        clip-path: none;
+        box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+        text-shadow: none;
+        transition: all 0.2s ease;
+    }
+
+    #start-btn:hover {
+        background: var(--macos-accent-hover);
+        transform: none;
+        box-shadow: 0 4px 12px rgba(0, 122, 255, 0.4);
+    }
+
+    #start-btn:active {
+        transform: scale(0.98);
+        filter: brightness(0.95);
+    }
+
+    /* ========== 排行榜面板 ========== */
+    .leaderboard-panel {
+        background: var(--macos-bg);
+        backdrop-filter: blur(40px) saturate(180%);
+        -webkit-backdrop-filter: blur(40px) saturate(180%);
+        border: 1px solid var(--macos-border);
+        border-radius: var(--macos-radius);
+        clip-path: none;
+        padding: 0;
+        overflow: hidden;
+        box-shadow:
+            0 20px 60px rgba(0, 0, 0, 0.4),
+            inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .leaderboard-panel::before {
+        display: none;
+    }
+
+    .leaderboard-panel h3 {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--macos-text);
+        text-transform: none;
+        letter-spacing: 0;
+        text-shadow: none;
+        padding: 16px 20px;
+        margin: 0;
+        background: rgba(255, 255, 255, 0.03);
+        border-bottom: 1px solid var(--macos-border);
+    }
+
+    .leaderboard-header {
+        background: rgba(255, 255, 255, 0.02);
+        border-bottom: 1px solid var(--macos-border);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--macos-text-secondary);
+        padding: 10px 16px;
+    }
+
+    #leaderboard-list {
+        padding: 8px;
+    }
+
+    .leaderboard-item {
+        border-radius: var(--macos-radius-sm);
+        padding: 10px 12px;
+        margin-bottom: 4px;
+        border: none;
+        transition: background 0.15s ease;
+    }
+
+    .leaderboard-item:hover {
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    .leaderboard-item .rank {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-weight: 600;
+    }
+
+    .leaderboard-item .p-score {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        color: var(--macos-text);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .p-name {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    }
+
+    .p-msg {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-style: normal;
+    }
+
+    .p-rank {
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 4px;
+        color: var(--macos-text-secondary);
+        font-size: 0.7rem;
+    }
+
+    /* 前三名颜色 */
+    .leaderboard-item:nth-child(1) .rank { color: #FFD60A; }
+    .leaderboard-item:nth-child(2) .rank { color: #E5E5EA; }
+    .leaderboard-item:nth-child(3) .rank { color: #BF8970; }
+
+    /* ========== 模态框 - macOS 风格 ========== */
+    .modal {
+        position: absolute;
+        border-radius: var(--macos-radius);
+        background: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+    }
+
+    .modal-content {
+        background: var(--macos-bg);
+        backdrop-filter: blur(40px) saturate(180%);
+        -webkit-backdrop-filter: blur(40px) saturate(180%);
+        border: 1px solid var(--macos-border);
+        border-radius: 14px;
+        clip-path: none;
+        padding: 24px;
+        box-shadow:
+            0 24px 80px rgba(0, 0, 0, 0.5),
+            inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .modal-content::before {
+        display: none;
+    }
+
+    .modal h2 {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 1.4rem;
+        font-weight: 600;
+        text-transform: none;
+        letter-spacing: 0;
+        text-shadow: none;
+        color: var(--macos-text);
+        border-bottom: 1px solid var(--macos-border);
+        padding-bottom: 16px;
+        margin-bottom: 20px;
+    }
+
+    #final-score-display {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 3rem;
+        font-weight: 700;
+        color: var(--macos-accent);
+        text-shadow: none;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .highlight {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        color: var(--macos-orange);
+        text-transform: none;
+        letter-spacing: 0;
+        animation: none;
+        font-size: 1rem;
+    }
+
+    /* ========== 表单输入框 ========== */
+    .form-group label {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: var(--macos-text-secondary);
+        text-transform: none;
+        letter-spacing: 0;
+    }
+
+    .form-group input {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--macos-radius-sm);
+        color: var(--macos-text);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-size: 1rem;
+        padding: 10px 14px;
+        box-shadow: none;
+        transition: all 0.2s ease;
+    }
+
+    .form-group input:focus {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: var(--macos-accent);
+        box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.3);
+        outline: none;
+    }
+
+    .form-group input::placeholder {
+        color: var(--macos-text-secondary);
+    }
+
+    /* ========== 模态框按钮 ========== */
+    .modal-buttons {
+        gap: 10px;
+        margin-top: 24px;
+    }
+
+    .modal-buttons button {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-size: 0.9rem;
+        font-weight: 500;
+        text-transform: none;
+        letter-spacing: 0;
+        border-radius: var(--macos-radius-sm);
+        clip-path: none;
+        padding: 10px 20px;
+        transition: all 0.2s ease;
+    }
+
+    #submit-score-btn {
+        background: var(--macos-green);
+        box-shadow: none;
+        text-shadow: none;
+    }
+
+    #submit-score-btn:hover {
+        background: #34C759;
+        box-shadow: 0 4px 12px rgba(48, 209, 88, 0.3);
+    }
+
+    #submit-score-btn:active {
+        transform: scale(0.98);
+        box-shadow: none;
+    }
+
+    #restart-btn {
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--macos-text);
+        box-shadow: none;
+        text-shadow: none;
+        border: 1px solid var(--macos-border);
+    }
+
+    #restart-btn:hover {
+        background: rgba(255, 255, 255, 0.15);
+        box-shadow: none;
+    }
+
+    #restart-btn:active {
+        transform: scale(0.98);
+        box-shadow: none;
+    }
+
+    /* ========== 主题切换器 - 隐藏移动端样式 ========== */
+    .theme-switch-btn.mobile-only {
+        display: none;
+    }
+
+    /* ========== 暂停覆盖层 ========== */
+    #pause-overlay {
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+
+    #pause-overlay span {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 2rem;
+        font-weight: 600;
+        color: var(--macos-text);
+        text-shadow: none;
+    }
+
+    /* ========== Combo 显示 ========== */
+    .combo-display {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-weight: 700;
+    }
+
+    .encouragement-display {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-weight: 600;
+    }
+
+    /* ========== 滚动条 - macOS 风格 ========== */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.3);
+    }
+
+    /* 关闭按钮 */
+    .close-btn,
+    .close-rank {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        color: var(--macos-text-secondary);
+        transition: color 0.2s ease;
+    }
+
+    .close-btn:hover,
+    .close-rank:hover {
+        color: var(--macos-text);
+    }
+}

@@ -16,6 +16,7 @@ vue-tetris-h5/
 │   │   ├── GameStats.vue      # 游戏状态面板
 │   │   ├── Leaderboard.vue    # 排行榜
 │   │   ├── MobileControls.vue # 移动端控制器
+│   │   ├── SeasonBackground.vue # 四季动态背景 (桌面端)
 │   │   └── ThemeSwitcher.vue  # 主题切换器
 │   ├── composables/    # Vue 组合式函数 (游戏逻辑与UI的桥梁)
 │   │   ├── useGameLogic.js   # 核心游戏逻辑绑定
@@ -30,6 +31,7 @@ vue-tetris-h5/
 │   │   ├── themes/     # 视觉主题策略
 │   │   └── utils/      # 工具函数 (Rules, Collision, Randomizer)
 │   ├── styles/         # CSS 样式文件 (分模块管理)
+│   │   ├── desktop-macos.css # 桌面端 macOS 毛玻璃风格
 │   ├── App.vue         # 主应用组件
 │   └── main.js         # 入口文件
 ├── index.html          # HTML 入口
@@ -43,7 +45,12 @@ vue-tetris-h5/
 
 *   **桌面端布局**:
     *   采用左右分栏结构：左侧为游戏主区域 (`.game-area`)，右侧为信息面板 (`.info-panel`)。
-    *   视觉风格：科技感 (Tech) 主题，使用 Cyan 色调 (`var(--tech-cyan)`) 和多边形裁剪 (`clip-path`) 营造未来感。
+    *   视觉风格：macOS 毛玻璃风格，采用 `backdrop-filter` 实现磨砂透明效果，搭配 Apple 系统字体和圆角设计。
+    *   **四季动态背景**: 桌面端独有的沉浸式背景系统，每 15 秒自动切换季节主题：
+        *   春：夜雨 - 雨滴粒子效果，诗句「夜来风雨声，花落知多少」
+        *   夏：流萤 - 萤火虫粒子效果，诗句「轻罗小扇扑流萤」
+        *   秋：繁星 - 星空闪烁效果，诗句「星垂平野阔，月涌大江流」
+        *   冬：飘雪 - 雪花飘落效果，诗句「柴门闻犬吠，风雪夜归人」
 *   **移动端适配 (`mobile.css`)**:
     *   **断点**: `max-width: 768px`。
     *   **布局调整**: 切换为纵向 Flex 布局，游戏区域置顶，信息面板紧随其后。
@@ -106,6 +113,7 @@ vue-tetris-h5/
 项目采用组件化开发，将 UI 拆分为独立的 Vue 组件，提升代码可维护性。
 
 *   **App.vue**: 顶层容器，负责布局和核心游戏引擎的初始化。
+*   **SeasonBackground**: 桌面端四季动态背景组件，基于 Canvas 2D 粒子系统实现雨、萤火虫、星空、雪花等效果。
 *   **GameControls**: 桌面端游戏操作说明面板。
 *   **GameStats**: 游戏状态显示（分数、等级、消除行数）。
 *   **MobileControls**: 封装移动端触摸控制逻辑（虚拟按键、手势）。

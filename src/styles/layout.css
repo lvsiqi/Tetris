@@ -1,48 +1,15 @@
+/* 基础布局 - 移动端在 mobile.css 中覆盖 */
 .container {
     display: flex;
     gap: 20px;
     padding: 25px;
-    background-color: rgba(10, 15, 30, 0.6);
-    border: 1px solid rgba(0, 240, 255, 0.2);
-    /* Tech Corners */
-    clip-path: polygon(
-        20px 0, 100% 0, 
-        100% calc(100% - 20px), calc(100% - 20px) 100%, 
-        0 100%, 0 20px
-    );
-    box-shadow: 
-        0 0 30px rgba(0, 0, 0, 0.8),
-        inset 0 0 50px rgba(0, 240, 255, 0.05);
-    align-items: flex-start; /* Prevent game area from stretching */
+    align-items: flex-start;
     position: relative;
-}
-
-/* Container Corner Accents */
-.container::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border: 1px solid transparent;
-    background: 
-        linear-gradient(135deg, var(--tech-cyan) 10px, transparent 0) top left,
-        linear-gradient(-135deg, var(--tech-cyan) 10px, transparent 0) bottom right;
-    background-size: 20px 20px;
-    background-repeat: no-repeat;
-    pointer-events: none;
-    opacity: 0.6;
-    z-index: 1;
 }
 
 /* 游戏区域 */
 .game-area {
     position: relative;
-    border: 2px solid var(--tech-cyan);
-    border-radius: 2px;
-    background-color: rgba(5, 5, 5, 0.1);
-    box-shadow: 
-        0 0 15px rgba(0, 240, 255, 0.2),
-        inset 0 0 20px rgba(0, 240, 255, 0.1);
-    /* overflow: hidden;  允许特效文字溢出，制造弹出屏幕的效果 */
 }
 
 /* 桌面端主画布尺寸限制 */
@@ -58,5 +25,5 @@
     flex-direction: column;
     gap: 10px;
     width: 200px;
-    height: 604px; /* 与游戏区域高度一致 (600px canvas + 4px border) */
+    height: 604px;
 }

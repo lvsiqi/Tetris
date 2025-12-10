@@ -1,28 +1,28 @@
 <template>
   <div class="box controls-box">
     <h3>操作说明</h3>
-    <div v-if="inputType === 'keyboard'">
-      <p>← → : 移动</p>
-      <p>↑ / X : 顺时针旋转</p>
-      <p>Z : 逆时针旋转</p>
-      <p>A : 180度旋转</p>
-      <p>↓ : 加速下落</p>
-      <p>空格 : 直接落底</p>
-      <p>C / Shift : 暂存</p>
-      <p>L : 锁定/解锁特效</p>
-      <p>T : 切换主题</p>
-      <p>P / Enter : 暂停/开始</p>
+    <div class="controls-list" v-if="inputType === 'keyboard'">
+      <p><kbd>←</kbd> <kbd>→</kbd> 移动</p>
+      <p><kbd>↑</kbd> / <kbd>X</kbd> 顺时针旋转</p>
+      <p><kbd>Z</kbd> 逆时针旋转</p>
+      <p><kbd>A</kbd> 180度旋转</p>
+      <p><kbd>↓</kbd> 加速下落</p>
+      <p><kbd>Space</kbd> 直接落底</p>
+      <p><kbd>C</kbd> / <kbd>Shift</kbd> 暂存</p>
+      <p><kbd>L</kbd> 锁定特效</p>
+      <p><kbd>T</kbd> 切换主题</p>
+      <p><kbd>P</kbd> / <kbd>Enter</kbd> 暂停</p>
     </div>
-    <div v-else>
-      <p>十字键 / 摇杆 : 移动</p>
-      <p>B / RB / ↑ : 顺时针旋转</p>
-      <p>X / LB : 逆时针旋转</p>
-      <p>↓ : 加速下落</p>
-      <p>A / RT : 直接落底</p>
-      <p>Y / LT : 暂存</p>
-      <p>Select (长按) : 锁定特效</p>
-      <p>Select (短按) : 切换主题</p>
-      <p>Start : 暂停/开始</p>
+    <div class="controls-list" v-else>
+      <p>十字键 / 摇杆 移动</p>
+      <p>B / RB / ↑ 顺时针旋转</p>
+      <p>X / LB 逆时针旋转</p>
+      <p>↓ 加速下落</p>
+      <p>A / RT 直接落底</p>
+      <p>Y / LT 暂存</p>
+      <p>Select (长按) 锁定特效</p>
+      <p>Select (短按) 切换主题</p>
+      <p>Start 暂停/开始</p>
     </div>
   </div>
 </template>
@@ -32,3 +32,12 @@ defineProps({
   inputType: String
 })
 </script>
+
+<style scoped>
+.controls-list p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+</style>
