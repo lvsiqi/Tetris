@@ -29,7 +29,7 @@ const seasonConfig = {
     poem: '夜来风雨声 花落知多少',
     bg: 'linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)',
     particleCount: 120,
-    type: 'rain',
+    type: 'spring',
     wind: 0.3
   },
   summer: {
@@ -37,7 +37,7 @@ const seasonConfig = {
     poem: '轻罗小扇扑流萤',
     bg: 'linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)',
     particleCount: 50,
-    type: 'firefly',
+    type: 'summer',
     wind: 0
   },
   autumn: {
@@ -45,7 +45,7 @@ const seasonConfig = {
     poem: '星垂平野阔 月涌大江流',
     bg: 'linear-gradient(180deg, #0d1b2a 0%, #1b263b 50%, #415a77 100%)',
     particleCount: 100,
-    type: 'star',
+    type: 'autumn',
     wind: 0
   },
   winter: {
@@ -53,7 +53,7 @@ const seasonConfig = {
     poem: '柴门闻犬吠 风雪夜归人',
     bg: 'linear-gradient(135deg, #232526 0%, #414345 100%)',
     particleCount: 150,
-    type: 'snow',
+    type: 'winter',
     wind: 0.2
   }
 }
@@ -96,24 +96,24 @@ class Particle {
     this.angle = Math.random() * 360
     this.spin = Math.random() * 2 - 1
 
-    if (config.type === 'snow') {
+    if (config.type === 'winter') {
       this.size = Math.random() * 3 + 1
       this.vy = Math.random() * 3 + 1
-    } else if (config.type === 'firefly') {
+    } else if (config.type === 'summer') {
       this.size = Math.random() * 2 + 1
       this.vy = (Math.random() - 0.5) * 0.5
       this.vx = (Math.random() - 0.5) * 0.5
     } else if (config.type === 'leaf') {
       this.size = Math.random() * 8 + 5
       this.vy = Math.random() * 1.5 + 1
-    } else if (config.type === 'rain') {
+    } else if (config.type === 'spring') {
       // 春雨 - 细长的雨滴，快速下落
       this.size = Math.random() * 1.5 + 0.5
       this.length = Math.random() * 15 + 10
       this.vy = Math.random() * 8 + 12
       this.vx = config.wind
       this.alpha = Math.random() * 0.3 + 0.2
-    } else if (config.type === 'star') {
+    } else if (config.type === 'autumn') {
       // 繁星 - 静止闪烁
       this.size = Math.random() * 2 + 0.5
       this.vy = 0
@@ -127,7 +127,7 @@ class Particle {
   update() {
     const config = seasonConfig[this.season]
 
-    if (config.type === 'firefly') {
+    if (config.type === 'summer') {
       this.x += this.vx
       this.y += this.vy
       this.alpha += (Math.random() - 0.5) * 0.05
@@ -135,11 +135,11 @@ class Particle {
 
       if (this.x < 0 || this.x > width) this.vx *= -1
       if (this.y < 0 || this.y > height) this.vy *= -1
-    } else if (config.type === 'star') {
+    } else if (config.type === 'autumn') {
       // 星星闪烁
       this.twinklePhase += this.twinkleSpeed
       this.alpha = 0.3 + Math.sin(this.twinklePhase) * 0.5
-    } else if (config.type === 'rain') {
+    } else if (config.type === 'spring') {
       // 雨滴快速下落
       this.y += this.vy
       this.x += this.vx
@@ -176,8 +176,8 @@ class Particle {
       ctx.quadraticCurveTo(this.size, -this.size, 0, -this.size * 2)
       ctx.quadraticCurveTo(-this.size, -this.size, 0, 0)
       ctx.fill()
-    } else if (config.type === 'firefly') {
-      // 萤火虫
+    } else if (config.type === 'summer') {
+      // 夏天的萤火虫 firefly
       ctx.fillStyle = `rgba(255, 255, 180, ${this.alpha})`
       ctx.shadowBlur = 10
       ctx.shadowColor = 'rgba(255, 255, 0, 0.5)'
@@ -195,7 +195,7 @@ class Particle {
       ctx.lineTo(0, this.size)
       ctx.lineTo(-this.size / 2, 0)
       ctx.fill()
-    } else if (config.type === 'snow') {
+    } else if (config.type === 'winter') {
       // 雪花
       ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`
       ctx.shadowBlur = 5
@@ -203,7 +203,7 @@ class Particle {
       ctx.beginPath()
       ctx.arc(0, 0, this.size, 0, Math.PI * 2)
       ctx.fill()
-    } else if (config.type === 'rain') {
+    } else if (config.type === 'spring') {
       // 春雨 - 细长雨丝
       ctx.strokeStyle = `rgba(174, 194, 224, ${this.alpha})`
       ctx.lineWidth = this.size
@@ -212,7 +212,7 @@ class Particle {
       ctx.moveTo(0, 0)
       ctx.lineTo(this.vx * 2, this.length)
       ctx.stroke()
-    } else if (config.type === 'star') {
+    } else if (config.type === 'autumn') {
       // 繁星 - 带光晕的星点
       const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, this.size * 3)
       gradient.addColorStop(0, `rgba(255, 255, 255, ${this.alpha})`)
