@@ -9,8 +9,8 @@
       <p><kbd>↓</kbd> 加速下落</p>
       <p><kbd>Space</kbd> 直接落底</p>
       <p><kbd>C</kbd> / <kbd>Shift</kbd> 暂存</p>
-      <p><kbd>L</kbd> 锁定特效</p>
-      <p><kbd>T</kbd> 切换主题</p>
+      <p><kbd>L</kbd> 锁定方块主题</p>
+      <p><kbd>T</kbd> 切换方块主题</p>
       <p><kbd>P</kbd> / <kbd>Enter</kbd> 暂停</p>
     </div>
     <div class="controls-list" v-else>
@@ -20,8 +20,8 @@
       <p>↓ 加速下落</p>
       <p>A / RT 直接落底</p>
       <p>Y / LT 暂存</p>
-      <p>Select (长按) 锁定特效</p>
-      <p>Select (短按) 切换主题</p>
+      <p>Select (长按) 锁定方块主题</p>
+      <p>Select (短按) 切换方块主题</p>
       <p>Start 暂停/开始</p>
     </div>
   </div>

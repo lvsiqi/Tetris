@@ -296,7 +296,7 @@ onMounted(() => {
   animate()
 
   // 15秒自动切换
-  autoSwitchTimer = setInterval(switchSeason, 15000)
+  autoSwitchTimer = setInterval(switchSeason, 30000)
 
   window.addEventListener('resize', resize)
 })
