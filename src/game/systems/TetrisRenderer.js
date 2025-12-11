@@ -1,5 +1,6 @@
 import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, BLOCK_TYPES } from '../config/constants'
 import { GHOST_ALPHA, GHOST_HIDE_HEIGHT } from '../config/config'
+import { THEME_THRESHOLDS } from '../config/gameConfig'
 import { isDynamic, getRenderColor } from '../utils/BlockBehavior'
 import { drawClassicStyle, drawClassicLock } from '../themes/classic'
 
@@ -15,23 +16,26 @@ export class TetrisRenderer {
         // 静态层 Canvas (离屏缓存)
         this.staticCanvas = document.createElement('canvas')
         this.staticCtx = this.staticCanvas.getContext('2d')
-        
+
         this.initCanvas()
         this.isDirty = true // 标记静态层是否需要重绘
         this.hasBombs = false // 标记是否有炸弹需要动画
         this.currentTheme = 'classic' // 默认主题
         this.bombLocations = [] // Cache for bomb locations to avoid full board scan
-        
+
         // Optimization: Reusable 3x3 matrix for bomb rendering with context
         this._temp3x3Matrix = [
             [0, 0, 0],
             [0, 0, 0],
             [0, 0, 0]
         ]
-        
+
         // Optimization: Strategy Pattern for rendering
         this.initThemeStrategies()
         this.setTheme('classic')
+
+        // 智能预加载：记录正在加载中的主题，防止重复请求
+        this.loadingThemes = new Set()
     }
 
     initThemeStrategies() {
@@ -82,55 +86,104 @@ export class TetrisRenderer {
         if (this.currentTheme === theme && this.currentDrawStrategy) return
 
         this.currentTheme = theme
-        
+
         // 1. 如果已经加载，直接使用
         if (this.loadedStrategies[theme]) {
-            const strategy = this.loadedStrategies[theme]
-            this.currentDrawStrategy = strategy.draw
-            if (this.particleSystem && strategy.lock) {
-                this.particleSystem.setLockStrategy(strategy.lock)
-            }
-            this.markDirty()
-            this.forceRedrawNext = true
+            this._applyThemeStrategy(theme)
             return
         }
 
-        // 2. 如果未加载，发起加载
-        if (this.themeLoaders[theme]) {
-            this.themeLoaders[theme]().then(module => {
-                const themeName = theme.charAt(0).toUpperCase() + theme.slice(1)
-                const drawExportName = `draw${themeName}Style`
-                const lockExportName = `draw${themeName}Lock`
-                
-                const drawStrategy = module[drawExportName]
-                const lockStrategy = module[lockExportName]
-                
-                if (drawStrategy) {
-                    this.loadedStrategies[theme] = {
-                        draw: drawStrategy,
-                        lock: lockStrategy
-                    }
-                    // 只有当用户仍然停留在该主题时才应用
-                    if (this.currentTheme === theme) {
-                        this.currentDrawStrategy = drawStrategy
-                        if (this.particleSystem && lockStrategy) {
-                            this.particleSystem.setLockStrategy(lockStrategy)
-                        }
-                        this.markDirty()
-                        this.forceRedrawNext = true
-                    }
-                } else {
-                    console.error(`Theme strategy ${drawExportName} not found in module`)
-                }
-            }).catch(err => {
-                console.error(`Failed to load theme: ${theme}`, err)
-            })
+        // 2. 如果未加载且不在加载中，发起加载
+        if (this.themeLoaders[theme] && !this.loadingThemes.has(theme)) {
+            this._loadTheme(theme, true)
         }
-        
-        // 3. 加载期间保持当前策略，或者回退到 classic (如果当前策略为空)
+
+        // 3. 加载期间保持当前策略，或者回退到 classic
         if (!this.currentDrawStrategy) {
-            this.currentDrawStrategy = this.loadedStrategies['classic']
+            this.currentDrawStrategy = this.loadedStrategies['classic'].draw
         }
+    }
+
+    // 应用已加载的主题策略
+    _applyThemeStrategy(theme) {
+        const strategy = this.loadedStrategies[theme]
+        if (!strategy) return
+
+        this.currentDrawStrategy = strategy.draw
+        if (this.particleSystem && strategy.lock) {
+            this.particleSystem.setLockStrategy(strategy.lock)
+        }
+        this.markDirty()
+        this.forceRedrawNext = true
+    }
+
+    // 加载主题（内部方法）
+    _loadTheme(theme, applyWhenDone = false) {
+        if (this.loadedStrategies[theme] || this.loadingThemes.has(theme)) return
+
+        this.loadingThemes.add(theme)
+
+        this.themeLoaders[theme]().then(module => {
+            const themeName = theme.charAt(0).toUpperCase() + theme.slice(1)
+            const drawExportName = `draw${themeName}Style`
+            const lockExportName = `draw${themeName}Lock`
+
+            const drawStrategy = module[drawExportName]
+            const lockStrategy = module[lockExportName]
+
+            if (drawStrategy) {
+                this.loadedStrategies[theme] = {
+                    draw: drawStrategy,
+                    lock: lockStrategy
+                }
+                // 只有当需要应用且用户仍停留在该主题时才应用
+                if (applyWhenDone && this.currentTheme === theme) {
+                    this._applyThemeStrategy(theme)
+                }
+            }
+        }).catch(err => {
+            console.error(`Failed to load theme: ${theme}`, err)
+        }).finally(() => {
+            this.loadingThemes.delete(theme)
+        })
+    }
+
+    // 智能预加载：根据当前分数预加载下一个即将解锁的主题
+    preloadByScore(currentScore) {
+        // 找到下一个未解锁的主题
+        const nextThreshold = THEME_THRESHOLDS.find(t => t.score > currentScore)
+        if (!nextThreshold) return
+
+        // 当分数达到阈值的 70% 时开始预加载
+        const preloadAt = nextThreshold.score * 0.7
+        if (currentScore >= preloadAt) {
+            this._preloadTheme(nextThreshold.theme)
+        }
+    }
+
+    // 预加载主题（使用 requestIdleCallback 在空闲时加载）
+    _preloadTheme(theme) {
+        if (this.loadedStrategies[theme] || this.loadingThemes.has(theme)) return
+        if (!this.themeLoaders[theme]) return
+
+        // 使用 requestIdleCallback 在浏览器空闲时加载，不影响游戏性能
+        const idleCallback = window.requestIdleCallback || ((cb) => setTimeout(cb, 1))
+        idleCallback(() => {
+            this._loadTheme(theme, false)
+        })
+    }
+
+    // 预加载相邻主题（用于手动切换场景）
+    preloadAdjacentThemes(currentTheme) {
+        const themeIndex = THEME_THRESHOLDS.findIndex(t => t.theme === currentTheme)
+        if (themeIndex === -1) return
+
+        const neighbors = [
+            THEME_THRESHOLDS[themeIndex - 1]?.theme,
+            THEME_THRESHOLDS[themeIndex + 1]?.theme
+        ].filter(Boolean)
+
+        neighbors.forEach(theme => this._preloadTheme(theme))
     }
 
     initCanvas() {

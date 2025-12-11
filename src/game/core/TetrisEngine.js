@@ -80,6 +80,8 @@ export class TetrisEngine {
             // 强制重绘预览区域
             this.renderer.drawNextPiece(this.nextPiece)
             this.renderer.drawHoldPiece(this.holdPiece)
+            // 预加载相邻主题（用户可能手动切换）
+            this.renderer.preloadAdjacentThemes(theme)
         }
     }
 
@@ -303,7 +305,10 @@ export class TetrisEngine {
         }
         
         const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
-        
+
+        // 智能预加载：根据当前分数预加载下一个即将解锁的主题
+        this.renderer.preloadByScore(result.score)
+
         if (result.roundScore > 0 || result.event) {
              if (result.event) {
                 this.particleSystem.createConfetti()
