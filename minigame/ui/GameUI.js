@@ -1,13 +1,15 @@
 /**
  * 游戏 UI 绘制
  * 负责绘制分数、等级、虚拟按键等界面元素
+ * 布局方案：顶部信息栏 + 中间游戏区 + 底部控制区
  */
 
 import { getDevicePixelRatio, getWindowWidth, getWindowHeight, requestAnimationFrame } from '../adapters/device'
-import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE } from '../game/config/constants'
+import { COLS, ROWS } from '../game/config/constants'
+import { BUTTON_LAYOUT } from './TouchControls'
 
 /**
- * 绘制圆角矩形路径（兼容微信小游戏）
+ * 绘制圆角矩形路径
  */
 function drawRoundRect(ctx, x, y, width, height, radius) {
     ctx.beginPath()
@@ -26,24 +28,14 @@ function drawRoundRect(ctx, x, y, width, height, radius) {
 // 颜色配置
 const COLORS = {
     background: '#1a1a2e',
-    panel: 'rgba(255, 255, 255, 0.1)',
+    panel: 'rgba(255, 255, 255, 0.08)',
+    panelBorder: 'rgba(255, 255, 255, 0.15)',
     text: '#ffffff',
-    textSecondary: '#888888',
-    button: 'rgba(255, 255, 255, 0.15)',
-    buttonActive: 'rgba(255, 255, 255, 0.3)',
-    buttonBorder: 'rgba(255, 255, 255, 0.3)'
-}
-
-// 按钮配置（与 TouchControls 保持一致）
-const BUTTON_CONFIG = {
-    left: { x: 0.05, y: 0.75, width: 0.12, height: 0.1, label: '←' },
-    right: { x: 0.22, y: 0.75, width: 0.12, height: 0.1, label: '→' },
-    down: { x: 0.135, y: 0.87, width: 0.12, height: 0.1, label: '↓' },
-    hardDrop: { x: 0.78, y: 0.87, width: 0.17, height: 0.1, label: '⬇' },
-    rotateCW: { x: 0.83, y: 0.75, width: 0.12, height: 0.1, label: '↻' },
-    rotateCCW: { x: 0.66, y: 0.75, width: 0.12, height: 0.1, label: '↺' },
-    hold: { x: 0.745, y: 0.63, width: 0.12, height: 0.1, label: 'H' },
-    pause: { x: 0.05, y: 0.02, width: 0.1, height: 0.05, label: '||' }
+    textSecondary: '#aaaaaa',
+    textHighlight: '#ffcc00',
+    button: 'rgba(255, 255, 255, 0.12)',
+    buttonPrimary: 'rgba(255, 200, 0, 0.2)', // 硬降按钮高亮
+    buttonBorder: 'rgba(255, 255, 255, 0.25)'
 }
 
 export class GameUI {
@@ -54,33 +46,68 @@ export class GameUI {
         this.nextCanvas = nextCanvas
         this.holdCanvas = holdCanvas
 
-        // 逻辑尺寸（用于布局计算和触摸坐标）
+        // 逻辑尺寸
         this.screenWidth = getWindowWidth()
         this.screenHeight = getWindowHeight()
         this.dpr = getDevicePixelRatio()
 
-        // 对主画布 context 进行 DPR 缩放，使绘制时使用逻辑坐标
+        // 缩放 Context
         this.ctx.scale(this.dpr, this.dpr)
 
-        // 游戏区域位置（居中偏上）
-        const gameWidth = COLS * BLOCK_SIZE
-        const gameHeight = ROWS * BLOCK_SIZE
-        this.gameX = (this.screenWidth - gameWidth) / 2
-        this.gameY = this.screenHeight * 0.08
-
-        // 预览区域位置
-        const previewSize = 4 * NEXT_BLOCK_SIZE
-        this.nextX = this.gameX + gameWidth + 10
-        this.nextY = this.gameY
-        this.holdX = this.gameX - previewSize - 10
-        this.holdY = this.gameY
+        // 计算布局
+        this.calculateLayout()
 
         // 游戏状态
-        this.state = 'ready'  // ready, playing, paused, gameover
+        this.state = 'ready'
         this.stats = { score: 0, level: 1, lines: 0, combo: 0 }
 
-        // 开始渲染循环
+        // 启动渲染循环
         this.render()
+    }
+
+    calculateLayout() {
+        // 1. 顶部信息面板 (Top Panel)
+        // 高度占比约 12%，最小 80px
+        this.topPanelHeight = Math.max(this.screenHeight * 0.12, 80)
+        
+        // 2. 底部控制区域 (Control Panel)
+        // 高度占比压缩至 22% (原 30%)，给游戏区腾出空间
+        this.controlPanelHeight = this.screenHeight * 0.22
+
+        // 3. 中间游戏区域 (Game Area)
+        // 剩余高度，上下留出一点间距
+        const verticalMargin = 10
+        const availableHeight = this.screenHeight - this.topPanelHeight - this.controlPanelHeight - (verticalMargin * 2)
+        const availableWidth = this.screenWidth * 0.9 // 左右留 5% 边距
+
+        // 计算方块大小 (保持 1:2 比例，COLS=10, ROWS=20)
+        const blockSizeByHeight = Math.floor(availableHeight / ROWS)
+        const blockSizeByWidth = Math.floor(availableWidth / COLS)
+        
+        // 最终方块大小
+        this.renderBlockSize = Math.min(blockSizeByHeight, blockSizeByWidth)
+        
+        // 游戏区实际尺寸
+        this.renderGameWidth = COLS * this.renderBlockSize
+        this.renderGameHeight = ROWS * this.renderBlockSize
+
+        // 游戏区居中定位
+        this.gameX = (this.screenWidth - this.renderGameWidth) / 2
+        this.gameY = this.topPanelHeight + verticalMargin
+
+        // 预览区域 (Next/Hold) 大小
+        // 放在顶部面板内
+        this.previewBlockSize = Math.floor(this.renderBlockSize * 0.6) // 稍微小一点
+        const previewSize = 4 * this.previewBlockSize
+        this.previewSize = previewSize
+
+        // Hold (左上)
+        this.holdX = 15
+        this.holdY = (this.topPanelHeight - previewSize) / 2 + 5
+
+        // Next (右上)
+        this.nextX = this.screenWidth - previewSize - 15
+        this.nextY = this.holdY
     }
 
     setGameState(state) {
@@ -92,196 +119,199 @@ export class GameUI {
     }
 
     render() {
-        // 清空画布
+        // 清空背景
         this.ctx.fillStyle = COLORS.background
         this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight)
 
-        // 绘制游戏区域边框
-        this.drawGameBorder()
+        // 1. 绘制顶部信息面板
+        this.drawTopPanel()
 
-        // 绘制游戏画面
-        this.drawGameCanvas()
+        // 2. 绘制游戏区域
+        this.drawGameArea()
 
-        // 绘制预览区域
-        this.drawPreviewAreas()
+        // 3. 绘制底部控制按钮
+        this.drawControls()
 
-        // 绘制统计信息
-        this.drawStats()
+        // 4. 绘制状态覆盖层 (暂停/结束)
+        this.drawOverlays()
 
-        // 绘制虚拟按键
-        this.drawButtons()
-
-        // 绘制状态覆盖层
-        if (this.state === 'ready') {
-            this.drawStartOverlay()
-        } else if (this.state === 'paused') {
-            this.drawPauseOverlay()
-        } else if (this.state === 'gameover') {
-            this.drawGameOverOverlay()
-        }
-
-        // 继续渲染循环
         requestAnimationFrame(() => this.render())
     }
 
-    drawGameBorder() {
-        const gameWidth = COLS * BLOCK_SIZE
-        const gameHeight = ROWS * BLOCK_SIZE
-
-        this.ctx.strokeStyle = COLORS.buttonBorder
-        this.ctx.lineWidth = 2
-        this.ctx.strokeRect(this.gameX - 2, this.gameY - 2, gameWidth + 4, gameHeight + 4)
-    }
-
-    drawGameCanvas() {
-        const gameWidth = COLS * BLOCK_SIZE
-        const gameHeight = ROWS * BLOCK_SIZE
-
-        // 将游戏画布绘制到主画布
-        this.ctx.drawImage(
-            this.gameCanvas,
-            0, 0, this.gameCanvas.width, this.gameCanvas.height,
-            this.gameX, this.gameY, gameWidth, gameHeight
-        )
-    }
-
-    drawPreviewAreas() {
-        const previewSize = 4 * NEXT_BLOCK_SIZE
-
-        // Next 区域
+    drawTopPanel() {
+        // 背景条
         this.ctx.fillStyle = COLORS.panel
-        this.ctx.fillRect(this.nextX, this.nextY, previewSize, previewSize)
-        this.ctx.strokeStyle = COLORS.buttonBorder
-        this.ctx.strokeRect(this.nextX, this.nextY, previewSize, previewSize)
+        this.ctx.fillRect(0, 0, this.screenWidth, this.topPanelHeight)
+        
+        // 底部分割线
+        this.ctx.strokeStyle = COLORS.panelBorder
+        this.ctx.lineWidth = 1
+        this.ctx.beginPath()
+        this.ctx.moveTo(0, this.topPanelHeight)
+        this.ctx.lineTo(this.screenWidth, this.topPanelHeight)
+        this.ctx.stroke()
 
-        // Next 标签
-        this.ctx.fillStyle = COLORS.textSecondary
-        this.ctx.font = '12px Arial'
+        // === Hold 区域 (左) ===
+        this.drawPreviewBox(this.holdX, this.holdY, 'HOLD', this.holdCanvas)
+
+        // === Next 区域 (右) ===
+        this.drawPreviewBox(this.nextX, this.nextY, 'NEXT', this.nextCanvas)
+
+        // === 中间统计信息 (Score, Level, Lines) ===
+        const centerX = this.screenWidth / 2
+        const centerY = this.topPanelHeight / 2
+        
         this.ctx.textAlign = 'center'
-        this.ctx.fillText('NEXT', this.nextX + previewSize / 2, this.nextY - 5)
+        this.ctx.textBaseline = 'middle'
 
-        // 绘制 Next 画布内容
-        this.ctx.drawImage(
-            this.nextCanvas,
-            0, 0, this.nextCanvas.width, this.nextCanvas.height,
-            this.nextX, this.nextY, previewSize, previewSize
-        )
-
-        // Hold 区域
-        this.ctx.fillStyle = COLORS.panel
-        this.ctx.fillRect(this.holdX, this.holdY, previewSize, previewSize)
-        this.ctx.strokeStyle = COLORS.buttonBorder
-        this.ctx.strokeRect(this.holdX, this.holdY, previewSize, previewSize)
-
-        // Hold 标签
+        // 分数 (大)
+        this.ctx.fillStyle = COLORS.text
+        this.ctx.font = 'bold 26px Arial'
+        this.ctx.fillText(this.stats.score.toLocaleString(), centerX, centerY - 5)
+        
         this.ctx.fillStyle = COLORS.textSecondary
-        this.ctx.fillText('HOLD', this.holdX + previewSize / 2, this.holdY - 5)
+        this.ctx.font = '10px Arial'
+        this.ctx.fillText('SCORE', centerX, centerY - 25)
 
-        // 绘制 Hold 画布内容
-        this.ctx.drawImage(
-            this.holdCanvas,
-            0, 0, this.holdCanvas.width, this.holdCanvas.height,
-            this.holdX, this.holdY, previewSize, previewSize
-        )
-    }
+        // Level & Lines (下方左右并排)
+        const subInfoY = centerY + 20
+        const gap = 40
 
-    drawStats() {
-        const previewSize = 4 * NEXT_BLOCK_SIZE
-        const statsX = this.nextX
-        const statsY = this.nextY + previewSize + 20
-
+        // Level
+        this.ctx.textAlign = 'right'
         this.ctx.fillStyle = COLORS.text
         this.ctx.font = 'bold 14px Arial'
+        this.ctx.fillText(`LV ${this.stats.level}`, centerX - 10, subInfoY)
+
+        // Lines
         this.ctx.textAlign = 'left'
+        this.ctx.fillText(`${this.stats.lines} L`, centerX + 10, subInfoY)
+    }
 
-        // 分数
-        this.ctx.fillText('SCORE', statsX, statsY)
-        this.ctx.font = 'bold 20px Arial'
-        this.ctx.fillText(this.stats.score.toLocaleString(), statsX, statsY + 22)
+    drawPreviewBox(x, y, label, canvas) {
+        const size = this.previewSize
+        
+        // 背景框
+        this.ctx.fillStyle = 'rgba(0,0,0,0.2)'
+        this.ctx.fillRect(x, y, size, size)
+        this.ctx.strokeStyle = COLORS.panelBorder
+        this.ctx.strokeRect(x, y, size, size)
 
-        // 等级
-        this.ctx.font = 'bold 14px Arial'
-        this.ctx.fillText('LEVEL', statsX, statsY + 50)
-        this.ctx.font = 'bold 20px Arial'
-        this.ctx.fillText(this.stats.level.toString(), statsX, statsY + 72)
+        // 标签
+        this.ctx.fillStyle = COLORS.textSecondary
+        this.ctx.font = '10px Arial'
+        this.ctx.textAlign = 'center'
+        this.ctx.textBaseline = 'bottom'
+        this.ctx.fillText(label, x + size / 2, y - 2)
 
-        // 行数
-        this.ctx.font = 'bold 14px Arial'
-        this.ctx.fillText('LINES', statsX, statsY + 100)
-        this.ctx.font = 'bold 20px Arial'
-        this.ctx.fillText(this.stats.lines.toString(), statsX, statsY + 122)
-
-        // Combo
-        if (this.stats.combo > 1) {
-            this.ctx.font = 'bold 14px Arial'
-            this.ctx.fillStyle = '#ffcc00'
-            this.ctx.fillText(`${this.stats.combo} COMBO!`, statsX, statsY + 150)
+        // 内容
+        if (canvas) {
+            this.ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, size, size)
         }
     }
 
-    drawButtons() {
-        Object.entries(BUTTON_CONFIG).forEach(([name, cfg]) => {
+    drawGameArea() {
+        // 边框
+        this.ctx.strokeStyle = COLORS.panelBorder
+        this.ctx.lineWidth = 2
+        this.ctx.strokeRect(this.gameX - 2, this.gameY - 2, this.renderGameWidth + 4, this.renderGameHeight + 4)
+
+        // 游戏内容
+        if (this.gameCanvas) {
+            this.ctx.drawImage(
+                this.gameCanvas,
+                0, 0, this.gameCanvas.width, this.gameCanvas.height,
+                this.gameX, this.gameY, this.renderGameWidth, this.renderGameHeight
+            )
+        }
+
+        // Combo 提示 (悬浮在游戏区上方)
+        if (this.stats.combo > 1) {
+            this.ctx.textAlign = 'center'
+            this.ctx.textBaseline = 'bottom'
+            this.ctx.font = 'bold 20px Arial'
+            this.ctx.fillStyle = COLORS.textHighlight
+            this.ctx.fillText(`${this.stats.combo} COMBO!`, this.screenWidth / 2, this.gameY - 10)
+        }
+    }
+
+    drawControls() {
+        this.ctx.textAlign = 'center'
+        this.ctx.textBaseline = 'middle'
+        this.ctx.font = 'bold 20px Arial'
+
+        Object.values(BUTTON_LAYOUT).forEach(cfg => {
+            // 跳过装饰性元素
+            if (cfg.style === 'decoration') return
+
             const x = cfg.x * this.screenWidth
             const y = cfg.y * this.screenHeight
-            const width = cfg.width * this.screenWidth
-            const height = cfg.height * this.screenHeight
+            const w = cfg.width * this.screenWidth
+            const h = cfg.height * this.screenHeight
 
-            // 按钮背景（使用兼容的圆角矩形）
-            this.ctx.fillStyle = COLORS.button
-            drawRoundRect(this.ctx, x, y, width, height, 8)
+            // 按钮样式
+            this.ctx.fillStyle = cfg.style === 'primary' ? COLORS.buttonPrimary : COLORS.button
+            
+            if (cfg.type === 'circle') {
+                // 圆形按钮
+                const radius = Math.min(w, h) / 2
+                drawRoundRect(this.ctx, x, y, w, h, radius)
+            } else {
+                // 普通圆角矩形 (十字键)
+                drawRoundRect(this.ctx, x, y, w, h, 8)
+            }
             this.ctx.fill()
 
-            // 按钮边框
+            // 边框
             this.ctx.strokeStyle = COLORS.buttonBorder
             this.ctx.lineWidth = 1
             this.ctx.stroke()
 
-            // 按钮文字
+            // 图标/文字
             this.ctx.fillStyle = COLORS.text
-            this.ctx.font = 'bold 20px Arial'
-            this.ctx.textAlign = 'center'
-            this.ctx.textBaseline = 'middle'
-            this.ctx.fillText(cfg.label, x + width / 2, y + height / 2)
+            // 针对特殊符号调整字体大小
+            if (['↻', '↺', '←', '→', '↓', '⚡'].includes(cfg.label)) {
+                this.ctx.font = 'bold 24px Arial'
+            } else {
+                this.ctx.font = 'bold 16px Arial'
+            }
+            this.ctx.fillText(cfg.label, x + w / 2, y + h / 2)
         })
     }
 
-    drawStartOverlay() {
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
-        this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight)
-
-        this.ctx.fillStyle = COLORS.text
-        this.ctx.font = 'bold 32px Arial'
-        this.ctx.textAlign = 'center'
-        this.ctx.fillText('俄罗斯方块', this.screenWidth / 2, this.screenHeight / 2 - 30)
-
-        this.ctx.font = '18px Arial'
-        this.ctx.fillText('点击屏幕开始游戏', this.screenWidth / 2, this.screenHeight / 2 + 20)
+    drawOverlays() {
+        if (this.state === 'ready') {
+            this.drawOverlayBg()
+            this.ctx.fillStyle = COLORS.text
+            this.ctx.font = 'bold 32px Arial'
+            this.ctx.textAlign = 'center'
+            this.ctx.fillText('TETRIS', this.screenWidth / 2, this.screenHeight / 2 - 20)
+            this.ctx.font = '16px Arial'
+            this.ctx.fillText('Tap to Start', this.screenWidth / 2, this.screenHeight / 2 + 30)
+        } else if (this.state === 'paused') {
+            this.drawOverlayBg()
+            this.ctx.fillStyle = COLORS.text
+            this.ctx.font = 'bold 32px Arial'
+            this.ctx.textAlign = 'center'
+            this.ctx.fillText('PAUSED', this.screenWidth / 2, this.screenHeight / 2)
+        } else if (this.state === 'gameover') {
+            this.drawOverlayBg()
+            this.ctx.fillStyle = COLORS.text
+            this.ctx.font = 'bold 32px Arial'
+            this.ctx.textAlign = 'center'
+            this.ctx.fillText('GAME OVER', this.screenWidth / 2, this.screenHeight / 2 - 40)
+            
+            this.ctx.font = '20px Arial'
+            this.ctx.fillText(`Score: ${this.stats.score}`, this.screenWidth / 2, this.screenHeight / 2 + 10)
+            
+            this.ctx.font = '16px Arial'
+            this.ctx.fillText('Tap to Restart', this.screenWidth / 2, this.screenHeight / 2 + 60)
+        }
     }
 
-    drawPauseOverlay() {
+    drawOverlayBg() {
         this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
         this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight)
-
-        this.ctx.fillStyle = COLORS.text
-        this.ctx.font = 'bold 32px Arial'
-        this.ctx.textAlign = 'center'
-        this.ctx.fillText('暂停', this.screenWidth / 2, this.screenHeight / 2)
-    }
-
-    drawGameOverOverlay() {
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'
-        this.ctx.fillRect(0, 0, this.screenWidth, this.screenHeight)
-
-        this.ctx.fillStyle = COLORS.text
-        this.ctx.font = 'bold 32px Arial'
-        this.ctx.textAlign = 'center'
-        this.ctx.fillText('游戏结束', this.screenWidth / 2, this.screenHeight / 2 - 50)
-
-        this.ctx.font = '20px Arial'
-        this.ctx.fillText(`最终得分: ${this.stats.score.toLocaleString()}`, this.screenWidth / 2, this.screenHeight / 2)
-
-        this.ctx.font = '16px Arial'
-        this.ctx.fillText('点击屏幕重新开始', this.screenWidth / 2, this.screenHeight / 2 + 50)
     }
 
     drawStartScreen() {

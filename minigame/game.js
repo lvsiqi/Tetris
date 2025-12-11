@@ -12,6 +12,7 @@ import { getMainCanvas, createOffscreenCanvas } from './adapters/canvas'
 import { getWindowWidth, getWindowHeight, getDevicePixelRatio } from './adapters/device'
 import { initAudio } from './adapters/audio'
 import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE } from './game/config/constants'
+import { THEME_THRESHOLDS } from './game/config/gameConfig'
 
 class Game {
     constructor() {
@@ -144,6 +145,28 @@ class Game {
         this.level = result.level
         this.lines = result.lines
         this.ui.updateStats(result)
+
+        // 检查是否需要切换主题
+        this.checkThemeUpdate(this.score)
+    }
+
+    checkThemeUpdate(score) {
+        let targetTheme = 'classic'
+        // 找到当前分数对应的最高级主题
+        for (const threshold of THEME_THRESHOLDS) {
+            if (score >= threshold.score) {
+                targetTheme = threshold.theme
+            } else {
+                break
+            }
+        }
+
+        // 如果主题发生变化，调用引擎切换
+        // 注意：engine.renderer.currentTheme 可能为空或默认值
+        if (this.engine && this.engine.renderer && this.engine.renderer.currentTheme !== targetTheme) {
+            console.log(`Score ${score}: Switching theme to ${targetTheme}`)
+            this.engine.setTheme(targetTheme)
+        }
     }
 
     onGameOver(finalScore) {

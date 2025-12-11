@@ -11,6 +11,29 @@ import { GHOST_ALPHA, GHOST_HIDE_HEIGHT } from '../config/config'
 import { THEME_THRESHOLDS } from '../config/gameConfig'
 import { isDynamic, getRenderColor } from '../utils/BlockBehavior'
 import { drawClassicStyle, drawClassicLock } from '../themes/classic'
+import { drawJellyStyle, drawJellyLock } from '../themes/jelly'
+import { drawNeonStyle, drawNeonLock } from '../themes/neon'
+import { drawOrigamiStyle, drawOrigamiLock } from '../themes/origami'
+import { drawPixelStyle, drawPixelLock } from '../themes/pixel'
+import { drawBlueprintStyle, drawBlueprintLock } from '../themes/blueprint'
+import { drawBubbleStyle, drawBubbleLock } from '../themes/bubble'
+import { drawSteampunkStyle, drawSteampunkLock } from '../themes/steampunk'
+import { drawRunesStyle, drawRunesLock } from '../themes/runes'
+import { drawChalkStyle, drawChalkLock } from '../themes/chalk'
+import { drawAsciiStyle, drawAsciiLock } from '../themes/ascii'
+import { drawConstellationStyle, drawConstellationLock } from '../themes/constellation'
+import { drawUniverseStyle, drawUniverseLock } from '../themes/universe'
+import { drawGlitchStyle, drawGlitchLock } from '../themes/glitch'
+import { drawGoStyle, drawGoLock } from '../themes/go'
+import { drawCrystalStyle, drawCrystalLock } from '../themes/crystal'
+import { drawLegoStyle, drawLegoLock } from '../themes/lego'
+import { drawHologramStyle, drawHologramLock } from '../themes/hologram'
+import { drawCircuitStyle, drawCircuitLock } from '../themes/circuit'
+import { drawComicStyle, drawComicLock } from '../themes/comic'
+import { drawAlchemyStyle, drawAlchemyLock } from '../themes/alchemy'
+import { drawPorcelainStyle, drawPorcelainLock } from '../themes/porcelain'
+import { drawStainedglassStyle, drawStainedglassLock } from '../themes/stainedglass'
+import { drawChineseChessStyle, drawChineseChessLock } from '../themes/chineseChess'
 // 引入适配层
 import { createOffscreenCanvas } from '../../adapters/canvas'
 import { getDevicePixelRatio, requestIdleCallback } from '../../adapters/device'
@@ -51,39 +74,33 @@ export class TetrisRenderer {
 
     initThemeStrategies() {
         this.loadedStrategies = {
-            'classic': {
-                draw: drawClassicStyle,
-                lock: drawClassicLock
-            }
+            'classic': { draw: drawClassicStyle, lock: drawClassicLock },
+            'jelly': { draw: drawJellyStyle, lock: drawJellyLock },
+            'neon': { draw: drawNeonStyle, lock: drawNeonLock },
+            'origami': { draw: drawOrigamiStyle, lock: drawOrigamiLock },
+            'pixel': { draw: drawPixelStyle, lock: drawPixelLock },
+            'blueprint': { draw: drawBlueprintStyle, lock: drawBlueprintLock },
+            'bubble': { draw: drawBubbleStyle, lock: drawBubbleLock },
+            'steampunk': { draw: drawSteampunkStyle, lock: drawSteampunkLock },
+            'runes': { draw: drawRunesStyle, lock: drawRunesLock },
+            'chalk': { draw: drawChalkStyle, lock: drawChalkLock },
+            'ascii': { draw: drawAsciiStyle, lock: drawAsciiLock },
+            'constellation': { draw: drawConstellationStyle, lock: drawConstellationLock },
+            'universe': { draw: drawUniverseStyle, lock: drawUniverseLock },
+            'glitch': { draw: drawGlitchStyle, lock: drawGlitchLock },
+            'go': { draw: drawGoStyle, lock: drawGoLock },
+            'crystal': { draw: drawCrystalStyle, lock: drawCrystalLock },
+            'lego': { draw: drawLegoStyle, lock: drawLegoLock },
+            'hologram': { draw: drawHologramStyle, lock: drawHologramLock },
+            'circuit': { draw: drawCircuitStyle, lock: drawCircuitLock },
+            'comic': { draw: drawComicStyle, lock: drawComicLock },
+            'alchemy': { draw: drawAlchemyStyle, lock: drawAlchemyLock },
+            'porcelain': { draw: drawPorcelainStyle, lock: drawPorcelainLock },
+            'stainedglass': { draw: drawStainedglassStyle, lock: drawStainedglassLock },
+            'chineseChess': { draw: drawChineseChessStyle, lock: drawChineseChessLock }
         }
 
-        // 微信小游戏中动态 import 的写法相同
-        this.themeLoaders = {
-            'classic': () => Promise.resolve({ drawClassicStyle, drawClassicLock }),
-            'jelly': () => import('../themes/jelly'),
-            'neon': () => import('../themes/neon'),
-            'origami': () => import('../themes/origami'),
-            'pixel': () => import('../themes/pixel'),
-            'blueprint': () => import('../themes/blueprint'),
-            'bubble': () => import('../themes/bubble'),
-            'steampunk': () => import('../themes/steampunk'),
-            'runes': () => import('../themes/runes'),
-            'chalk': () => import('../themes/chalk'),
-            'ascii': () => import('../themes/ascii'),
-            'constellation': () => import('../themes/constellation'),
-            'universe': () => import('../themes/universe'),
-            'glitch': () => import('../themes/glitch'),
-            'go': () => import('../themes/go'),
-            'crystal': () => import('../themes/crystal'),
-            'lego': () => import('../themes/lego'),
-            'hologram': () => import('../themes/hologram'),
-            'circuit': () => import('../themes/circuit'),
-            'comic': () => import('../themes/comic'),
-            'alchemy': () => import('../themes/alchemy'),
-            'porcelain': () => import('../themes/porcelain'),
-            'stainedglass': () => import('../themes/stainedglass'),
-            'chineseChess': () => import('../themes/chineseChess')
-        }
+        this.themeLoaders = {}
     }
 
     setParticleSystem(particleSystem) {

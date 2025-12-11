@@ -17,7 +17,11 @@ export class BombSystem {
         if (!bombs || bombs.length === 0) return false
 
         // 1. 播放音效
-        this.soundManager.explode()
+        if (this.soundManager.explode) {
+            this.soundManager.explode()
+        } else {
+            this.soundManager.bomb()
+        }
         
         // 2. 执行网格清除 (委托给 Arena)
         // TODO: 未来可以将 Arena.explode 的逻辑移到这里，实现完全解耦

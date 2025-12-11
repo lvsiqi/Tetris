@@ -124,7 +124,7 @@ export class TetrisEngine {
         this.accumulator = 0
         this.dropCounter = 0
 
-        this.update(this.lastTime)
+        this.update()
     }
 
     pause() {
@@ -137,7 +137,7 @@ export class TetrisEngine {
             this.state = GAME_STATES.PLAYING
             this.sound.resume()
             this.lastTime = now()
-            this.update(this.lastTime)
+            this.update()
             return false
         }
         return this.state === GAME_STATES.PAUSED
@@ -155,11 +155,24 @@ export class TetrisEngine {
         return this.randomizer.nextPiece()
     }
 
-    update(time = 0) {
+    update() {
         if (this.state === GAME_STATES.PAUSED || this.state === GAME_STATES.GAMEOVER) return
 
-        const deltaTime = time - this.lastTime
-        this.lastTime = time
+        const currentTime = now()
+        // 如果 lastTime 为 0 (刚初始化)，直接重置为当前时间，避免产生巨大的 deltaTime
+        if (this.lastTime === 0) {
+            this.lastTime = currentTime
+        }
+        
+        const deltaTime = currentTime - this.lastTime
+        this.lastTime = currentTime
+
+        // 防止时间倒流或过大（如从后台切回）
+        // 增加对 deltaTime 的合理性检查，忽略异常小的间隔（可能是时钟抖动）
+        if (deltaTime < 0) {
+            this.animationId = requestAnimationFrame(this.update.bind(this))
+            return
+        }
 
         this.accumulator += Math.min(deltaTime, MAX_FRAME_TIME)
 
@@ -182,7 +195,8 @@ export class TetrisEngine {
 
     updateLogic(dt) {
         this.dropCounter += dt
-        if (this.dropCounter > this.dropInterval) {
+        const interval = this.dropInterval || 1000
+        if (this.dropCounter > interval) {
             this.drop()
         }
 
@@ -340,7 +354,7 @@ export class TetrisEngine {
                 if (this.haptics) this.haptics.medium()
             }
 
-            this.dropInterval = this.scoring.getDropInterval()
+            this.dropInterval = this.scoring.getDropInterval() || DEFAULT_DROP_INTERVAL
 
             this.callbacks.onScore(result)
         } else {

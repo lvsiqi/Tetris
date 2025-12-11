@@ -117,13 +117,10 @@ export function vibrate(type = 'medium') {
 }
 
 /**
- * 获取性能时间戳（高精度）
+ * 获取性能时间戳
+ * 为了保证真机和模拟器的一致性，统一使用 Date.now()
+ * wx.getPerformance().now() 在部分机型上可能存在基准差异
  */
 export function now() {
-    // 微信小游戏支持 Date.now()，但不支持 performance.now()
-    // 使用 wx.getPerformance() 获取高精度时间
-    if (typeof wx !== 'undefined' && wx.getPerformance) {
-        return wx.getPerformance().now()
-    }
     return Date.now()
 }
