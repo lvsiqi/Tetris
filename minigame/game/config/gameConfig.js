@@ -1,0 +1,51 @@
+export const SCORE_MILESTONES = [
+    { score: 100, text: '初出茅庐' },
+    { score: 300, text: '菜鸟上路' },
+    { score: 600, text: '牛刀小试' },
+    { score: 1000, text: '得心应手' },
+    { score: 1500, text: '渐入佳境' },
+    { score: 2000, text: '新锐之秀' },
+    { score: 3000, text: '驾轻就熟' },
+    { score: 4000, text: '炉火纯青' },
+    { score: 5000, text: '小有名气' },
+    { score: 7000, text: '一方豪杰' },
+    { score: 10000, text: '登堂入室' },
+    { score: 15000, text: '独当一面' },
+    { score: 20000, text: '名动一方' },
+    { score: 30000, text: '威震八方' },
+    { score: 40000, text: '名动天下' },
+    { score: 50000, text: '一代宗师' },
+    { score: 60000, text: '登峰造极' },
+    { score: 70000, text: '震古烁今' },
+    { score: 80000, text: '绝世高手' },
+    { score: 90000, text: '独孤求败' },
+    { score: 100000, text: '不朽传奇' },
+    { score: 150000, text: 'Holy Shit!'}
+]
+
+export const THEME_THRESHOLDS = [
+    { score: 0, theme: 'classic' }, // 基础样式classic
+    { score: 100, theme: 'pixel' },      // 复古像素
+    { score: 500, theme: 'glitch' },  // 信号故障
+    { score: 1000, theme: 'origami' },   // 极简折纸
+    { score: 2000, theme: 'bubble' },     // 梦幻气泡
+    { score: 3000, theme: 'lego' },        // 积木拼接
+    { score: 4500, theme: 'comic' },     // 美漫风格
+    { score: 6000, theme: 'chalk' },    // 粉笔涂鸦 
+    { score: 8000, theme: 'jelly' },     // Q弹果冻
+    { score: 10000, theme: 'go' },      // 围棋云子
+    { score: 11000, theme: 'steampunk' }, // 蒸汽朋克
+    { score: 12500, theme: 'ascii' },     // 代码矩阵
+    { score: 15000, theme: 'chineseChess' }, // 中国象棋
+    { score: 18000, theme: 'runes' },     // 远古符文
+    { score: 22000, theme: 'alchemy' },   // 神秘炼金
+    { score: 26000, theme: 'blueprint' },    // 工程蓝图
+    { score: 32000, theme: 'neon' },      // 赛博霓虹
+    { score: 40000, theme: 'stainedglass' },   // 彩绘玻璃
+    { score: 50000, theme: 'crystal' }, // 棱镜晶体
+    { score: 65000, theme: 'porcelain' }, // 青花瓷
+    { score: 80000, theme: 'circuit' }, // 电子回路
+    { score: 95000, theme: 'constellation' },   // 星际星座
+    { score: 110000, theme: 'hologram' },  // 全息投影
+    { score: 120000, theme: 'universe' }   // 浩瀚宇宙 (终极形态)
+]
