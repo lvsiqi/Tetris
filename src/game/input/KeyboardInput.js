@@ -17,7 +17,8 @@ const KEY_BINDINGS = {
     'KeyT': ACTIONS.THEME_SWITCH,
     'KeyP': ACTIONS.PAUSE,
     'Enter': ACTIONS.PAUSE,
-    'Escape': ACTIONS.PAUSE
+    'Escape': ACTIONS.PAUSE,
+    'KeyU': ACTIONS.TOGGLE_AI
 }
 
 export class KeyboardInput {

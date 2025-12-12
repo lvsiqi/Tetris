@@ -8,8 +8,11 @@
 .mobile-header { display: none; }
 .desktop-header { display: block; }
 #rank-btn { display: none; }
+#ai-btn { display: block; }
 
 @media (max-width: 768px) {
+    #ai-btn { display: none; }
+    
     .container {
         flex-direction: column;
         align-items: center;

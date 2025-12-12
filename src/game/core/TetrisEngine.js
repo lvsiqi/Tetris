@@ -17,6 +17,7 @@ import { Piece } from '../models/Piece'
 import { Randomizer } from '../utils/Randomizer'
 import { Arena } from '../models/Arena'
 import { BombSystem } from '../systems/BombSystem'
+import { TetrisAI } from '../ai/TetrisAI'
 
 export class TetrisEngine {
     constructor(canvas, nextCanvas, holdCanvas, callbacks = {}, dependencies = {}) {
@@ -31,6 +32,14 @@ export class TetrisEngine {
 
         this.arena = dependencies.arena || new Arena(COLS, ROWS)
         this.bombSystem = new BombSystem(this.arena, this.particleSystem, this.sound, this.renderer)
+        
+        // AI System
+        this.ai = new TetrisAI()
+        this.isAutoPlay = false
+        this.aiMoveDelay = 100 // AI 思考/操作延迟 (ms)
+        this.aiTimer = 0
+        this.isAISoftDropping = false // AI 软降状态
+
         this.currentPiece = null
         this.nextPiece = null
         this.holdPiece = null
@@ -172,6 +181,37 @@ export class TetrisEngine {
     }
 
     updateLogic(dt) {
+        // AI Auto Play Logic
+        if (this.isAutoPlay) {
+            if (this.isAISoftDropping) {
+                // AI 软降模式：快速下落
+                this.dropCounter += dt
+                // 设定软降速度 (30ms 约等于 33FPS，提供流畅的快速下落感)
+                if (this.dropCounter > 30) { 
+                    this.drop()
+                    this.dropCounter = 0
+                }
+                
+                // 修复：必须处理锁定逻辑，否则方块触底后会卡住
+                if (this.isLanded()) {
+                    this.lockDelayCounter += dt
+                    if (this.lockDelayCounter > LOCK_DELAY_MS) {
+                        this.drop(false, true) // 强制锁定
+                    }
+                } else {
+                    this.lockDelayCounter = 0
+                }
+                return
+            }
+
+            this.aiTimer += dt
+            if (this.aiTimer >= this.aiMoveDelay) {
+                this.aiTimer = 0
+                this.performAIMove()
+            }
+            return // Skip normal gravity when AI is playing
+        }
+
         this.dropCounter += dt
         if (this.dropCounter > this.dropInterval) {
             this.drop()
@@ -195,6 +235,72 @@ export class TetrisEngine {
             dy++
         }
         this.ghostY = this.currentPiece.y + dy
+    }
+
+    toggleAutoPlay(enable) {
+        this.isAutoPlay = enable !== undefined ? enable : !this.isAutoPlay
+        this.aiTimer = 0
+        if (this.isAutoPlay && this.state === GAME_STATES.PLAYING) {
+            // If turned on during play, ensure we don't wait too long
+            this.aiTimer = this.aiMoveDelay
+        }
+    }
+
+    performAIMove() {
+        if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) return
+
+        const { bestRotation, bestX, shouldHold } = this.ai.getBestMove(
+            this.board,
+            this.currentPiece,
+            this.nextPiece,
+            this.holdPiece
+        )
+
+        if (shouldHold && this.canHold) {
+            this.hold()
+            // After hold, we have a new piece. 
+            // We return immediately. The next update loop will trigger AI for the new piece.
+            // To make it seamless, we can set timer to delay so it doesn't look instant.
+            this.aiTimer = 0 
+            return
+        }
+
+        // Apply Rotation
+        // We need to rotate from current rotation to bestRotation
+        // bestRotation is absolute (0, 1, 2, 3). current is absolute.
+        let rotationsNeeded = (bestRotation - this.currentPiece.rotation + 4) % 4
+        while (rotationsNeeded > 0) {
+            this.rotate(1)
+            rotationsNeeded--
+        }
+
+        // Apply Movement (X)
+        const dx = bestX - this.currentPiece.x
+        if (dx !== 0) {
+            // We can just set X if we trust the AI's collision check, 
+            // but to be safe and trigger effects/sounds, we could move step by step or just set it.
+            // Setting it directly is safer for "perfect" AI execution.
+            // However, we must ensure no collision on the path if we were simulating real movement.
+            // But here we just teleport to the target X for efficiency.
+            // Wait, if there are obstacles in the way (overhangs), teleporting might be cheating.
+            // But standard Tetris usually allows movement if path is clear.
+            // Our AI `getAllPossibleMoves` checks if it can exist at X, Y.
+            // It assumes we can move horizontally at Y=0 (spawn).
+            // So we should move at Y=currentY (which is usually top).
+            
+            this.currentPiece.x = bestX
+            // Re-validate to be sure (in case of race conditions or weird states)
+            if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
+                // If invalid, revert (AI made a mistake or state changed)
+                this.currentPiece.x -= dx 
+            } else {
+                this.updateGhost()
+            }
+        }
+
+        // Execute Drop
+        // this.hardDrop()
+        this.isAISoftDropping = true // 开启软降
     }
 
     drop(isUserAction = false, forceLock = false) {
@@ -283,6 +389,7 @@ export class TetrisEngine {
         this.canHold = true
         this.lastMoveWasRotate = false
         this.lockDelayCounter = 0 
+        this.isAISoftDropping = false // 重置 AI 软降状态
         
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
             this.gameOver()

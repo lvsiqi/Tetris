@@ -61,6 +61,7 @@
       <div class="btn-group">
         <button id="start-btn" @click="handleStartBtn">{{ startBtnText }}</button>
         <button id="rank-btn" @click="toggleLeaderboard">排行榜</button>
+        <button id="ai-btn" @click="toggleAI" :class="{ active: isAIEnabled }">AI 托管 (U)</button>
       </div>
     </div>
 
@@ -93,6 +94,7 @@
       @start-action="startMobileAction"
       @stop-action="stopMobileAction"
       @toggle-theme-lock="handleThemeLock"
+      @toggle-a-i="toggleAI"
     />
   </div>
 </template>
@@ -144,7 +146,7 @@ const {
   handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, currentThemeName,
-  inputType
+  inputType, toggleAI, isAIEnabled
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas)
 
 // 禁止右键菜单（防止移动端长按弹出菜单）

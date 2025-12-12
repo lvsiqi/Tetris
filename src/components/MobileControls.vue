@@ -89,13 +89,18 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 
-const emit = defineEmits(['startAction', 'stopAction', 'toggleThemeLock'])
+const emit = defineEmits(['startAction', 'stopAction', 'toggleThemeLock', 'toggleAI'])
 
 // 移动端控制模式：普通 vs 硬核
 const isHardcoreMode = ref(false)
 const toggleHardcoreMode = () => {
   isHardcoreMode.value = !isHardcoreMode.value
 }
+
+// 长按检测相关
+const LONG_PRESS_DURATION = 800 // 长按阈值 (ms)
+const longPressTimer = ref(null)
+const isLongPressTriggered = ref(false)
 
 // 按钮激活状态管理
 const activeButtons = ref({})
@@ -108,7 +113,21 @@ const handleTouchStart = (action, btnKey, event) => {
   
   const key = btnKey || action
   activeButtons.value[key] = true
-  emit('startAction', action)
+
+  // 特殊处理：180度旋转按钮的长按逻辑 (用于切换 AI)
+  if (action === 'rotate180') {
+    isLongPressTriggered.value = false
+    longPressTimer.value = setTimeout(() => {
+      // 长按触发 AI 切换
+      isLongPressTriggered.value = true
+      emit('toggleAI')
+      // 震动反馈
+      if (navigator.vibrate) navigator.vibrate(50)
+    }, LONG_PRESS_DURATION)
+  } else {
+    // 普通按钮直接触发动作
+    emit('startAction', action)
+  }
 }
 
 const handleTouchEnd = (btnKey, event) => {
@@ -118,14 +137,29 @@ const handleTouchEnd = (btnKey, event) => {
   if (btnKey) {
     activeButtons.value[btnKey] = false
   }
+
+  // 清除长按定时器
+  if (longPressTimer.value) {
+    clearTimeout(longPressTimer.value)
+    longPressTimer.value = null
+  }
   
   let action = btnKey
   if (btnKey === 'up') action = 'rotate'
   if (btnKey === 'down') action = 'drop'
   if (btnKey === 'rotateCW') action = 'rotateCW'
   if (btnKey === 'rotateCCW') action = 'rotateCCW'
-  if (btnKey === 'rotate180_left') action = 'rotate180'
-  if (btnKey === 'rotate180_right') action = 'rotate180'
+  
+  if (btnKey === 'rotate180_left' || btnKey === 'rotate180_right') {
+      action = 'rotate180'
+      // 如果是 180度旋转按钮，且未触发长按，则触发普通点击
+      if (!isLongPressTriggered.value) {
+          emit('startAction', 'rotate180')
+      }
+      // 无论是否长按，都要停止动作
+      emit('stopAction', 'rotate180')
+      return
+  }
   
   emit('stopAction', action)
 }

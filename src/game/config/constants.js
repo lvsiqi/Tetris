@@ -91,5 +91,6 @@ export const ACTIONS = {
     HOLD: 'hold',
     PAUSE: 'pause',
     THEME_LOCK: 'themeLock',
-    THEME_SWITCH: 'themeSwitch'
+    THEME_SWITCH: 'themeSwitch',
+    TOGGLE_AI: 'toggleAI'
 }

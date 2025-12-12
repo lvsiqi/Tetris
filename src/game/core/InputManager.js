@@ -71,6 +71,7 @@ export class InputManager {
             case ACTIONS.PAUSE: this.callbacks.onPause?.(); break;
             case ACTIONS.THEME_LOCK: this.callbacks.onThemeLock?.(); break;
             case ACTIONS.THEME_SWITCH: this.callbacks.onThemeSwitch?.(); break;
+            case ACTIONS.TOGGLE_AI: this.callbacks.onToggleAI?.(); break;
         }
     }
 

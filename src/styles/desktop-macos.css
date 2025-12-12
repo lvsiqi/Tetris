@@ -255,6 +255,41 @@
         filter: brightness(0.95);
     }
 
+    /* 次级按钮 (排行榜, AI) */
+    #rank-btn, #ai-btn {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--macos-radius-sm);
+        color: var(--macos-text);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        font-size: 0.85rem;
+        font-weight: 500;
+        height: 32px;
+        line-height: 30px;
+        padding: 0;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        backdrop-filter: blur(10px);
+    }
+
+    #rank-btn:hover, #ai-btn:hover {
+        background: rgba(255, 255, 255, 0.15);
+        border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    #rank-btn:active, #ai-btn:active {
+        background: rgba(255, 255, 255, 0.08);
+        transform: scale(0.98);
+    }
+
+    /* AI 按钮激活状态 */
+    #ai-btn.active {
+        background: var(--macos-accent);
+        color: white;
+        border-color: transparent;
+        box-shadow: 0 0 10px rgba(0, 122, 255, 0.4);
+    }
+
     /* ========== 排行榜面板 ========== */
     .leaderboard-panel {
         background: var(--macos-bg);

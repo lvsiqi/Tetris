@@ -11,6 +11,7 @@
       <p><kbd>C</kbd> / <kbd>Shift</kbd> 暂存</p>
       <p><kbd>L</kbd> 锁定方块主题</p>
       <p><kbd>T</kbd> 切换方块主题</p>
+      <p><kbd>U</kbd> AI托管</p>
       <p><kbd>P</kbd> / <kbd>Enter</kbd> 暂停</p>
     </div>
     <div class="controls-list" v-else>

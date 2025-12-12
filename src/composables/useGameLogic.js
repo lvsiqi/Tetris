@@ -136,6 +136,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       },
       onThemeLock: toggleThemeLock,
       onThemeSwitch: cycleTheme,
+      onToggleAI: toggleAI,
       onInputTypeChange: (type) => {
         inputType.value = type
       }
@@ -254,6 +255,16 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     }
   }
 
+  const isAIEnabled = ref(false)
+
+  function toggleAI() {
+    if (engine) {
+      engine.toggleAutoPlay()
+      isAIEnabled.value = engine.isAutoPlay
+      gameState.showEncouragementText(engine.isAutoPlay ? 'AI 托管开启' : 'AI 托管关闭', 1)
+    }
+  }
+
   return {
     ...gameState,
     ...leaderboardState,
@@ -263,6 +274,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     handleCancelSave: handleCancelSaveWrapper,
     toggleThemeLock,
     cycleTheme,
+    toggleAI,
+    isAIEnabled,
     inputType
   }
 }
