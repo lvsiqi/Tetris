@@ -1,3 +1,5 @@
+import { getControllerConfig } from '../../game/config/uiConfig'
+
 /**
  * InputController - 触摸输入控制器
  *
@@ -20,8 +22,14 @@ export class InputController {
         this.callbacks = {
             onAction: callbacks.onAction || ((action) => console.log(`Action: ${action}`)),
             onButtonDown: callbacks.onButtonDown || (() => {}),
-            onButtonUp: callbacks.onButtonUp || (() => {})
+            onButtonUp: callbacks.onButtonUp || (() => {}),
+            onStyleChange: callbacks.onStyleChange || (() => {}) // 新增样式切换回调
         }
+
+        // 样式状态
+        this.styleMode = 'apple' // 'apple' | 'mecha'
+        this.uiConfig = null
+        this._updateUIConfig()
 
         // 长按配置
         this.config = {
@@ -68,6 +76,34 @@ export class InputController {
     }
 
     /**
+     * 更新 UI 配置
+     */
+    _updateUIConfig() {
+        if (this.layout.controlsCenter) {
+            const { x, y, availableWidth } = this.layout.controlsCenter
+            
+            // 动态计算缩放比例
+            // 目标是让控制器适应 availableWidth，同时不超过最大限制
+            // 假设标准控制器宽度为 280 (UI_CONFIG.mecha.outerSize)
+            // 我们留出一点余量 (0.9)
+            const baseSize = 280
+            let scale = 1.0
+            
+            if (availableWidth) {
+                scale = (availableWidth * 0.9) / baseSize
+            } else {
+                // 降级方案
+                scale = Math.min(this.layout.screenWidth / 375, 1.0) * 0.6
+            }
+            
+            // 限制最大最小缩放
+            scale = Math.max(0.5, Math.min(scale, 1.0))
+
+            this.uiConfig = getControllerConfig(x, y, scale)
+        }
+    }
+
+    /**
      * 触摸开始事件处理
      */
     _onTouchStart(e) {
@@ -78,9 +114,38 @@ export class InputController {
             if (this.activeTouches.has(touch.identifier)) return
 
             const { clientX, clientY } = touch
-            const action = this.layout.hitTest(clientX, clientY)
+            
+            // 1. 优先检测 Layout 管理的外部按钮 (Hold, HardDrop)
+            let action = this.layout.hitTest(clientX, clientY)
+            
+            // 2. 如果没命中外部按钮，检测内部控制器
+            if (!action) {
+                action = this._hitTest(clientX, clientY)
+            }
 
             if (action) {
+                // 特殊处理：样式切换 (支持长按锁定)
+                if (action === 'CENTER_SWITCH') {
+                    // 记录开始时间，用于判断长按
+                    const touchData = {
+                        action: action,
+                        timer: null,
+                        repeating: false,
+                        startX: clientX,
+                        startY: clientY,
+                        startTime: Date.now(),
+                        longPressTimer: setTimeout(() => {
+                            this._triggerAction('lockTheme')
+                            // 震动反馈
+                            if (typeof wx !== 'undefined' && wx.vibrateShort) {
+                                wx.vibrateShort({ type: 'heavy' })
+                            }
+                        }, 800) // 800ms 长按触发锁定
+                    }
+                    this.activeTouches.set(touch.identifier, touchData)
+                    return
+                }
+
                 console.log(`[InputController] Touch Start: ${action}`)
 
                 // 记录触摸状态
@@ -120,15 +185,39 @@ export class InputController {
             if (!touchData) return
 
             const { clientX, clientY } = touch
-            const newAction = this.layout.hitTest(clientX, clientY)
+            
+            // 如果是中心按钮，检测是否移出范围，移出则取消长按
+            if (touchData.action === 'CENTER_SWITCH') {
+                const { cx, cy, scale } = this.uiConfig
+                const dx = clientX - cx
+                const dy = clientY - cy
+                const dist = Math.sqrt(dx*dx + dy*dy)
+                if (dist > 45 * scale) {
+                    // 移出了，取消长按定时器
+                    if (touchData.longPressTimer) {
+                        clearTimeout(touchData.longPressTimer)
+                        touchData.longPressTimer = null
+                    }
+                    this.activeTouches.delete(touch.identifier)
+                }
+                return
+            }
 
-            // 如果移出了原按钮区域
+            // 1. 优先检测 Layout 管理的外部按钮
+            let newAction = this.layout.hitTest(clientX, clientY)
+            
+            // 2. 如果没命中，检测内部控制器
+            if (!newAction) {
+                newAction = this._hitTest(clientX, clientY)
+            }
+
+            // 如果动作改变了（滑到了另一个按钮）
             if (newAction !== touchData.action) {
                 // 停止原按钮的操作
                 this._stopRepeat(touch.identifier)
                 this.callbacks.onButtonUp(touchData.action)
 
-                if (newAction) {
+                if (newAction && newAction !== 'CENTER_SWITCH') { // 不允许滑入中心按钮
                     // 滑动到了新按钮
                     touchData.action = newAction
                     this.callbacks.onButtonDown(newAction)
@@ -142,7 +231,7 @@ export class InputController {
                     }
                 } else {
                     // 滑出到空白区域
-                    this.activeTouches.delete(touch.identifier)
+                    touchData.action = null
                 }
             }
         })
@@ -155,6 +244,19 @@ export class InputController {
         e.changedTouches.forEach(touch => {
             const touchData = this.activeTouches.get(touch.identifier)
             if (!touchData) return
+
+            // 处理中心按钮点击 (短按切换样式)
+            if (touchData.action === 'CENTER_SWITCH') {
+                if (touchData.longPressTimer) {
+                    clearTimeout(touchData.longPressTimer)
+                    // 如果时间短，视为点击
+                    if (Date.now() - touchData.startTime < 800) {
+                        this._toggleStyle()
+                    }
+                }
+                this.activeTouches.delete(touch.identifier)
+                return
+            }
 
             // 停止长按重复
             this._stopRepeat(touch.identifier)
@@ -219,6 +321,70 @@ export class InputController {
      */
     _triggerAction(action) {
         this.callbacks.onAction(action)
+    }
+
+    /**
+     * 切换样式模式
+     */
+    _toggleStyle() {
+        this.styleMode = this.styleMode === 'apple' ? 'mecha' : 'apple'
+        this.callbacks.onStyleChange(this.styleMode)
+        // 触发震动反馈
+        if (typeof wx !== 'undefined' && wx.vibrateShort) {
+            wx.vibrateShort({ type: 'medium' })
+        }
+    }
+
+    /**
+     * 命中测试
+     */
+    _hitTest(x, y) {
+        // 1. 优先检测 Layout 管理的通用区域 (如游戏区)
+        const layoutAction = this.layout.hitTest(x, y)
+        if (layoutAction) return layoutAction
+
+        // 2. 检测控制器区域
+        if (!this.uiConfig) this._updateUIConfig()
+        
+        const { cx, cy, scale, apple, mecha } = this.uiConfig
+        const dx = x - cx
+        const dy = y - cy
+        const dist = Math.sqrt(dx*dx + dy*dy)
+        const angle = Math.atan2(dy, dx)
+
+        // 中心按钮 (切换模式)
+        if (dist < 45 * scale) return 'CENTER_SWITCH'
+
+        if (this.styleMode === 'apple') {
+            // == Apple Mode (Ring) ==
+            if (dist < apple.innerR || dist > apple.outerR) return null
+            
+            if (angle > -Math.PI*0.75 && angle <= -Math.PI*0.25) return 'rotate'    // UP
+            if (angle > -Math.PI*0.25 && angle <= Math.PI*0.25) return 'moveRight' // RIGHT
+            if (angle > Math.PI*0.25 && angle <= Math.PI*0.75) return 'softDrop'   // DOWN
+            return 'moveLeft'                                                      // LEFT
+        } else {
+            // == Mecha Mode (Grid) ==
+            const limit = 150 * scale
+            if (Math.abs(dx) > limit || Math.abs(dy) > limit) return null
+
+            // 缩放后的阈值
+            const crossThresh = 35 * scale
+            const armLength = 50 * scale
+
+            // 十字轴
+            if (Math.abs(dx) < crossThresh && dy < -armLength) return 'rotate'    // UP
+            if (Math.abs(dx) < crossThresh && dy > armLength) return 'softDrop'   // DOWN
+            if (Math.abs(dy) < crossThresh && dx < -armLength) return 'moveLeft'  // LEFT
+            if (Math.abs(dy) < crossThresh && dx > armLength) return 'moveRight' // RIGHT
+
+            // 角落功能键
+            if (dx < -armLength && dy < -armLength) return 'rotateLeft' // Top-Left
+            if (dx > armLength && dy < -armLength) return 'rotate'      // Top-Right (顺时针旋转)
+            if (dx < -armLength && dy > armLength) return 'prevTheme'   // Bottom-Left (上一个主题)
+            if (dx > armLength && dy > armLength) return 'nextTheme'    // Bottom-Right (下一个主题)
+        }
+        return null
     }
 
     /**

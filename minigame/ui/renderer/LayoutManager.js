@@ -38,8 +38,8 @@ export class LayoutManager {
 
         // 布局常量（紧凑化设计）
         this.config = {
-            hudHeightRatio: 0.12,         // 顶部面板占比（原0.18缩小为2/3）
-            controlsHeightRatio: 0.22,    // 底部控制区占比（紧凑化）
+            hudHeightRatio: 0.12,         // 顶部面板占比
+            controlsHeightRatio: 0.25,    // 底部控制区占比 (缩小以给游戏区腾出空间)
             gameBoardPadding: 6,          // 游戏区域内边距
             hudPadding: 6,                // HUD 内边距
             controlsPadding: 8,           // 控制区内边距
@@ -182,102 +182,44 @@ export class LayoutManager {
 
     /**
      * 计算控制区内部布局
-     * 新布局：[左弧形HOLD] [中央十字键] [右弧形DROP]
-     * 弧形按钮像括号一样包裹十字键，科幻机甲风格
+     * 恢复 Hold 和 Drop 按钮布局，中间留给 Dpad
      */
     _calculateControlsLayout() {
         const { controls } = this
-        const padding = controls.padding
-        const innerHeight = controls.height - padding * 2
-        const innerWidth = controls.width - padding * 2
+        
+        // 使用逻辑像素，不要乘以 DPR
+        const padding = 10 
+        const buttonRadius = 30 // 逻辑像素半径，约等于手指触摸区域
 
-        // ========== 中央十字键区域 ==========
-        const dpadSize = Math.min(innerHeight * 0.92, innerWidth * 0.38)
-        const dpadCenterX = controls.width / 2
-        const dpadCenterY = controls.y + controls.height / 2
+        // 计算中心点
+        const centerX = controls.width / 2
+        const centerY = controls.y + controls.height / 2
 
-        // 单个方向键大小
-        const keySize = dpadSize * 0.30
-        const keyGap = dpadSize * 0.03
+        // 3. Dpad Area (Center)
+        // 预留中间区域给控制器 (假设控制器半径约 110-140)
+        // 我们让左右按钮紧贴着控制器，形成括号包围之势
+        // 减小间隙，让按钮更靠近中间
+        const centerGap = 110 // 控制器半宽 + 间隙 (原 130)
 
-        this.dpad = {
-            // 整体区域
-            x: dpadCenterX - dpadSize / 2,
-            y: dpadCenterY - dpadSize / 2,
-            size: dpadSize,
-            centerX: dpadCenterX,
-            centerY: dpadCenterY,
-            // 单个按键
-            up: {
-                x: dpadCenterX - keySize / 2,
-                y: dpadCenterY - keySize - keyGap - keySize / 2,
-                width: keySize,
-                height: keySize,
-                action: 'rotate'
-            },
-            down: {
-                x: dpadCenterX - keySize / 2,
-                y: dpadCenterY + keyGap + keySize / 2,
-                width: keySize,
-                height: keySize,
-                action: 'softDrop'
-            },
-            left: {
-                x: dpadCenterX - keySize - keyGap - keySize / 2,
-                y: dpadCenterY - keySize / 2,
-                width: keySize,
-                height: keySize,
-                action: 'moveLeft'
-            },
-            right: {
-                x: dpadCenterX + keyGap + keySize / 2,
-                y: dpadCenterY - keySize / 2,
-                width: keySize,
-                height: keySize,
-                action: 'moveRight'
-            },
-            center: {
-                x: dpadCenterX - keySize / 2,
-                y: dpadCenterY - keySize / 2,
-                width: keySize,
-                height: keySize
-            }
-        }
-
-        // ========== 左侧弧形 HOLD 按钮 ==========
-        const arcBtnWidth = innerWidth * 0.18
-        const arcBtnHeight = innerHeight * 0.7
-        const arcBtnGap = dpadSize * 0.15  // 与十字键的间隔
-
+        // 1. Hold Button (Left) - 放在控制器左侧
         this.holdButton = {
-            x: dpadCenterX - dpadSize / 2 - arcBtnGap - arcBtnWidth,
-            y: controls.y + (controls.height - arcBtnHeight) / 2,
-            width: arcBtnWidth,
-            height: arcBtnHeight,
-            action: 'hold',
-            isArc: true,
-            arcDirection: 'left'  // 弧形朝向
+            x: centerX - centerGap - buttonRadius,
+            y: centerY,
+            radius: buttonRadius
         }
 
-        // ========== 右侧弧形 DROP 按钮 ==========
+        // 2. Hard Drop Button (Right) - 放在控制器右侧
         this.dropButton = {
-            x: dpadCenterX + dpadSize / 2 + arcBtnGap,
-            y: controls.y + (controls.height - arcBtnHeight) / 2,
-            width: arcBtnWidth,
-            height: arcBtnHeight,
-            action: 'hardDrop',
-            isArc: true,
-            arcDirection: 'right'  // 弧形朝向
+            x: centerX + centerGap + buttonRadius,
+            y: centerY,
+            radius: buttonRadius
         }
-
-        // ========== 暂停键（右上角小按钮） ==========
-        const pauseSize = 28
-        this.pauseButton = {
-            x: controls.width - padding - pauseSize - 5,
-            y: controls.y + padding + 5,
-            width: pauseSize,
-            height: pauseSize * 0.7,
-            action: 'pause'
+        
+        this.controlsCenter = {
+            x: centerX,
+            y: centerY,
+            // 记录可用宽度，供 InputController 计算缩放
+            availableWidth: (centerGap * 2)
         }
     }
 
@@ -298,31 +240,28 @@ export class LayoutManager {
      * @returns {string|null} 按钮动作名称
      */
     hitTest(x, y) {
-        // 扩大点击判定区域
-        const expandPx = 8
-
-        const isInRect = (rect) => {
-            return x >= rect.x - expandPx &&
-                   x <= rect.x + rect.width + expandPx &&
-                   y >= rect.y - expandPx &&
-                   y <= rect.y + rect.height + expandPx
-        }
-
-        // 检测十字键
-        if (isInRect(this.dpad.up)) return 'rotate'
-        if (isInRect(this.dpad.down)) return 'softDrop'
-        if (isInRect(this.dpad.left)) return 'moveLeft'
-        if (isInRect(this.dpad.right)) return 'moveRight'
-
-        // 检测功能键
-        if (isInRect(this.holdButton)) return 'hold'
-        if (isInRect(this.dropButton)) return 'hardDrop'
-        if (isInRect(this.pauseButton)) return 'pause'
-
         // 检测游戏区域点击（用于开始/重开）
         if (x >= this.gameBoard.x && x <= this.gameBoard.x + this.gameBoard.width &&
             y >= this.gameBoard.y && y <= this.gameBoard.y + this.gameBoard.height) {
             return 'gameArea'
+        }
+
+        // 检测 Hold 按钮
+        if (this.holdButton) {
+            const dx = x - this.holdButton.x
+            const dy = y - this.holdButton.y
+            if (dx * dx + dy * dy <= this.holdButton.radius * this.holdButton.radius) {
+                return 'hold'
+            }
+        }
+
+        // 检测 Hard Drop 按钮
+        if (this.dropButton) {
+            const dx = x - this.dropButton.x
+            const dy = y - this.dropButton.y
+            if (dx * dx + dy * dy <= this.dropButton.radius * this.dropButton.radius) {
+                return 'hardDrop'
+            }
         }
 
         return null
@@ -330,24 +269,9 @@ export class LayoutManager {
 
     /**
      * 获取按钮的视觉中心点（用于按下效果）
+     * 已废弃，由 ControlsLayer 自行处理
      */
     getButtonCenter(action) {
-        const btnMap = {
-            'rotate': this.dpad.up,
-            'softDrop': this.dpad.down,
-            'moveLeft': this.dpad.left,
-            'moveRight': this.dpad.right,
-            'hold': this.holdButton,
-            'hardDrop': this.dropButton,
-            'pause': this.pauseButton
-        }
-
-        const btn = btnMap[action]
-        if (!btn) return null
-
-        return {
-            x: btn.x + btn.width / 2,
-            y: btn.y + btn.height / 2
-        }
+        return null
     }
 }

@@ -325,6 +325,10 @@ export class TetrisEngine {
 
         const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
 
+        // 添加落点坐标信息，用于特效显示
+        result.x = pieceX
+        result.y = pieceY
+
         this.renderer.preloadByScore(result.score)
 
         if (result.roundScore > 0 || result.event) {

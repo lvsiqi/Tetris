@@ -37,6 +37,10 @@ class Game {
 
         // 游戏循环 ID
         this.gameLoopId = null
+
+        // 主题管理
+        this.currentThemeIndex = 0
+        this.isThemeLocked = false
     }
 
     /**
@@ -126,6 +130,13 @@ class Game {
             // 按钮释放回调
             onButtonUp: (action) => {
                 this.uiRenderer.setButtonPressed(action, false)
+            },
+
+            // 样式切换回调
+            onStyleChange: (mode) => {
+                if (this.uiRenderer.controlsLayer) {
+                    this.uiRenderer.controlsLayer.setStyleMode(mode)
+                }
             }
         })
 
@@ -193,12 +204,101 @@ class Game {
             case 'rotate':
                 this.engine.rotate(1)
                 break
-            case 'hold':
-                this.engine.hold()
+            case 'rotateLeft':
+                this.engine.rotate(-1)
                 break
             case 'pause':
+            case 'gameArea': // 点击游戏区域也触发暂停
                 this.togglePause()
                 break
+            case 'lockTheme':
+                this.lockTheme()
+                break
+            case 'prevTheme':
+                this.switchTheme(-1)
+                break
+            case 'nextTheme':
+                this.switchTheme(1)
+                break
+        }
+    }
+
+    /**
+     * 获取当前已解锁的主题列表
+     */
+    getUnlockedThemes() {
+        return THEME_THRESHOLDS.filter(t => this.score >= t.score).map(t => t.theme)
+    }
+
+    /**
+     * 锁定当前主题
+     */
+    lockTheme() {
+        this.isThemeLocked = !this.isThemeLocked
+        const status = this.isThemeLocked ? '已锁定' : '已解锁'
+        wx.showToast({
+            title: `主题${status}`,
+            icon: 'none',
+            duration: 1500
+        })
+        // 震动反馈
+        wx.vibrateShort({ type: 'medium' })
+    }
+
+    /**
+     * 切换主题
+     * @param {number} direction - 1 (Next) or -1 (Prev)
+     */
+    switchTheme(direction) {
+        const unlockedThemes = this.getUnlockedThemes()
+        if (unlockedThemes.length <= 1) {
+             wx.showToast({
+                title: '暂无更多主题',
+                icon: 'none'
+            })
+            return
+        }
+
+        // 找到当前主题在解锁列表中的索引
+        let currentIndex = unlockedThemes.indexOf(this.coreRenderer.currentTheme)
+        if (currentIndex === -1) currentIndex = 0
+
+        // 计算新索引
+        let newIndex = (currentIndex + direction + unlockedThemes.length) % unlockedThemes.length
+        const newTheme = unlockedThemes[newIndex]
+        
+        this.coreRenderer.setTheme(newTheme)
+        
+        // 切换后自动锁定，防止分数变化时自动跳回
+        this.isThemeLocked = true
+        
+        wx.showToast({
+            title: `主题: ${newTheme}`,
+            icon: 'none',
+            duration: 1000
+        })
+    }
+
+    /**
+     * 检查并切换主题
+     */
+    checkThemeUpdate(score) {
+        // 如果主题已锁定，则不自动切换
+        if (this.isThemeLocked) return
+
+        let targetTheme = 'classic'
+
+        for (const threshold of THEME_THRESHOLDS) {
+            if (score >= threshold.score) {
+                targetTheme = threshold.theme
+            } else {
+                break
+            }
+        }
+
+        if (this.coreRenderer.currentTheme !== targetTheme) {
+            console.log(`[Game] Score ${score}: Switching theme to ${targetTheme}`)
+            this.engine.setTheme(targetTheme)
         }
     }
 
@@ -307,15 +407,17 @@ class Game {
         this.checkThemeUpdate(this.score)
 
         // 添加特效
+        // 添加特效
         const effectsLayer = this.uiRenderer.effectsLayer
-        const centerCol = COLS / 2
-        const centerRow = ROWS / 3
+        
+        // 使用方块落点作为特效中心，如果没有则使用屏幕中心
+        const effectCol = (result.x !== undefined) ? result.x + 1 : COLS / 2
+        const effectRow = (result.y !== undefined) ? result.y : ROWS / 3
 
         // 有得分或特殊事件时显示飘字
         if (result.roundScore > 0) {
-            effectsLayer.addFloatingText(result.roundScore, centerCol, centerRow, result.event)
+            effectsLayer.addFloatingText(result.roundScore, effectCol, effectRow, result.event)
         }
-
         // 连击提示（combo > 1 时显示）
         if (result.combo > 1) {
             effectsLayer.setCombo(result.combo)

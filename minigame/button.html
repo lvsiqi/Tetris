@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Game Controller</title>
+    <style>
+        body {
+            /* 默认背景色跟随 Apple 风格 */
+            background-color: #e0e5ec;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            transition: background-color 0.5s ease;
+        }
+        
+        /* 硬核模式下的 Body 背景 */
+        body.hardcore-bg {
+            background-color: #1a1b1e;
+        }
+
+        canvas {
+            /* 去掉canvas自带边框，全靠绘图画出立体感 */
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        #tip {
+            margin-top: 20px;
+            color: #888;
+            font-size: 12px;
+            letter-spacing: 1px;
+            transition: color 0.5s;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="ctrlCanvas" width="400" height="400"></canvas>
+    <div id="tip">TAP CENTER TO SWITCH STYLE</div>
+
+<script>
+    const canvas = document.getElementById('ctrlCanvas');
+    const ctx = canvas.getContext('2d');
+    const body = document.body;
+    const tip = document.getElementById('tip');
+
+    // ==========================================
+    // 🎨 设计系统配置 (Design System)
+    // ==========================================
+    const CONFIG = {
+        cx: 200, cy: 200, // 圆心
+        
+        // 🍏 Apple Style (Neumorphism)
+        apple: {
+            bg: '#e0e5ec',
+            shadowLight: '#ffffff', // 左上高光
+            shadowDark: '#a3b1c6',  // 右下阴影
+            text: '#6d7888',
+            accent: '#007aff',      // 苹果蓝
+            outerR: 140,
+            innerR: 55,
+            gap: 8
+        },
+
+        // 🤖 Mecha Style (Sci-Fi)
+        mecha: {
+            bg: '#25262b',
+            panel: '#2c2e33',
+            stroke: '#3f4148',
+            accent: '#ff9500', // 工业橙
+            text: 'rgba(255, 255, 255, 0.7)',
+            glow: 'rgba(255, 149, 0, 0.4)',
+            cut: 15, // 切角大小
+            outerSize: 280 // 十字总长
+        }
+    };
+
+    // 状态管理
+    let isMecha = false;
+    let activeKey = null;
+
+    // ==========================================
+    // 🖌️ 核心渲染循环
+    // ==========================================
+    function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        if (isMecha) {
+            renderMechaMode();
+        } else {
+            renderAppleMode();
+        }
+
+        renderCenterBtn();
+    }
+
+    // ==========================================
+    // 🍏 模式 A: Apple Neumorphism (极简立体)
+    // ==========================================
+    function renderAppleMode() {
+        // 1. 绘制底座凹槽 (增加层次感)
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(CONFIG.cx, CONFIG.cy, CONFIG.apple.outerR + 20, 0, Math.PI*2);
+        ctx.fillStyle = CONFIG.apple.bg;
+        ctx.fill();
+        ctx.restore();
+
+        // 2. 绘制四个扇形按钮
+        drawSoftSector('UP', -Math.PI*0.75, -Math.PI*0.25, '▲');
+        drawSoftSector('RIGHT', -Math.PI*0.25, Math.PI*0.25, '▶');
+        drawSoftSector('DOWN', Math.PI*0.25, Math.PI*0.75, '▼');
+        drawSoftSector('LEFT', Math.PI*0.75, Math.PI*1.25, '◀');
+    }
+
+    // 绘制新拟态扇形
+    function drawSoftSector(name, start, end, icon) {
+        const isActive = activeKey === name;
+        const R = CONFIG.apple.outerR;
+        const r = CONFIG.apple.innerR + CONFIG.apple.gap; // 留出缝隙
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(CONFIG.cx, CONFIG.cy, R, start, end);
+        ctx.arc(CONFIG.cx, CONFIG.cy, r, end, start, true);
+        ctx.closePath();
+        
+        ctx.fillStyle = CONFIG.apple.bg;
+
+        if (!isActive) {
+            // == 凸起效果 (Unpressed) ==
+            // 技巧：利用shadow模拟两个方向的光源
+            // 由于Canvas一次只能画一个阴影，我们需要 save/restore 画两次
+            
+            // Pass 1: 左上高光
+            ctx.shadowColor = CONFIG.apple.shadowLight;
+            ctx.shadowBlur = 15;
+            ctx.shadowOffsetX = -5;
+            ctx.shadowOffsetY = -5;
+            ctx.fill();
+
+            // Pass 2: 右下阴影 (叠加)
+            ctx.shadowColor = CONFIG.apple.shadowDark;
+            ctx.shadowBlur = 15;
+            ctx.shadowOffsetX = 5;
+            ctx.shadowOffsetY = 5;
+            ctx.fill();
+        } else {
+            // == 凹陷效果 (Pressed) ==
+            // 简单的模拟：加深颜色，翻转渐变
+            ctx.fillStyle = '#d6dbe4'; // 稍微变暗
+            // 内阴影比较难模拟，这里用描边代替
+            ctx.strokeStyle = 'rgba(0,0,0,0.05)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.shadowColor = 'transparent'; // 去掉外阴影
+            ctx.fill();
+        }
+
+        // 绘制图标
+        const mid = (start + end) / 2;
+        const dist = (R + r) / 2;
+        const tx = CONFIG.cx + Math.cos(mid) * dist;
+        const ty = CONFIG.cy + Math.sin(mid) * dist;
+
+        ctx.fillStyle = isActive ? CONFIG.apple.accent : CONFIG.apple.text;
+        ctx.font = '24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(icon, tx, ty);
+        
+        ctx.restore();
+    }
+
+    // ==========================================
+    // 🤖 模式 B: Mecha Industrial (科幻切角)
+    // ==========================================
+    function renderMechaMode() {
+        // 背景面板
+        ctx.save();
+        
+        // 绘制十字键 (UP/DOWN/LEFT/RIGHT)
+        drawChamferBtn('UP', 0, -1);
+        drawChamferBtn('DOWN', 0, 1);
+        drawChamferBtn('LEFT', -1, 0);
+        drawChamferBtn('RIGHT', 1, 0);
+
+        // 绘制四角功能键 (切角矩形)
+        drawCornerPanel('ROT_L', -1, -1, '↺');
+        drawCornerPanel('ROT_R', 1, -1, '↻');
+        drawCornerPanel('DROP', -1, 1, '⇩'); // 硬降
+        drawCornerPanel('HOLD', 1, 1, 'H');
+
+        ctx.restore();
+    }
+
+    // 绘制切角十字键
+    function drawChamferBtn(name, dx, dy) {
+        const isActive = activeKey === name;
+        const w = 70; // 宽
+        const h = 90; // 长
+        const gap = 60; // 离中心距离
+        
+        let cx = CONFIG.cx + dx * (gap + h/2 - 10);
+        let cy = CONFIG.cy + dy * (gap + h/2 - 10);
+
+        // 如果是左右，交换宽高
+        let rw = (dx !== 0) ? h : w;
+        let rh = (dx !== 0) ? w : h;
+
+        ctx.save();
+        // 绘制切角矩形路径
+        pathChamferRect(cx - rw/2, cy - rh/2, rw, rh, 10);
+
+        if (isActive) {
+            ctx.fillStyle = CONFIG.mecha.accent;
+            ctx.shadowColor = CONFIG.mecha.accent;
+            ctx.shadowBlur = 20;
+        } else {
+            ctx.fillStyle = CONFIG.mecha.panel;
+            // 机械感描边
+            ctx.strokeStyle = CONFIG.mecha.stroke;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        ctx.fill();
+
+        // 装饰线
+        ctx.beginPath();
+        ctx.moveTo(cx - rw/2 + 10, cy);
+        ctx.lineTo(cx + rw/2 - 10, cy);
+        ctx.strokeStyle = isActive ? '#fff' : 'rgba(255,255,255,0.1)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 图标
+        let icon = '';
+        if(name==='UP') icon='▲';
+        if(name==='DOWN') icon='▼';
+        if(name==='LEFT') icon='◀';
+        if(name==='RIGHT') icon='▶';
+        
+        ctx.fillStyle = isActive ? '#000' : CONFIG.mecha.text;
+        ctx.font = '16px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        // 稍微调整一下文字位置
+        ctx.fillText(icon, cx, cy + (name==='UP'?-5: name==='DOWN'?5:0));
+
+        ctx.restore();
+    }
+
+    // 绘制四角切角矩形
+    function drawCornerPanel(name, dx, dy, label) {
+        const isActive = activeKey === name;
+        const size = 60;
+        const offset = 90;
+        
+        const cx = CONFIG.cx + dx * offset;
+        const cy = CONFIG.cy + dy * offset;
+
+        ctx.save();
+        // 这是一个比较大的切角，为了好看
+        pathChamferRect(cx - size/2, cy - size/2, size, size, 15);
+
+        ctx.fillStyle = isActive ? 'rgba(255, 149, 0, 0.2)' : '#202124';
+        ctx.fill();
+        
+        ctx.strokeStyle = isActive ? CONFIG.mecha.accent : CONFIG.mecha.stroke;
+        ctx.lineWidth = isActive ? 2 : 1;
+        ctx.stroke();
+
+        // 加四个“螺丝钉”装饰
+        ctx.fillStyle = '#111';
+        const d = size/2 - 6;
+        [[-1,-1], [1,-1], [-1,1], [1,1]].forEach(p => {
+            if (Math.abs(p[0]*d) + Math.abs(p[1]*d) < size) { // 简单的避开切角逻辑
+                ctx.beginPath();
+                ctx.arc(cx + p[0]*d, cy + p[1]*d, 2, 0, Math.PI*2);
+                ctx.fill();
+            }
+        });
+
+        //文字
+        ctx.fillStyle = isActive ? CONFIG.mecha.accent : '#555';
+        ctx.font = 'bold 18px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, cx, cy);
+
+        // 高亮时的光晕
+        if (isActive) {
+            ctx.shadowColor = CONFIG.mecha.accent;
+            ctx.shadowBlur = 10;
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    // 通用：绘制切角矩形路径 (Chamfered Rect Path)
+    function pathChamferRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.lineTo(x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.lineTo(x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.lineTo(x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.closePath();
+    }
+
+    // ==========================================
+    // 🔘 中心切换按钮 (The Morph Button)
+    // ==========================================
+    function renderCenterBtn() {
+        const clicked = activeKey === 'CENTER';
+        const r = 45;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(CONFIG.cx, CONFIG.cy, r, 0, Math.PI*2);
+
+        if (!isMecha) {
+            // Apple Style: 凸起圆
+            ctx.fillStyle = CONFIG.apple.bg;
+            if (!clicked) {
+                ctx.shadowColor = CONFIG.apple.shadowLight;
+                ctx.shadowBlur = 12; ctx.shadowOffsetX = -4; ctx.shadowOffsetY = -4;
+                ctx.fill();
+                ctx.shadowColor = CONFIG.apple.shadowDark;
+                ctx.shadowBlur = 12; ctx.shadowOffsetX = 4; ctx.shadowOffsetY = 4;
+                ctx.fill();
+            } else {
+                ctx.fillStyle = '#d1d6df';
+                ctx.fill();
+            }
+            // 文字
+            ctx.fillStyle = '#888';
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText("MODE", CONFIG.cx, CONFIG.cy);
+
+        } else {
+            // Mecha Style: 内置发光核
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fill();
+            ctx.strokeStyle = CONFIG.mecha.stroke;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // 内部发光环
+            ctx.beginPath();
+            ctx.arc(CONFIG.cx, CONFIG.cy, r - 10, 0, Math.PI*2);
+            ctx.strokeStyle = clicked ? '#fff' : CONFIG.mecha.accent;
+            ctx.lineWidth = 2;
+            ctx.shadowColor = CONFIG.mecha.accent;
+            ctx.shadowBlur = 20;
+            ctx.stroke();
+
+            // 文字
+            ctx.fillStyle = clicked ? '#fff' : CONFIG.mecha.accent;
+            ctx.shadowBlur = 0;
+            ctx.font = 'bold 12px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText("SYSTEM", CONFIG.cx, CONFIG.cy);
+        }
+        ctx.restore();
+    }
+
+    // ==========================================
+    // 🖱️ 交互逻辑 (Coordinate Logic)
+    // ==========================================
+    function getHitRegion(x, y) {
+        const dx = x - CONFIG.cx;
+        const dy = y - CONFIG.cy;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        const angle = Math.atan2(dy, dx);
+
+        // 1. Center
+        if (dist < 45) return 'CENTER';
+
+        if (!isMecha) {
+            // == Apple Mode (Ring) ==
+            if (dist < CONFIG.apple.innerR || dist > CONFIG.apple.outerR) return null;
+            if (angle > -Math.PI*0.75 && angle <= -Math.PI*0.25) return 'UP';
+            if (angle > -Math.PI*0.25 && angle <= Math.PI*0.25) return 'RIGHT';
+            if (angle > Math.PI*0.25 && angle <= Math.PI*0.75) return 'DOWN';
+            return 'LEFT';
+        } else {
+            // == Mecha Mode (Grid) ==
+            // 简单判定法：根据区域
+            const limit = 150;
+            if (Math.abs(dx) > limit || Math.abs(dy) > limit) return null;
+
+            // 十字轴
+            if (Math.abs(dx) < 35 && dy < -50) return 'UP';
+            if (Math.abs(dx) < 35 && dy > 50) return 'DOWN';
+            if (Math.abs(dy) < 35 && dx < -50) return 'LEFT';
+            if (Math.abs(dy) < 35 && dx > 50) return 'RIGHT';
+
+            // 角落
+            if (dx < -50 && dy < -50) return 'ROT_L';
+            if (dx > 50 && dy < -50) return 'ROT_R';
+            if (dx < -50 && dy > 50) return 'DROP';
+            if (dx > 50 && dy > 50) return 'HOLD';
+        }
+        return null;
+    }
+
+    // 事件监听
+    function handleStart(e) {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        // 支持多点触控的第一个点 或 鼠标
+        const px = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+        const py = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+
+        activeKey = getHitRegion(px, py);
+        
+        if (activeKey === 'CENTER') {
+            isMecha = !isMecha;
+            // 切换背景色以配合风格
+            if (isMecha) {
+                body.classList.add('hardcore-bg');
+                tip.innerHTML = "SYSTEM :: MECHA MODE ACTIVE";
+                tip.style.color = CONFIG.mecha.accent;
+            } else {
+                body.classList.remove('hardcore-bg');
+                tip.innerHTML = "Standard Mode";
+                tip.style.color = "#888";
+            }
+        }
+        render();
+    }
+
+    function handleEnd(e) {
+        e.preventDefault();
+        activeKey = null;
+        render();
+    }
+
+    // Bindings
+    canvas.addEventListener('mousedown', handleStart);
+    canvas.addEventListener('touchstart', handleStart, {passive: false});
+    window.addEventListener('mouseup', handleEnd);
+    window.addEventListener('touchend', handleEnd);
+
+    // Initial
+    render();
+
+</script>
+</body>
+</html>
