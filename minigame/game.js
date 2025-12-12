@@ -18,7 +18,7 @@ import { createOffscreenCanvas } from './adapters/canvas'
 import { getDevicePixelRatio, requestAnimationFrame } from './adapters/device'
 import { initAudio } from './adapters/audio'
 import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, GAME_STATES } from './game/config/constants'
-import { THEME_THRESHOLDS } from './game/config/gameConfig'
+import { THEME_THRESHOLDS, SCORE_MILESTONES } from './game/config/gameConfig'
 
 class Game {
     constructor() {
@@ -233,6 +233,9 @@ class Game {
         this.level = 1
         this.lines = 0
 
+        // 清空里程碑记录
+        this._reachedMilestones = new Set()
+
         // 清空特效
         this.uiRenderer.effectsLayer.clear()
 
@@ -269,11 +272,13 @@ class Game {
                 // 渲染游戏画面到 UI 层
                 this.uiRenderer.renderGame(this.engine)
 
-                // 更新预览方块
+                // 更新预览方块并触发重新渲染
                 this.uiRenderer.hudLayer.updatePreview(
                     this.engine.nextPiece,
                     this.engine.holdPiece
                 )
+                // 始终刷新 HUD（因为预览可能变化）
+                this.uiRenderer.hudLayer.render(this.uiRenderer.gameState)
             }
 
             this.gameLoopId = requestAnimationFrame(gameLoop)
@@ -302,24 +307,46 @@ class Game {
         this.checkThemeUpdate(this.score)
 
         // 添加特效
+        const effectsLayer = this.uiRenderer.effectsLayer
+        const centerCol = COLS / 2
+        const centerRow = ROWS / 3
+
+        // 有得分或特殊事件时显示飘字
         if (result.roundScore > 0) {
-            const effectsLayer = this.uiRenderer.effectsLayer
-            const centerCol = COLS / 2
-            const centerRow = ROWS / 3
+            effectsLayer.addFloatingText(result.roundScore, centerCol, centerRow, result.event)
+        }
 
-            // 得分飘字
-            if (result.event) {
-                effectsLayer.addFloatingText(result.roundScore, centerCol, centerRow, result.event)
+        // 连击提示（combo > 1 时显示）
+        if (result.combo > 1) {
+            effectsLayer.setCombo(result.combo)
+        }
+
+        // 消除行闪光
+        if (result.rowCount > 0) {
+            // 从中间位置添加闪光效果
+            for (let i = 0; i < result.rowCount; i++) {
+                effectsLayer.addClearFlash(centerRow + i)
             }
+        }
 
-            // 连击提示
-            if (result.combo > 1) {
-                effectsLayer.setCombo(result.combo)
+        // 里程碑提示（检查分数里程碑）
+        this._checkMilestone(result.score)
+    }
+
+    /**
+     * 检查分数里程碑
+     */
+    _checkMilestone(score) {
+        for (const m of SCORE_MILESTONES) {
+            // 检查是否刚好达到里程碑（在一定范围内）
+            if (score >= m.score && score < m.score + 500 && !this._reachedMilestones?.has(m.score)) {
+                if (!this._reachedMilestones) {
+                    this._reachedMilestones = new Set()
+                }
+                this._reachedMilestones.add(m.score)
+                this.uiRenderer.effectsLayer.showMilestone(m.text)
+                break
             }
-
-            // 消除闪光（根据消除的行数）
-            // 注意：这里需要从 result 中获取消除的行信息
-            // 如果 result 中没有，可以跳过
         }
     }
 
@@ -348,6 +375,15 @@ class Game {
      */
     onGameOver(finalScore) {
         console.log(`[Game] Game Over! Final Score: ${finalScore}`)
+
+        // 清空预览方块
+        this.uiRenderer.hudLayer.updatePreview(null, null)
+        this.uiRenderer.hudLayer.render({
+            score: finalScore,
+            lines: this.lines,
+            level: this.level,
+            combo: 0
+        })
 
         this.uiRenderer.updateGameState({
             status: 'gameover',

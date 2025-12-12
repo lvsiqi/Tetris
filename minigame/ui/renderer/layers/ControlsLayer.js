@@ -1,15 +1,17 @@
 /**
  * ControlsLayer - 底部控制层 (Layer 5)
  *
- * 视觉风格：复古掌机（GameBoy/Switch 结合体）
- * 布局：左侧十字键 + 右侧功能键
+ * 视觉风格：科幻机甲风格
+ * 新布局：[左弧形HOLD] [中央十字键] [右弧形DROP]
+ * 弧形按钮像括号一样包裹十字键
  *
  * 更新频率：低频（仅按钮状态变化时更新）
  *
  * 特性：
- * 1. 立体感的按钮设计
- * 2. 按下状态的视觉反馈
- * 3. 背景纹理和装饰
+ * 1. 机甲金属质感
+ * 2. 弧形功能按钮
+ * 3. 霓虹发光效果
+ * 4. 按下状态视觉反馈
  */
 
 export class ControlsLayer {
@@ -29,29 +31,39 @@ export class ControlsLayer {
         // 将布局坐标转换为相对于控制层的坐标
         this._convertLayoutToLocal()
 
-        // 颜色配置（复古掌机风格）
+        // 颜色配置（科幻机甲风格）
         this.colors = {
-            // 背景
-            panelBg: '#1a1a2e',
-            panelBgLight: '#252542',
+            // 机甲金属色
+            metalDark: '#1a1f2e',
+            metalMid: '#252a3a',
+            metalLight: '#353a4a',
+            metalHighlight: '#454a5a',
+
+            // 霓虹发光色
+            neonCyan: '#00ffff',
+            neonBlue: '#00aaff',
+            neonGreen: '#00ff88',
+            neonOrange: '#ff6600',
+            neonPurple: '#aa00ff',
 
             // 十字键
-            dpadBase: '#2a2a45',
-            dpadTop: '#3a3a5a',
-            dpadShadow: '#15152a',
-            dpadHighlight: '#4a4a70',
-            dpadPressed: '#252540',
+            dpadBase: '#2a2f40',
+            dpadTop: '#3a4055',
+            dpadShadow: '#15182a',
+            dpadHighlight: '#4a5070',
+            dpadPressed: '#202535',
 
-            // 功能键
-            btnHold: '#3a5a4a',        // 绿色系
-            btnHoldLight: '#4a7a5a',
-            btnDrop: '#5a3a4a',        // 红色系
-            btnDropLight: '#8a4a5a',
-            btnPause: '#4a4a5a',
+            // 弧形按钮
+            arcHold: '#1a3a2a',
+            arcHoldLight: '#2a5a3a',
+            arcHoldGlow: '#00ff88',
+            arcDrop: '#3a1a2a',
+            arcDropLight: '#5a2a3a',
+            arcDropGlow: '#ff4466',
 
             // 文字
             textPrimary: '#ffffff',
-            textSecondary: '#aaaacc',
+            textSecondary: '#88aacc',
             textAccent: '#00ffcc'
         }
     }
@@ -68,6 +80,8 @@ export class ControlsLayer {
             x: layout.dpad.x,
             y: layout.dpad.y - offsetY,
             size: layout.dpad.size,
+            centerX: layout.dpad.centerX,
+            centerY: layout.dpad.centerY - offsetY,
             up: { ...layout.dpad.up, y: layout.dpad.up.y - offsetY },
             down: { ...layout.dpad.down, y: layout.dpad.down.y - offsetY },
             left: { ...layout.dpad.left, y: layout.dpad.left.y - offsetY },
@@ -75,120 +89,120 @@ export class ControlsLayer {
             center: { ...layout.dpad.center, y: layout.dpad.center.y - offsetY }
         }
 
-        // 功能键
+        // 弧形功能键
         this.holdBtn = { ...layout.holdButton, y: layout.holdButton.y - offsetY }
         this.dropBtn = { ...layout.dropButton, y: layout.dropButton.y - offsetY }
         this.pauseBtn = { ...layout.pauseButton, y: layout.pauseButton.y - offsetY }
     }
 
     /**
-     * 绘制控制区背景
+     * 绘制机甲风格控制区背景
      */
     _drawBackground() {
         const { ctx, width, height, colors } = this
 
-        // 主背景渐变
+        // 主背景 - 金属渐变
         const bgGradient = ctx.createLinearGradient(0, 0, 0, height)
-        bgGradient.addColorStop(0, colors.panelBgLight)
-        bgGradient.addColorStop(0.3, colors.panelBg)
-        bgGradient.addColorStop(1, '#0f0f1a')
+        bgGradient.addColorStop(0, colors.metalLight)
+        bgGradient.addColorStop(0.2, colors.metalMid)
+        bgGradient.addColorStop(0.8, colors.metalDark)
+        bgGradient.addColorStop(1, '#0a0d15')
 
         ctx.fillStyle = bgGradient
         ctx.fillRect(0, 0, width, height)
 
-        // 顶部分割线（发光）
-        ctx.shadowColor = '#00aaff'
-        ctx.shadowBlur = 8
-        ctx.strokeStyle = 'rgba(100, 200, 255, 0.3)'
-        ctx.lineWidth = 1
+        // 顶部分割线（霓虹发光）
+        ctx.shadowColor = colors.neonCyan
+        ctx.shadowBlur = 10
+        ctx.strokeStyle = colors.neonBlue
+        ctx.lineWidth = 1.5
         ctx.beginPath()
         ctx.moveTo(0, 0)
         ctx.lineTo(width, 0)
         ctx.stroke()
         ctx.shadowBlur = 0
 
-        // 装饰性螺丝孔
-        this._drawScrew(15, 15)
-        this._drawScrew(width - 15, 15)
-        this._drawScrew(15, height - 15)
-        this._drawScrew(width - 15, height - 15)
+        // 机甲装饰角
+        this._drawMechaCorner(0, height, 'bottom-left')
+        this._drawMechaCorner(width, height, 'bottom-right')
 
-        // 纹理（细微的条纹）
-        this._drawTexture()
+        // 机甲六边形装饰
+        this._drawHexDecoration(25, height / 2, 8)
+        this._drawHexDecoration(width - 25, height / 2, 8)
     }
 
     /**
-     * 绘制装饰性螺丝
+     * 绘制机甲装饰角
      */
-    _drawScrew(x, y) {
-        const { ctx } = this
-        const radius = 5
+    _drawMechaCorner(x, y, position) {
+        const { ctx, colors } = this
+        const size = 15
 
-        // 外圈
-        ctx.fillStyle = '#252535'
-        ctx.beginPath()
-        ctx.arc(x, y, radius, 0, Math.PI * 2)
-        ctx.fill()
+        ctx.save()
+        ctx.strokeStyle = 'rgba(0, 200, 255, 0.3)'
+        ctx.lineWidth = 2
 
-        // 内圈
-        ctx.fillStyle = '#1a1a25'
-        ctx.beginPath()
-        ctx.arc(x, y, radius * 0.7, 0, Math.PI * 2)
-        ctx.fill()
-
-        // 十字槽
-        ctx.strokeStyle = '#151520'
-        ctx.lineWidth = 1.5
-        ctx.beginPath()
-        ctx.moveTo(x - 3, y)
-        ctx.lineTo(x + 3, y)
-        ctx.moveTo(x, y - 3)
-        ctx.lineTo(x, y + 3)
-        ctx.stroke()
-    }
-
-    /**
-     * 绘制背景纹理
-     */
-    _drawTexture() {
-        const { ctx, width, height } = this
-
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.02)'
-        ctx.lineWidth = 1
-
-        // 水平细线
-        for (let y = 0; y < height; y += 4) {
+        if (position === 'bottom-left') {
             ctx.beginPath()
-            ctx.moveTo(0, y)
-            ctx.lineTo(width, y)
+            ctx.moveTo(x, y - size)
+            ctx.lineTo(x, y)
+            ctx.lineTo(x + size, y)
+            ctx.stroke()
+        } else if (position === 'bottom-right') {
+            ctx.beginPath()
+            ctx.moveTo(x - size, y)
+            ctx.lineTo(x, y)
+            ctx.lineTo(x, y - size)
             ctx.stroke()
         }
+
+        ctx.restore()
     }
 
     /**
-     * 绘制十字键
+     * 绘制六边形装饰
+     */
+    _drawHexDecoration(cx, cy, size) {
+        const { ctx, colors } = this
+
+        ctx.save()
+        ctx.strokeStyle = 'rgba(0, 200, 255, 0.15)'
+        ctx.lineWidth = 1
+
+        ctx.beginPath()
+        for (let i = 0; i < 6; i++) {
+            const angle = (Math.PI / 3) * i - Math.PI / 2
+            const x = cx + size * Math.cos(angle)
+            const y = cy + size * Math.sin(angle)
+            if (i === 0) ctx.moveTo(x, y)
+            else ctx.lineTo(x, y)
+        }
+        ctx.closePath()
+        ctx.stroke()
+
+        ctx.restore()
+    }
+
+    /**
+     * 绘制中央十字键（机甲风格）
      */
     _drawDpad(pressedButtons) {
         const { ctx, dpad, colors } = this
-        const centerX = dpad.x + dpad.size / 2
-        const centerY = dpad.y + dpad.size / 2
+        const centerX = dpad.centerX
+        const centerY = dpad.centerY
         const keySize = dpad.up.width
-        const armLength = keySize * 1.1  // 十字臂长度
 
         // ===== 十字键底座 =====
         ctx.save()
 
         // 底座阴影
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.5)'
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)'
         ctx.shadowBlur = 15
-        ctx.shadowOffsetY = 5
+        ctx.shadowOffsetY = 4
 
-        // 圆形底座
-        const baseRadius = dpad.size * 0.5
-        ctx.fillStyle = colors.dpadShadow
-        ctx.beginPath()
-        ctx.arc(centerX, centerY, baseRadius, 0, Math.PI * 2)
-        ctx.fill()
+        // 八边形底座
+        const baseRadius = dpad.size * 0.48
+        this._drawOctagon(centerX, centerY, baseRadius, colors.dpadShadow)
         ctx.shadowBlur = 0
 
         // 底座高光边缘
@@ -201,42 +215,87 @@ export class ControlsLayer {
         baseGradient.addColorStop(1, colors.dpadShadow)
 
         ctx.fillStyle = baseGradient
-        ctx.beginPath()
-        ctx.arc(centerX, centerY, baseRadius * 0.95, 0, Math.PI * 2)
+        this._drawOctagon(centerX, centerY, baseRadius * 0.92)
         ctx.fill()
+
+        // 底座边缘发光
+        ctx.strokeStyle = 'rgba(0, 170, 255, 0.2)'
+        ctx.lineWidth = 1
+        this._drawOctagon(centerX, centerY, baseRadius * 0.92)
+        ctx.stroke()
 
         ctx.restore()
 
-        // ===== 十字键本体 =====
+        // ===== 十字键按钮 =====
         const directions = [
-            { key: 'up', dx: 0, dy: -1, label: '↻', action: 'rotate' },
-            { key: 'down', dx: 0, dy: 1, label: '↓', action: 'softDrop' },
-            { key: 'left', dx: -1, dy: 0, label: '◀', action: 'moveLeft' },
-            { key: 'right', dx: 1, dy: 0, label: '▶', action: 'moveRight' }
+            { key: 'up', label: '↻', action: 'rotate' },
+            { key: 'down', label: '▼', action: 'softDrop' },
+            { key: 'left', label: '◀', action: 'moveLeft' },
+            { key: 'right', label: '▶', action: 'moveRight' }
         ]
 
         directions.forEach(dir => {
             const btn = dpad[dir.key]
             const isPressed = pressedButtons.has(dir.action)
-
-            this._drawDpadButton(
-                btn.x, btn.y,
-                btn.width, btn.height,
-                dir.label,
-                isPressed
-            )
+            this._drawDpadButton(btn.x, btn.y, btn.width, btn.height, dir.label, isPressed)
         })
 
-        // 中心装饰
+        // 中心装饰（六边形）
         ctx.fillStyle = colors.dpadBase
-        ctx.beginPath()
-        ctx.arc(centerX, centerY, keySize * 0.3, 0, Math.PI * 2)
+        this._drawHexagon(centerX, centerY, keySize * 0.25)
         ctx.fill()
 
         ctx.fillStyle = colors.dpadShadow
-        ctx.beginPath()
-        ctx.arc(centerX, centerY, keySize * 0.15, 0, Math.PI * 2)
+        this._drawHexagon(centerX, centerY, keySize * 0.12)
         ctx.fill()
+
+        // 中心发光点
+        ctx.fillStyle = colors.neonBlue
+        ctx.shadowColor = colors.neonBlue
+        ctx.shadowBlur = 5
+        ctx.beginPath()
+        ctx.arc(centerX, centerY, 2, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.shadowBlur = 0
+    }
+
+    /**
+     * 绘制八边形
+     */
+    _drawOctagon(cx, cy, radius, fillColor) {
+        const { ctx } = this
+
+        ctx.beginPath()
+        for (let i = 0; i < 8; i++) {
+            const angle = (Math.PI / 4) * i - Math.PI / 8
+            const x = cx + radius * Math.cos(angle)
+            const y = cy + radius * Math.sin(angle)
+            if (i === 0) ctx.moveTo(x, y)
+            else ctx.lineTo(x, y)
+        }
+        ctx.closePath()
+
+        if (fillColor) {
+            ctx.fillStyle = fillColor
+            ctx.fill()
+        }
+    }
+
+    /**
+     * 绘制六边形
+     */
+    _drawHexagon(cx, cy, radius) {
+        const { ctx } = this
+
+        ctx.beginPath()
+        for (let i = 0; i < 6; i++) {
+            const angle = (Math.PI / 3) * i - Math.PI / 2
+            const x = cx + radius * Math.cos(angle)
+            const y = cy + radius * Math.sin(angle)
+            if (i === 0) ctx.moveTo(x, y)
+            else ctx.lineTo(x, y)
+        }
+        ctx.closePath()
     }
 
     /**
@@ -244,20 +303,20 @@ export class ControlsLayer {
      */
     _drawDpadButton(x, y, w, h, label, isPressed) {
         const { ctx, colors } = this
-        const radius = 6
+        const radius = 5
 
         ctx.save()
 
-        // 按下状态
+        // 按下状态偏移
         if (isPressed) {
             ctx.translate(0, 2)
         }
 
         // 按钮阴影
         if (!isPressed) {
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.4)'
-            ctx.shadowBlur = 5
-            ctx.shadowOffsetY = 3
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)'
+            ctx.shadowBlur = 4
+            ctx.shadowOffsetY = 2
         }
 
         // 按钮本体
@@ -278,20 +337,31 @@ export class ControlsLayer {
 
         // 顶部高光
         if (!isPressed) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)'
-            this._roundRect(x + 2, y + 2, w - 4, h * 0.3, radius - 2)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
+            this._roundRect(x + 2, y + 2, w - 4, h * 0.25, radius - 2)
             ctx.fill()
         }
 
         // 边框
-        ctx.strokeStyle = isPressed ? colors.dpadShadow : 'rgba(100, 100, 150, 0.3)'
+        ctx.strokeStyle = isPressed ? colors.neonBlue : 'rgba(100, 150, 200, 0.2)'
         ctx.lineWidth = 1
         this._roundRect(x, y, w, h, radius)
         ctx.stroke()
 
+        // 按下时发光
+        if (isPressed) {
+            ctx.shadowColor = colors.neonBlue
+            ctx.shadowBlur = 8
+            ctx.strokeStyle = colors.neonBlue
+            ctx.lineWidth = 1
+            this._roundRect(x, y, w, h, radius)
+            ctx.stroke()
+            ctx.shadowBlur = 0
+        }
+
         // 标签
-        ctx.fillStyle = isPressed ? colors.textSecondary : colors.textPrimary
-        ctx.font = 'bold 16px Arial, sans-serif'
+        ctx.fillStyle = isPressed ? colors.neonCyan : colors.textPrimary
+        ctx.font = `bold ${w * 0.45}px Arial, sans-serif`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         ctx.fillText(label, x + w / 2, y + h / 2)
@@ -300,85 +370,102 @@ export class ControlsLayer {
     }
 
     /**
-     * 绘制功能按钮（Hold/Drop）
+     * 绘制弧形功能按钮（括号形状）
      */
-    _drawActionButton(btn, label, sublabel, baseColor, lightColor, isPressed) {
+    _drawArcButton(btn, label, sublabel, baseColor, lightColor, glowColor, isPressed, direction) {
         const { ctx, colors } = this
         const { x, y, width: w, height: h } = btn
-        const radius = w * 0.2
 
         ctx.save()
 
         // 按下状态偏移
         if (isPressed) {
-            ctx.translate(0, 3)
+            ctx.translate(direction === 'left' ? 2 : -2, 0)
         }
+
+        // 弧形路径参数
+        const arcRadius = h * 0.8
+        const arcCenterX = direction === 'left' ? x + w + arcRadius * 0.3 : x - arcRadius * 0.3
+        const arcCenterY = y + h / 2
+        const startAngle = direction === 'left' ? Math.PI * 0.65 : Math.PI * 0.35
+        const endAngle = direction === 'left' ? Math.PI * 1.35 : -Math.PI * 0.35
 
         // 按钮阴影
         if (!isPressed) {
             ctx.shadowColor = 'rgba(0, 0, 0, 0.5)'
-            ctx.shadowBlur = 10
-            ctx.shadowOffsetY = 5
+            ctx.shadowBlur = 8
+            ctx.shadowOffsetX = direction === 'left' ? -3 : 3
         }
 
-        // 按钮底座（深色）
-        ctx.fillStyle = '#1a1a25'
+        // 绘制弧形按钮背景
         ctx.beginPath()
-        ctx.arc(x + w / 2, y + h / 2 + 3, w / 2 + 2, 0, Math.PI * 2)
+        ctx.arc(arcCenterX, arcCenterY, arcRadius, startAngle, endAngle, direction === 'right')
+        ctx.arc(arcCenterX, arcCenterY, arcRadius * 0.6, endAngle, startAngle, direction === 'left')
+        ctx.closePath()
+
+        // 渐变填充
+        const gradient = ctx.createLinearGradient(
+            direction === 'left' ? x + w : x,
+            y,
+            direction === 'left' ? x : x + w,
+            y
+        )
+        if (isPressed) {
+            gradient.addColorStop(0, baseColor)
+            gradient.addColorStop(1, colors.metalDark)
+        } else {
+            gradient.addColorStop(0, lightColor)
+            gradient.addColorStop(0.5, baseColor)
+            gradient.addColorStop(1, colors.metalDark)
+        }
+
+        ctx.fillStyle = gradient
         ctx.fill()
         ctx.shadowBlur = 0
 
-        // 按钮本体（圆形渐变）
-        const btnGradient = ctx.createRadialGradient(
-            x + w * 0.3, y + h * 0.3, 0,
-            x + w / 2, y + h / 2, w / 2
-        )
+        // 发光边缘
+        ctx.strokeStyle = isPressed ? glowColor : 'rgba(100, 200, 255, 0.2)'
+        ctx.lineWidth = isPressed ? 2 : 1
         if (isPressed) {
-            btnGradient.addColorStop(0, baseColor)
-            btnGradient.addColorStop(1, '#1a1a25')
-        } else {
-            btnGradient.addColorStop(0, lightColor)
-            btnGradient.addColorStop(0.7, baseColor)
-            btnGradient.addColorStop(1, '#1a1a25')
+            ctx.shadowColor = glowColor
+            ctx.shadowBlur = 10
         }
+        ctx.stroke()
+        ctx.shadowBlur = 0
 
-        ctx.fillStyle = btnGradient
+        // 内部装饰线
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)'
+        ctx.lineWidth = 1
         ctx.beginPath()
-        ctx.arc(x + w / 2, y + h / 2, w / 2, 0, Math.PI * 2)
-        ctx.fill()
-
-        // 高光
-        if (!isPressed) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.15)'
-            ctx.beginPath()
-            ctx.ellipse(x + w / 2, y + h * 0.35, w * 0.35, h * 0.2, 0, 0, Math.PI * 2)
-            ctx.fill()
-        }
-
-        // 边缘光环
-        ctx.strokeStyle = isPressed ? 'rgba(100, 200, 255, 0.3)' : 'rgba(100, 200, 255, 0.1)'
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.arc(x + w / 2, y + h / 2, w / 2 - 1, 0, Math.PI * 2)
+        ctx.arc(arcCenterX, arcCenterY, arcRadius * 0.75, startAngle, endAngle, direction === 'right')
         ctx.stroke()
 
+        // 标签位置
+        const labelX = direction === 'left' ? x + w * 0.4 : x + w * 0.6
+        const labelY = y + h / 2
+
         // 主标签
-        ctx.fillStyle = colors.textPrimary
-        ctx.font = `bold ${w * 0.35}px "Courier New", monospace`
+        ctx.fillStyle = isPressed ? glowColor : colors.textPrimary
+        ctx.font = `bold ${h * 0.25}px "Courier New", monospace`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        ctx.fillText(label, x + w / 2, y + h / 2 - 2)
+        if (isPressed) {
+            ctx.shadowColor = glowColor
+            ctx.shadowBlur = 8
+        }
+        ctx.fillText(label, labelX, labelY)
+        ctx.shadowBlur = 0
 
-        // 副标签（在按钮下方）
+        // 副标签
         ctx.fillStyle = colors.textSecondary
-        ctx.font = `9px "Courier New", monospace`
-        ctx.fillText(sublabel, x + w / 2, y + h + 12)
+        ctx.font = `8px "Courier New", monospace`
+        ctx.fillText(sublabel, labelX, labelY + h * 0.22)
 
         ctx.restore()
     }
 
     /**
-     * 绘制暂停按钮
+     * 绘制暂停按钮（小型机甲风格）
      */
     _drawPauseButton(isPressed) {
         const { ctx, colors, pauseBtn } = this
@@ -392,24 +479,24 @@ export class ControlsLayer {
 
         // 按钮背景
         const gradient = ctx.createLinearGradient(x, y, x, y + h)
-        gradient.addColorStop(0, isPressed ? '#2a2a40' : '#3a3a55')
-        gradient.addColorStop(1, '#1a1a30')
+        gradient.addColorStop(0, isPressed ? colors.metalDark : colors.metalLight)
+        gradient.addColorStop(1, colors.metalDark)
 
         ctx.fillStyle = gradient
         this._roundRect(x, y, w, h, 4)
         ctx.fill()
 
         // 边框
-        ctx.strokeStyle = 'rgba(100, 200, 255, 0.2)'
+        ctx.strokeStyle = isPressed ? colors.neonBlue : 'rgba(100, 200, 255, 0.2)'
         ctx.lineWidth = 1
         this._roundRect(x, y, w, h, 4)
         ctx.stroke()
 
-        // 暂停图标（两条竖线）
-        ctx.fillStyle = colors.textSecondary
-        const barWidth = 3
-        const barHeight = h * 0.5
-        const gap = 4
+        // 暂停图标
+        ctx.fillStyle = isPressed ? colors.neonCyan : colors.textSecondary
+        const barWidth = 2.5
+        const barHeight = h * 0.45
+        const gap = 3
         const startX = x + (w - barWidth * 2 - gap) / 2
         const startY = y + (h - barHeight) / 2
 
@@ -450,47 +537,34 @@ export class ControlsLayer {
         // 1. 绘制背景
         this._drawBackground()
 
-        // 2. 绘制十字键
-        this._drawDpad(pressedButtons)
-
-        // 3. 绘制功能按钮
-        // Hold 按钮
-        this._drawActionButton(
+        // 2. 绘制左侧弧形 HOLD 按钮
+        this._drawArcButton(
             this.holdBtn,
             'H',
             'HOLD',
-            colors.btnHold,
-            colors.btnHoldLight,
-            pressedButtons.has('hold')
+            colors.arcHold,
+            colors.arcHoldLight,
+            colors.arcHoldGlow,
+            pressedButtons.has('hold'),
+            'left'
         )
 
-        // Drop 按钮
-        this._drawActionButton(
+        // 3. 绘制中央十字键
+        this._drawDpad(pressedButtons)
+
+        // 4. 绘制右侧弧形 DROP 按钮
+        this._drawArcButton(
             this.dropBtn,
             '⚡',
             'DROP',
-            colors.btnDrop,
-            colors.btnDropLight,
-            pressedButtons.has('hardDrop')
+            colors.arcDrop,
+            colors.arcDropLight,
+            colors.arcDropGlow,
+            pressedButtons.has('hardDrop'),
+            'right'
         )
 
-        // 4. 绘制暂停按钮
+        // 5. 绘制暂停按钮
         this._drawPauseButton(pressedButtons.has('pause'))
-
-        // 5. 装饰性标签
-        this._drawLabels()
-    }
-
-    /**
-     * 绘制装饰性标签
-     */
-    _drawLabels() {
-        const { ctx, width, height, colors, dpad } = this
-
-        // 左侧 "D-PAD" 标签
-        ctx.fillStyle = colors.textSecondary
-        ctx.font = '8px "Courier New", monospace'
-        ctx.textAlign = 'center'
-        ctx.fillText('D-PAD', dpad.x + dpad.size / 2, dpad.y + dpad.size + 15)
     }
 }

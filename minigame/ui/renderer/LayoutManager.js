@@ -6,16 +6,16 @@
  * 2. 适配不同手机屏幕（DPR、安全区域）
  * 3. 将布局计算与绘图逻辑完全分离
  *
- * 布局结构（从上到下）：
+ * 布局结构（从上到下）- 科幻机甲风格：
  * ┌─────────────────────────┐
- * │      HUD Layer (18%)    │
+ * │  [NEXT] [INFO] [HOLD]   │  ← HUD (12%) 紧凑科幻仪表
  * ├─────────────────────────┤
  * │                         │
- * │  Game Board (宽:高=1:2) │
+ * │  Game Board (宽:高=1:2) │  ← 游戏区域扩大
  * │   10列x20行，水平居中    │
  * │                         │
  * ├─────────────────────────┤
- * │   Controls Layer (28%)  │
+ * │   (  [十字键]  )        │  ← Controls (22%) 弧形按钮包裹
  * └─────────────────────────┘
  */
 
@@ -36,13 +36,13 @@ export class LayoutManager {
             right: this.screenWidth
         }
 
-        // 布局常量（可调整）
+        // 布局常量（紧凑化设计）
         this.config = {
-            hudHeightRatio: 0.18,        // 顶部面板占比
-            controlsHeightRatio: 0.28,    // 底部控制区占比
-            gameBoardPadding: 10,         // 游戏区域内边距
-            hudPadding: 12,               // HUD 内边距
-            controlsPadding: 15,          // 控制区内边距
+            hudHeightRatio: 0.12,         // 顶部面板占比（原0.18缩小为2/3）
+            controlsHeightRatio: 0.22,    // 底部控制区占比（紧凑化）
+            gameBoardPadding: 6,          // 游戏区域内边距
+            hudPadding: 6,                // HUD 内边距
+            controlsPadding: 8,           // 控制区内边距
         }
 
         // 计算所有布局
@@ -127,7 +127,8 @@ export class LayoutManager {
 
     /**
      * 计算 HUD 内部布局
-     * 布局：[分数/行数] [下一个方块] [暂存/最高分]
+     * 新布局：[NEXT预览] [信息区:分数/行数/等级] [HOLD预览]
+     * 科幻机甲仪表风格
      */
     _calculateHudLayout() {
         const { hud } = this
@@ -135,78 +136,77 @@ export class LayoutManager {
         const innerWidth = hud.width - padding * 2
         const innerHeight = hud.height - padding * 2
 
-        // 三列布局，中间预览区稍大
-        const sideWidth = innerWidth * 0.30
-        const centerWidth = innerWidth * 0.40
+        // 三列布局：左右预览区等大，中间信息区
+        const previewWidth = innerWidth * 0.25   // 预览区宽度
+        const centerWidth = innerWidth * 0.50    // 中间信息区宽度
 
-        // 左侧：分数和行数
+        // 预览方块大小（正方形，等大）
+        const previewSize = Math.min(previewWidth * 0.85, innerHeight * 0.85)
+
+        // 左侧：NEXT 预览
         this.hudLeft = {
             x: hud.x + padding,
             y: hud.y + padding,
-            width: sideWidth,
+            width: previewWidth,
             height: innerHeight
         }
 
-        // 中间：下一个方块预览
+        this.nextPreview = {
+            x: this.hudLeft.x + (previewWidth - previewSize) / 2,
+            y: this.hudLeft.y + (innerHeight - previewSize) / 2,
+            size: previewSize
+        }
+
+        // 中间：信息区（分数、行数、等级）
         this.hudCenter = {
-            x: hud.x + padding + sideWidth,
+            x: hud.x + padding + previewWidth,
             y: hud.y + padding,
             width: centerWidth,
             height: innerHeight
         }
 
-        // 右侧：暂存和最高分
+        // 右侧：HOLD 预览（与 NEXT 等大）
         this.hudRight = {
-            x: hud.x + padding + sideWidth + centerWidth,
+            x: hud.x + padding + previewWidth + centerWidth,
             y: hud.y + padding,
-            width: sideWidth,
+            width: previewWidth,
             height: innerHeight
         }
 
-        // 预览方块区域（正方形，居中）
-        const previewSize = Math.min(centerWidth * 0.7, innerHeight * 0.7)
-        this.nextPreview = {
-            x: this.hudCenter.x + (centerWidth - previewSize) / 2,
-            y: this.hudCenter.y + (innerHeight - previewSize) / 2 + 8,
-            size: previewSize
-        }
-
-        // 暂存方块区域
-        const holdSize = Math.min(sideWidth * 0.6, innerHeight * 0.5)
         this.holdPreview = {
-            x: this.hudRight.x + (sideWidth - holdSize) / 2,
-            y: this.hudRight.y + innerHeight - holdSize - 5,
-            size: holdSize
+            x: this.hudRight.x + (previewWidth - previewSize) / 2,
+            y: this.hudRight.y + (innerHeight - previewSize) / 2,
+            size: previewSize
         }
     }
 
     /**
      * 计算控制区内部布局
-     * 布局：[十字方向键] [空白间隔] [功能键]
+     * 新布局：[左弧形HOLD] [中央十字键] [右弧形DROP]
+     * 弧形按钮像括号一样包裹十字键，科幻机甲风格
      */
     _calculateControlsLayout() {
         const { controls } = this
         const padding = controls.padding
         const innerHeight = controls.height - padding * 2
+        const innerWidth = controls.width - padding * 2
 
-        // ========== 左侧十字键区域 ==========
-        const dpadSize = Math.min(innerHeight * 0.95, controls.width * 0.4)
-        const dpadX = padding + dpadSize * 0.1
-        const dpadY = controls.y + (controls.height - dpadSize) / 2
-
-        // 十字键中心点
-        const dpadCenterX = dpadX + dpadSize / 2
-        const dpadCenterY = dpadY + dpadSize / 2
+        // ========== 中央十字键区域 ==========
+        const dpadSize = Math.min(innerHeight * 0.92, innerWidth * 0.38)
+        const dpadCenterX = controls.width / 2
+        const dpadCenterY = controls.y + controls.height / 2
 
         // 单个方向键大小
-        const keySize = dpadSize * 0.32
-        const keyGap = dpadSize * 0.02  // 键之间的间隙
+        const keySize = dpadSize * 0.30
+        const keyGap = dpadSize * 0.03
 
         this.dpad = {
             // 整体区域
-            x: dpadX,
-            y: dpadY,
+            x: dpadCenterX - dpadSize / 2,
+            y: dpadCenterY - dpadSize / 2,
             size: dpadSize,
+            centerX: dpadCenterX,
+            centerY: dpadCenterY,
             // 单个按键
             up: {
                 x: dpadCenterX - keySize / 2,
@@ -244,36 +244,39 @@ export class LayoutManager {
             }
         }
 
-        // ========== 右侧功能键区域 ==========
-        const actionBtnSize = Math.min(innerHeight * 0.40, controls.width * 0.18)
-        const actionAreaX = controls.width - padding - actionBtnSize - actionBtnSize * 0.3
-        const actionBtnGap = actionBtnSize * 0.25
+        // ========== 左侧弧形 HOLD 按钮 ==========
+        const arcBtnWidth = innerWidth * 0.18
+        const arcBtnHeight = innerHeight * 0.7
+        const arcBtnGap = dpadSize * 0.15  // 与十字键的间隔
 
-        // 暂存键（上）
         this.holdButton = {
-            x: actionAreaX,
-            y: controls.y + padding + innerHeight * 0.05,
-            width: actionBtnSize,
-            height: actionBtnSize,
-            action: 'hold'
+            x: dpadCenterX - dpadSize / 2 - arcBtnGap - arcBtnWidth,
+            y: controls.y + (controls.height - arcBtnHeight) / 2,
+            width: arcBtnWidth,
+            height: arcBtnHeight,
+            action: 'hold',
+            isArc: true,
+            arcDirection: 'left'  // 弧形朝向
         }
 
-        // 硬降键（下）
+        // ========== 右侧弧形 DROP 按钮 ==========
         this.dropButton = {
-            x: actionAreaX,
-            y: controls.y + controls.height - padding - actionBtnSize - innerHeight * 0.05,
-            width: actionBtnSize,
-            height: actionBtnSize,
-            action: 'hardDrop'
+            x: dpadCenterX + dpadSize / 2 + arcBtnGap,
+            y: controls.y + (controls.height - arcBtnHeight) / 2,
+            width: arcBtnWidth,
+            height: arcBtnHeight,
+            action: 'hardDrop',
+            isArc: true,
+            arcDirection: 'right'  // 弧形朝向
         }
 
-        // 暂停键（右上角小按钮）
-        const pauseSize = actionBtnSize * 0.5
+        // ========== 暂停键（右上角小按钮） ==========
+        const pauseSize = 28
         this.pauseButton = {
-            x: controls.width - padding - pauseSize,
-            y: controls.y + padding,
+            x: controls.width - padding - pauseSize - 5,
+            y: controls.y + padding + 5,
             width: pauseSize,
-            height: pauseSize * 0.6,
+            height: pauseSize * 0.7,
             action: 'pause'
         }
     }
