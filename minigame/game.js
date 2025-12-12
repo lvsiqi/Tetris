@@ -1,67 +1,82 @@
 /**
  * 俄罗斯方块微信小游戏入口
+ *
+ * 重构版本 v2.0：
+ * - 使用新的 5 层分层渲染系统 (GameRenderer)
+ * - 使用统一的输入控制器 (InputController)
+ * - 游戏逻辑与渲染完全分离
+ * - 视觉风格：宇宙星空背景 + 科幻 HUD + 复古掌机控制
  */
 
 import { TetrisEngine } from './game/core/TetrisEngine'
 import { TetrisRenderer } from './game/systems/TetrisRenderer'
 import { SoundManager } from './game/systems/SoundManager'
 import { HapticManager } from './game/systems/HapticManager'
-import { TouchControls } from './ui/TouchControls'
-import { GameUI } from './ui/GameUI'
-import { getMainCanvas, createOffscreenCanvas } from './adapters/canvas'
-import { getWindowWidth, getWindowHeight, getDevicePixelRatio } from './adapters/device'
+import { GameRenderer } from './ui/renderer/GameRenderer'
+import { InputController } from './ui/renderer/InputController'
+import { createOffscreenCanvas } from './adapters/canvas'
+import { getDevicePixelRatio, requestAnimationFrame } from './adapters/device'
 import { initAudio } from './adapters/audio'
-import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE } from './game/config/constants'
+import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, GAME_STATES } from './game/config/constants'
 import { THEME_THRESHOLDS } from './game/config/gameConfig'
 
 class Game {
     constructor() {
+        // 游戏状态
         this.engine = null
-        this.ui = null
-        this.touchControls = null
         this.score = 0
         this.level = 1
         this.lines = 0
+
+        // UI 系统
+        this.uiRenderer = null
+        this.inputController = null
+
+        // 游戏核心渲染器（处理方块绘制逻辑/主题）
+        this.coreRenderer = null
+
+        // 游戏循环 ID
+        this.gameLoopId = null
     }
 
+    /**
+     * 初始化游戏
+     */
     init() {
-        // 初始化音效
+        console.log('[Game] Initializing...')
+
+        // 1. 初始化音效系统
         initAudio()
 
-        // 获取屏幕信息
-        const screenWidth = getWindowWidth()
-        const screenHeight = getWindowHeight()
+        // 2. 初始化 UI 渲染系统（5 层 Canvas 架构）
+        this.uiRenderer = new GameRenderer()
+        const layout = this.uiRenderer.getLayout()
         const dpr = getDevicePixelRatio()
 
-        console.log('Screen:', screenWidth, 'x', screenHeight, 'DPR:', dpr)
+        console.log('[Game] Layout calculated:', {
+            screen: `${layout.screenWidth}x${layout.screenHeight}`,
+            gameBoard: `${layout.gameBoard.width}x${layout.gameBoard.height}`,
+            cellSize: layout.gameBoard.cellSize
+        })
 
-        // 计算游戏区域尺寸
+        // 3. 创建游戏核心所需的离屏 Canvas
         const gameWidth = COLS * BLOCK_SIZE
         const gameHeight = ROWS * BLOCK_SIZE
         const previewSize = 4 * NEXT_BLOCK_SIZE
 
-        // 创建主画布（全屏上屏 Canvas）
-        const mainCanvas = getMainCanvas()
-        mainCanvas.width = screenWidth * dpr
-        mainCanvas.height = screenHeight * dpr
-        // 注意：不在这里缩放，由 GameUI 统一处理
-
-        // 创建游戏区域画布（离屏）
         const gameCanvas = createOffscreenCanvas(gameWidth * dpr, gameHeight * dpr)
-
-        // 创建预览画布（离屏）
         const nextCanvas = createOffscreenCanvas(previewSize * dpr, previewSize * dpr)
         const holdCanvas = createOffscreenCanvas(previewSize * dpr, previewSize * dpr)
 
-        // 初始化渲染器
-        const renderer = new TetrisRenderer(gameCanvas, nextCanvas, holdCanvas)
+        // 4. 初始化游戏核心渲染器（主题系统）
+        this.coreRenderer = new TetrisRenderer(gameCanvas, nextCanvas, holdCanvas)
 
-        // 初始化音效和震动
+        // 5. 初始化音效和震动
         const sound = new SoundManager()
         sound.init()
         const haptics = new HapticManager()
 
-        // 初始化游戏引擎
+        // 6. 初始化游戏引擎
         this.engine = new TetrisEngine(
             gameCanvas,
             nextCanvas,
@@ -70,89 +85,250 @@ class Game {
                 onScore: (result) => this.onScoreUpdate(result),
                 onGameOver: (score) => this.onGameOver(score)
             },
-            { renderer, sound, haptics }
+            {
+                renderer: this.coreRenderer,
+                sound,
+                haptics
+            }
         )
 
-        // 初始化 UI
-        this.ui = new GameUI(mainCanvas, gameCanvas, nextCanvas, holdCanvas)
+        // 7. 初始化输入控制器
+        this._initInputController()
 
-        // 初始化触摸控制（不调用 init，由 game.js 统一处理触摸事件）
-        this.touchControls = new TouchControls(this.engine, screenWidth, screenHeight)
+        // 8. 连接 UI 渲染器和游戏引擎
+        this._connectRenderers()
 
-        // 绑定触摸事件（统一处理）
-        this.bindTouchEvents()
+        // 9. 初始化 UI 并启动渲染循环
+        this.uiRenderer.init()
+        this.uiRenderer.start()
 
-        // 绘制初始界面
-        this.ui.drawStartScreen()
+        // 10. 设置游戏状态为就绪
+        this.uiRenderer.updateGameState({ status: 'ready' })
+
+        console.log('[Game] Initialization complete')
     }
 
-    bindTouchEvents() {
-        const { GAME_STATES } = require('./game/config/constants')
+    /**
+     * 初始化输入控制器
+     */
+    _initInputController() {
+        const layout = this.uiRenderer.getLayout()
 
-        wx.onTouchStart((e) => {
-            // 游戏未开始或结束时，点击任意位置开始/重开
-            if (this.engine.state === GAME_STATES.READY) {
+        this.inputController = new InputController(layout, {
+            // 动作触发回调
+            onAction: (action) => this._handleAction(action),
+
+            // 按钮按下回调（视觉反馈）
+            onButtonDown: (action) => {
+                this.uiRenderer.setButtonPressed(action, true)
+            },
+
+            // 按钮释放回调
+            onButtonUp: (action) => {
+                this.uiRenderer.setButtonPressed(action, false)
+            }
+        })
+
+        this.inputController.init()
+    }
+
+    /**
+     * 连接 UI 渲染器和游戏引擎
+     * 让 UI 渲染器能够使用主题系统的绘制方法
+     */
+    _connectRenderers() {
+        // 设置方块绘制策略（从主题系统获取）
+        const gameBoardLayer = this.uiRenderer.gameBoardLayer
+
+        gameBoardLayer.setDrawBlockStrategy((ctx, matrix, offset, blockSize, filter) => {
+            // 使用核心渲染器的当前主题绘制
+            if (this.coreRenderer.currentDrawStrategy) {
+                this.coreRenderer.currentDrawStrategy(ctx, matrix, offset, blockSize, filter)
+            }
+        })
+    }
+
+    /**
+     * 处理输入动作
+     */
+    _handleAction(action) {
+        // 游戏未开始时
+        if (this.engine.state === GAME_STATES.READY) {
+            if (action === 'gameArea' || action === 'hardDrop' || action === 'rotate') {
                 this.start()
-                return
             }
-            if (this.engine.state === GAME_STATES.GAMEOVER) {
+            return
+        }
+
+        // 游戏结束时
+        if (this.engine.state === GAME_STATES.GAMEOVER) {
+            if (action === 'gameArea' || action === 'hardDrop' || action === 'rotate') {
                 this.restart()
-                return
             }
+            return
+        }
 
-            // 游戏进行中，处理按钮点击
-            if (this.engine.state === GAME_STATES.PLAYING || this.engine.state === GAME_STATES.PAUSED) {
-                this.touchControls.onTouchStart(e)
+        // 暂停状态下只响应暂停键和游戏区域点击
+        if (this.engine.state === GAME_STATES.PAUSED) {
+            if (action === 'pause' || action === 'gameArea') {
+                this.togglePause()
             }
-        })
+            return
+        }
 
-        wx.onTouchMove((e) => {
-            if (this.engine.state === GAME_STATES.PLAYING) {
-                this.touchControls.onTouchMove(e)
-            }
-        })
-
-        wx.onTouchEnd((e) => {
-            this.touchControls.onTouchEnd(e)
-        })
-
-        wx.onTouchCancel((e) => {
-            this.touchControls.onTouchEnd(e)
-        })
+        // 游戏进行中
+        switch (action) {
+            case 'moveLeft':
+                this.engine.move(-1)
+                break
+            case 'moveRight':
+                this.engine.move(1)
+                break
+            case 'softDrop':
+                this.engine.drop(true)
+                break
+            case 'hardDrop':
+                this.engine.hardDrop()
+                break
+            case 'rotate':
+                this.engine.rotate(1)
+                break
+            case 'hold':
+                this.engine.hold()
+                break
+            case 'pause':
+                this.togglePause()
+                break
+        }
     }
 
+    /**
+     * 开始游戏
+     */
     start() {
+        console.log('[Game] Starting...')
         this.engine.start()
-        this.ui.setGameState('playing')
+        this.uiRenderer.updateGameState({ status: 'playing' })
+
+        // 启动游戏渲染同步循环
+        this._startGameLoop()
     }
 
-    pause() {
+    /**
+     * 切换暂停状态
+     */
+    togglePause() {
         const isPaused = this.engine.pause()
-        this.ui.setGameState(isPaused ? 'paused' : 'playing')
-        return isPaused
+        this.uiRenderer.updateGameState({
+            status: isPaused ? 'paused' : 'playing'
+        })
     }
 
+    /**
+     * 重新开始
+     */
     restart() {
+        console.log('[Game] Restarting...')
         this.score = 0
         this.level = 1
         this.lines = 0
+
+        // 清空特效
+        this.uiRenderer.effectsLayer.clear()
+
         this.engine.start()
-        this.ui.setGameState('playing')
+        this.uiRenderer.updateGameState({
+            status: 'playing',
+            score: 0,
+            level: 1,
+            lines: 0,
+            combo: 0
+        })
+
+        this._startGameLoop()
     }
 
+    /**
+     * 启动游戏渲染同步循环
+     * 将游戏引擎的数据同步到 UI 渲染器
+     */
+    _startGameLoop() {
+        // 取消之前的循环
+        if (this.gameLoopId) {
+            // 不需要显式取消，通过状态判断即可
+        }
+
+        const gameLoop = () => {
+            // 游戏结束时停止
+            if (this.engine.state === GAME_STATES.GAMEOVER) {
+                return
+            }
+
+            // 暂停时继续循环但不更新游戏画面
+            if (this.engine.state !== GAME_STATES.PAUSED) {
+                // 渲染游戏画面到 UI 层
+                this.uiRenderer.renderGame(this.engine)
+
+                // 更新预览方块
+                this.uiRenderer.hudLayer.updatePreview(
+                    this.engine.nextPiece,
+                    this.engine.holdPiece
+                )
+            }
+
+            this.gameLoopId = requestAnimationFrame(gameLoop)
+        }
+
+        gameLoop()
+    }
+
+    /**
+     * 分数更新回调
+     */
     onScoreUpdate(result) {
         this.score = result.score
         this.level = result.level
         this.lines = result.lines
-        this.ui.updateStats(result)
 
-        // 检查是否需要切换主题
+        // 更新 UI
+        this.uiRenderer.updateGameState({
+            score: result.score,
+            level: result.level,
+            lines: result.lines,
+            combo: result.combo
+        })
+
+        // 检查主题切换
         this.checkThemeUpdate(this.score)
+
+        // 添加特效
+        if (result.roundScore > 0) {
+            const effectsLayer = this.uiRenderer.effectsLayer
+            const centerCol = COLS / 2
+            const centerRow = ROWS / 3
+
+            // 得分飘字
+            if (result.event) {
+                effectsLayer.addFloatingText(result.roundScore, centerCol, centerRow, result.event)
+            }
+
+            // 连击提示
+            if (result.combo > 1) {
+                effectsLayer.setCombo(result.combo)
+            }
+
+            // 消除闪光（根据消除的行数）
+            // 注意：这里需要从 result 中获取消除的行信息
+            // 如果 result 中没有，可以跳过
+        }
     }
 
+    /**
+     * 检查并切换主题
+     */
     checkThemeUpdate(score) {
         let targetTheme = 'classic'
-        // 找到当前分数对应的最高级主题
+
         for (const threshold of THEME_THRESHOLDS) {
             if (score >= threshold.score) {
                 targetTheme = threshold.theme
@@ -161,24 +337,28 @@ class Game {
             }
         }
 
-        // 如果主题发生变化，调用引擎切换
-        // 注意：engine.renderer.currentTheme 可能为空或默认值
-        if (this.engine && this.engine.renderer && this.engine.renderer.currentTheme !== targetTheme) {
-            console.log(`Score ${score}: Switching theme to ${targetTheme}`)
+        if (this.coreRenderer.currentTheme !== targetTheme) {
+            console.log(`[Game] Score ${score}: Switching theme to ${targetTheme}`)
             this.engine.setTheme(targetTheme)
         }
     }
 
+    /**
+     * 游戏结束回调
+     */
     onGameOver(finalScore) {
-        this.ui.setGameState('gameover')
-        this.ui.showGameOver(finalScore)
+        console.log(`[Game] Game Over! Final Score: ${finalScore}`)
+
+        this.uiRenderer.updateGameState({
+            status: 'gameover',
+            score: finalScore
+        })
     }
 }
 
-// 创建游戏实例
-const game = new Game()
+// ========== 启动游戏 ==========
 
-// 游戏初始化
+const game = new Game()
 game.init()
 
 // 导出游戏实例供调试
