@@ -1,4 +1,5 @@
 import { COLS, ROWS, BLOCK_TYPES } from '../config/constants'
+import { DEFAULT_AI_WEIGHTS } from '../config/aiConfig'
 import { CollisionDetector } from '../utils/CollisionDetector'
 import { Piece } from '../models/Piece'
 import { Rules } from '../utils/Rules'
@@ -11,15 +12,7 @@ export class TetrisAI {
     constructor(weights = {}) {
         // Default weights (tuned based on El-Tetris/Dellacherie)
         this.weights = {
-            landingHeight: -4.5,
-            rowsEliminated: 3.4,
-            rowTransitions: -3.2,
-            columnTransitions: -9.3,
-            holes: -7.89,
-            wells: -3.39,
-            bumpiness: -0.18,
-            tSpin: 4.0,
-            tSpinMini: 1.0,
+            ...DEFAULT_AI_WEIGHTS,
             ...weights
         }
         
@@ -335,6 +328,13 @@ export class TetrisAI {
             } else if (spinType === 't-spin-mini') {
                 score += this.weights.tSpinMini
             }
+        } else {
+            // All-Spin / Immobile Bonus for other pieces
+            if (this.weights.allSpin && this.weights.allSpin !== 0) {
+                if (this._checkImmobile(grid, move)) {
+                    score += this.weights.allSpin
+                }
+            }
         }
 
         // Release grid back to pool
@@ -388,6 +388,35 @@ export class TetrisAI {
         // If front corners are occupied, it's usually a Mini T-Spin (or impossible move)
         // If front corners are open (meaning back corners are occupied), it's a Full T-Spin
         return frontOccupied === 2 ? 't-spin-mini' : 't-spin'
+    }
+
+    /**
+     * Checks if a move is an "Immobile" spin (All-Spin)
+     * Defined as: Last action was rotation AND piece cannot move Up, Left, or Right
+     */
+    _checkImmobile(grid, move) {
+        const { x, y, matrix, path, lastAction } = move
+        
+        // 1. Must be a rotation
+        let action = lastAction
+        if (!action && path && path.length > 0) {
+            action = path[path.length - 1]
+        }
+        if (action !== 'CW' && action !== 'CCW') return false
+
+        // 2. Check mobility (Up, Left, Right)
+        // Down is assumed blocked because we are evaluating a landing spot
+        
+        // Check Up (y-1)
+        if (!CollisionDetector.check(grid, matrix, x, y - 1)) return false
+        
+        // Check Left (x-1)
+        if (!CollisionDetector.check(grid, matrix, x - 1, y)) return false
+        
+        // Check Right (x+1)
+        if (!CollisionDetector.check(grid, matrix, x + 1, y)) return false
+
+        return true
     }
 
     /**
