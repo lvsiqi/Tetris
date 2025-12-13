@@ -39,6 +39,7 @@ export class TetrisEngine {
         this.aiMoveDelay = 100 // AI 思考/操作延迟 (ms)
         this.aiTimer = 0
         this.isAISoftDropping = false // AI 软降状态
+        this.aiActionQueue = [] // AI 动作队列
 
         this.currentPiece = null
         this.nextPiece = null
@@ -183,6 +184,26 @@ export class TetrisEngine {
     updateLogic(dt) {
         // AI Auto Play Logic
         if (this.isAutoPlay) {
+            // 1. 如果有动作队列，优先执行动作
+            if (this.aiActionQueue.length > 0) {
+                this.aiTimer += dt
+                
+                // 使用 ARR (Auto Repeat Rate) 作为动作间隔
+                // 修正：使用 while 循环处理累积时间，避免丢帧导致速度变慢
+                // 修正：使用减法保留余数，确保时间精度
+                // 优化：为了让 AI 看起来更流畅，我们稍微加快一点频率 (ARR / 2)
+                // 这样每帧 (16ms) 至少能执行一次动作，有时两次
+                const actionDelay = Math.max(8, ARR / 2) 
+                
+                while (this.aiTimer >= actionDelay && this.aiActionQueue.length > 0) {
+                    this.aiTimer -= actionDelay
+                    const action = this.aiActionQueue.shift()
+                    this.executeAIAction(action)
+                }
+                return
+            }
+
+            // 2. 如果正在软降（动作队列执行完后的收尾）
             if (this.isAISoftDropping) {
                 // AI 软降模式：复用手动软降逻辑 (每帧下落一格)
                 // 这样速度与手动按住下键完全一致 (60FPS下约 60格/秒)
@@ -200,8 +221,16 @@ export class TetrisEngine {
                 return
             }
 
+            // 3. 思考下一组动作
             this.aiTimer += dt
-            if (this.aiTimer >= this.aiMoveDelay) {
+            
+            // 动态调整 AI 延迟：等级越高，延迟越低
+            // Level 1: 100ms, Level 15: ~16ms (1 frame)
+            // Formula: Max(16, 100 - (level - 1) * 6)
+            const currentLevel = this.scoring ? this.scoring.level : 1
+            const dynamicDelay = Math.max(16, 100 - (currentLevel - 1) * 6)
+            
+            if (this.aiTimer >= dynamicDelay) {
                 this.aiTimer = 0
                 this.performAIMove()
             }
@@ -245,7 +274,7 @@ export class TetrisEngine {
     performAIMove() {
         if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) return
 
-        const { bestRotation, bestX, shouldHold } = this.ai.getBestMove(
+        const { bestRotation, bestX, shouldHold, path } = this.ai.getBestMove(
             this.board,
             this.currentPiece,
             this.nextPiece,
@@ -254,49 +283,63 @@ export class TetrisEngine {
 
         if (shouldHold && this.canHold) {
             this.hold()
-            // After hold, we have a new piece. 
-            // We return immediately. The next update loop will trigger AI for the new piece.
-            // To make it seamless, we can set timer to delay so it doesn't look instant.
             this.aiTimer = 0 
             return
         }
 
-        // Apply Rotation
-        // We need to rotate from current rotation to bestRotation
-        // bestRotation is absolute (0, 1, 2, 3). current is absolute.
-        let rotationsNeeded = (bestRotation - this.currentPiece.rotation + 4) % 4
-        while (rotationsNeeded > 0) {
-            this.rotate(1)
-            rotationsNeeded--
-        }
-
-        // Apply Movement (X)
-        const dx = bestX - this.currentPiece.x
-        if (dx !== 0) {
-            // We can just set X if we trust the AI's collision check, 
-            // but to be safe and trigger effects/sounds, we could move step by step or just set it.
-            // Setting it directly is safer for "perfect" AI execution.
-            // However, we must ensure no collision on the path if we were simulating real movement.
-            // But here we just teleport to the target X for efficiency.
-            // Wait, if there are obstacles in the way (overhangs), teleporting might be cheating.
-            // But standard Tetris usually allows movement if path is clear.
-            // Our AI `getAllPossibleMoves` checks if it can exist at X, Y.
-            // It assumes we can move horizontally at Y=0 (spawn).
-            // So we should move at Y=currentY (which is usually top).
-            
-            this.currentPiece.x = bestX
-            // Re-validate to be sure (in case of race conditions or weird states)
-            if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
-                // If invalid, revert (AI made a mistake or state changed)
-                this.currentPiece.x -= dx 
-            } else {
-                this.updateGhost()
+        // 如果有路径，使用路径执行
+        if (path && path.length > 0) {
+            this.aiActionQueue = [...path]
+            // 如果路径最后没有软降到底，我们手动添加一个软降状态
+            // 但通常 BFS 路径只负责到达目标状态 (x, y, rotation)
+            // 到达后，我们开启软降让它锁定
+            this.aiActionQueue.push('SOFT_DROP_MODE')
+        } else {
+            // Fallback: 如果没有路径（比如 BFS 失败或超时），使用瞬移
+            // Apply Rotation
+            let rotationsNeeded = (bestRotation - this.currentPiece.rotation + 4) % 4
+            while (rotationsNeeded > 0) {
+                this.rotate(1)
+                rotationsNeeded--
             }
-        }
 
-        // Execute Drop
-        // this.hardDrop()
-        this.isAISoftDropping = true // 开启软降
+            // Apply Movement (X)
+            const dx = bestX - this.currentPiece.x
+            if (dx !== 0) {
+                this.currentPiece.x = bestX
+                if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
+                    this.currentPiece.x -= dx 
+                } else {
+                    this.updateGhost()
+                }
+            }
+            this.isAISoftDropping = true
+        }
+    }
+
+    executeAIAction(action) {
+        if (!this.currentPiece) return
+
+        switch (action) {
+            case 'L':
+                this.move(-1)
+                break
+            case 'R':
+                this.move(1)
+                break
+            case 'D':
+                this.drop(true) // Soft drop one step
+                break
+            case 'CW':
+                this.rotate(1)
+                break
+            case 'CCW':
+                this.rotate(-1) // Not used by BFS yet, but good to have
+                break
+            case 'SOFT_DROP_MODE':
+                this.isAISoftDropping = true
+                break
+        }
     }
 
     drop(isUserAction = false, forceLock = false) {
