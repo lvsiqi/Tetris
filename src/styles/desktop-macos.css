@@ -35,7 +35,7 @@
         padding: 20px;
         gap: 16px;
         position: relative;
-        overflow: hidden;
+        overflow: visible;
     }
 
     /* 移除科技风角标 */

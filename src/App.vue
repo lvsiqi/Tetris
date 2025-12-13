@@ -61,7 +61,7 @@
       <div class="btn-group">
         <button id="start-btn" @click="handleStartBtn">{{ startBtnText }}</button>
         <button id="rank-btn" @click="toggleLeaderboard">排行榜</button>
-        <button id="ai-btn" @click="toggleAI" :class="{ active: isAIEnabled }">AI 托管 (U)</button>
+        <button id="ai-btn" @click="toggleAI" :class="{ active: isAIEnabled }">AI 托管</button>
       </div>
     </div>
 

@@ -175,6 +175,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     
     // 重置主题锁定状态，确保新游戏开始时主题随分数变化
     isThemeLocked.value = false
+
+    // 重置 AI 状态
+    if (engine.isAutoPlay) {
+        engine.toggleAutoPlay(false)
+        isAIEnabled.value = false
+    }
     
     // 2. 同步引擎主题
     engine.setTheme(gameState.currentThemeName.value)
