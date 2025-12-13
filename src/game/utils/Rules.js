@@ -61,9 +61,9 @@ export class Rules {
         const frontOccupiedCount = (occupiedCorners[frontIndices[0]] ? 1 : 0) + (occupiedCorners[frontIndices[1]] ? 1 : 0)
 
         if (frontOccupiedCount === 2) {
-            return 't-spin'
-        } else {
             return 't-spin-mini'
+        } else {
+            return 't-spin'
         }
     }
 }

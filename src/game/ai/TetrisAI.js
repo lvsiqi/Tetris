@@ -18,6 +18,8 @@ export class TetrisAI {
             holes: -7.89,
             wells: -3.39,
             bumpiness: -0.18,
+            tSpin: 4.0,
+            tSpinMini: 1.0,
             ...weights
         }
         
@@ -69,7 +71,7 @@ export class TetrisAI {
         // First pass: Evaluate all current moves (1-step)
         let rankedMoves = []
         for (const move of currentMoves) {
-            const score = this.evaluateMove(grid, move)
+            const score = this.evaluateMove(grid, move, currentPiece.type)
             rankedMoves.push({ move, score, shouldHold: false })
         }
 
@@ -85,10 +87,16 @@ export class TetrisAI {
         }
 
         if (pieceToPlay) {
+            // Ensure pieceToPlay starts at spawn position for BFS
+            // Clone it to avoid modifying the original holdPiece state
+            const simPiece = pieceToPlay.clone()
+            simPiece.x = Math.floor((COLS - simPiece.matrix[0].length) / 2)
+            simPiece.y = 0
+            
             // Use BFS for hold piece too
-            const holdMoves = this.getReachableMoves(grid, pieceToPlay)
+            const holdMoves = this.getReachableMoves(grid, simPiece)
             for (const move of holdMoves) {
-                const score = this.evaluateMove(grid, move)
+                const score = this.evaluateMove(grid, move, pieceToPlay.type)
                 rankedMoves.push({ move, score, shouldHold: true })
             }
         }
@@ -113,13 +121,13 @@ export class TetrisAI {
                 const nextGrid = this._allocateGrid()
                 this.simulateMove(grid, move, nextGrid)
                 
-                // For lookahead, use the FAST method (Drop from Top)
-                // We don't need complex spins for the future prediction, just surface quality.
-                const nextMoves = this.getLandingSpotsFast(nextGrid, actualNextPiece)
+                // For lookahead, use BFS but don't collect paths for performance
+                // This ensures we find spins/tucks for the second piece too
+                const nextMoves = this.getReachableMoves(nextGrid, actualNextPiece, false)
                 
                 let maxNextScore = -Infinity
                 for (const nextMove of nextMoves) {
-                    const nextScore = this.evaluateMove(nextGrid, nextMove)
+                    const nextScore = this.evaluateMove(nextGrid, nextMove, actualNextPiece.type)
                     if (nextScore > maxNextScore) {
                         maxNextScore = nextScore
                     }
@@ -165,10 +173,6 @@ export class TetrisAI {
         if (!bestMove.shouldHold) {
              // Use the path already calculated by getReachableMoves
              path = bestMove.path
-             // If for some reason path is missing (shouldn't happen with BFS), fallback to findPath
-             if (!path || path.length === 0) {
-                 path = this.findPath(grid, currentPiece, bestMove)
-             }
         }
 
         return {
@@ -182,204 +186,14 @@ export class TetrisAI {
     }
 
     /**
-     * BFS Pathfinding to generate action sequence
-     * Optimized with A* heuristic and Direct Path check
-     * @param {Array<Array<number>>} grid 
-     * @param {Piece} startPiece 
-     * @param {Object} targetState {x, y, rotation}
-     * @returns {Array<string>} Array of actions: 'L', 'R', 'D', 'CW', 'CCW'
-     */
-    findPath(grid, startPiece, targetState) {
-        // 1. Try Direct Path first (Optimization for natural movement)
-        // Only use direct path if it's a simple "Rotate -> Move -> Drop" sequence
-        // This covers 90% of cases and is very fast.
-        const directPath = this._getDirectPath(grid, startPiece, targetState)
-        if (directPath) return directPath
-
-        // 2. Fallback to A* Search
-        // Priority Queue for A*: { x, y, rotation, path, cost, heuristic }
-        const queue = []
-        const visited = new Set()
-        
-        const startNode = {
-            x: startPiece.x,
-            y: startPiece.y,
-            rotation: startPiece.rotation,
-            matrix: startPiece.matrix, 
-            path: [],
-            cost: 0,
-            h: this._heuristic(startPiece, targetState)
-        }
-        
-        queue.push(startNode)
-        visited.add(`${startNode.x},${startNode.y},${startNode.rotation}`)
-        
-        let iterations = 0
-        const MAX_ITERATIONS = 5000 // Reduced slightly to ensure performance, but improved search logic
-
-        while (queue.length > 0 && iterations < MAX_ITERATIONS) {
-            iterations++
-            
-            // Find node with lowest f = cost + h
-            // Optimization: If queue is large, this linear scan is slow. 
-            // But for Tetris pathfinding, queue usually stays manageable.
-            let minIndex = 0
-            let minF = queue[0].cost + queue[0].h
-            
-            for(let i=1; i<queue.length; i++) {
-                const f = queue[i].cost + queue[i].h
-                if (f < minF) {
-                    minF = f
-                    minIndex = i
-                }
-            }
-            
-            const current = queue.splice(minIndex, 1)[0]
-            
-            // Check if reached target
-            if (current.x === targetState.x && 
-                current.y === targetState.y && 
-                current.rotation === targetState.rotation) {
-                return current.path
-            }
-            
-            // Explore neighbors
-            // Added CCW for spins
-            const moves = [
-                { action: 'D', dx: 0, dy: 1, dr: 0, cost: 1.0 }, // Drop is cheap
-                { action: 'L', dx: -1, dy: 0, dr: 0, cost: 1.2 }, // Move is slightly more
-                { action: 'R', dx: 1, dy: 0, dr: 0, cost: 1.2 },
-                { action: 'CW', dx: 0, dy: 0, dr: 1, cost: 1.5 }, // Rotation is expensive
-                { action: 'CCW', dx: 0, dy: 0, dr: -1, cost: 1.5 }
-            ]
-            
-            for (const move of moves) {
-                const nextRotation = (current.rotation + move.dr + 4) % 4
-                let nextX = current.x + move.dx
-                let nextY = current.y + move.dy
-                let nextMatrix = current.matrix
-                
-                // Check validity
-                if (move.dr !== 0) { // Rotation (CW or CCW)
-                    nextMatrix = current.matrix.map(row => [...row])
-                    this.rotateMatrix(nextMatrix, move.dr) // Pass direction
-                    
-                    const kicks = Rules.getKicks(startPiece.type, current.rotation, nextRotation)
-                    let kicked = false
-                    
-                    for (const [kdx, kdy] of kicks) {
-                        if (!CollisionDetector.check(grid, nextMatrix, current.x + kdx, current.y + kdy)) {
-                            nextX = current.x + kdx
-                            nextY = current.y + kdy
-                            kicked = true
-                            break
-                        }
-                    }
-                    
-                    if (!kicked) continue 
-                } else {
-                    // Movement (L, R, D)
-                    if (CollisionDetector.check(grid, current.matrix, nextX, nextY)) {
-                        continue 
-                    }
-                }
-                
-                const stateKey = `${nextX},${nextY},${nextRotation}`
-                if (!visited.has(stateKey)) {
-                    visited.add(stateKey)
-                    
-                    queue.push({
-                        x: nextX,
-                        y: nextY,
-                        rotation: nextRotation,
-                        matrix: nextMatrix,
-                        path: [...current.path, move.action],
-                        cost: current.cost + move.cost,
-                        h: this._heuristic({x: nextX, y: nextY}, targetState)
-                    })
-                }
-            }
-        }
-        
-        return [] // No path found
-    }
-
-    _heuristic(node, target) {
-        // Manhattan distance
-        return Math.abs(node.x - target.x) + Math.abs(node.y - target.y)
-    }
-
-    /**
-     * Checks if a direct path (Rotate -> Move -> Drop) is possible
-     * This mimics natural human movement: align horizontally in air, then drop.
-     */
-    _getDirectPath(grid, startPiece, targetState) {
-        // If target requires a spin (rotation at bottom) or slide (move at bottom),
-        // Direct Path will likely fail or be suboptimal.
-        // We only use this for simple "Open Air" moves.
-        
-        // Heuristic: If target Y is deep but we are high, and there are blocks in the way of a direct drop...
-        // Actually, the logic below checks collision.
-        
-        const path = []
-        
-        // 1. Simulate Rotation first
-        let currentRotation = startPiece.rotation
-        let currentMatrix = startPiece.matrix.map(row => [...row]) 
-        
-        const rotationsNeeded = (targetState.rotation - startPiece.rotation + 4) % 4
-        // If rotations are needed, we only try simple in-place rotation.
-        // If kicks are needed, we assume it's a complex move -> use A*
-        for(let i=0; i<rotationsNeeded; i++) {
-            const nextRotation = (currentRotation + 1) % 4
-            const nextMatrix = currentMatrix.map(row => [...row])
-            this.rotateMatrix(nextMatrix, 1)
-            
-            if (CollisionDetector.check(grid, nextMatrix, startPiece.x, startPiece.y)) {
-                return null 
-            }
-            
-            currentRotation = nextRotation
-            currentMatrix = nextMatrix
-            path.push('CW')
-        }
-        
-        // 2. Simulate Horizontal Move
-        let currentX = startPiece.x
-        const dx = targetState.x - startPiece.x
-        const stepX = dx > 0 ? 1 : -1
-        const stepsX = Math.abs(dx)
-        
-        for(let i=0; i<stepsX; i++) {
-            if (CollisionDetector.check(grid, currentMatrix, currentX + stepX, startPiece.y)) {
-                return null 
-            }
-            currentX += stepX
-            path.push(stepX > 0 ? 'R' : 'L')
-        }
-        
-        // 3. Simulate Drop
-        // Check if we can drop from (currentX, startPiece.y) to targetState.y
-        let currentY = startPiece.y
-        while (currentY < targetState.y) {
-            currentY++
-            if (CollisionDetector.check(grid, currentMatrix, currentX, currentY)) {
-                return null 
-            }
-        }
-        
-        return path
-    }
-
-    /**
      * Generates all possible final positions (rotation, x, y) for a piece
      * Uses BFS to find ALL reachable states, including those requiring spins/tucks.
      */
-    getReachableMoves(grid, piece) {
+    getReachableMoves(grid, piece, collectPath = true) {
         const visited = new Set()
         const landingSpots = [] 
         
-        // Queue: { x, y, rotation, matrix, path }
+        // Queue: { x, y, rotation, matrix, path, lastAction }
         const queue = []
         
         const startNode = {
@@ -387,7 +201,8 @@ export class TetrisAI {
             y: piece.y,
             rotation: piece.rotation,
             matrix: piece.matrix,
-            path: []
+            path: [],
+            lastAction: null
         }
         
         queue.push(startNode)
@@ -403,17 +218,19 @@ export class TetrisAI {
                     y: current.y,
                     rotation: current.rotation,
                     matrix: current.matrix,
-                    path: current.path
+                    path: current.path,
+                    lastAction: current.lastAction
                 })
             }
             
-            // Explore neighbors (L, R, D, CW, CCW)
+            // Explore neighbors (CW, CCW, D, L, R)
+            // Optimization: Try rotations first to prioritize spin paths in case of same-depth collision
             const moves = [
+                { action: 'CW', dx: 0, dy: 0, dr: 1 },
+                { action: 'CCW', dx: 0, dy: 0, dr: -1 },
                 { action: 'D', dx: 0, dy: 1, dr: 0 },
                 { action: 'L', dx: -1, dy: 0, dr: 0 },
-                { action: 'R', dx: 1, dy: 0, dr: 0 },
-                { action: 'CW', dx: 0, dy: 0, dr: 1 },
-                { action: 'CCW', dx: 0, dy: 0, dr: -1 }
+                { action: 'R', dx: 1, dy: 0, dr: 0 }
             ]
             
             for (const move of moves) {
@@ -455,7 +272,8 @@ export class TetrisAI {
                         y: nextY,
                         rotation: nextRotation,
                         matrix: nextMatrix,
-                        path: [...current.path, move.action]
+                        path: collectPath ? [...current.path, move.action] : [],
+                        lastAction: move.action
                     })
                 }
             }
@@ -465,83 +283,9 @@ export class TetrisAI {
     }
 
     /**
-     * Fast "Drop from Top" move generator for Lookahead
-     * Ignores spins/tucks, assumes direct drop.
-     */
-    getLandingSpotsFast(grid, piece) {
-        const moves = []
-        const originalRotation = piece.rotation
-        
-        // Iterate through all 4 rotations
-        for (let r = 0; r < 4; r++) {
-            // Create a temp piece with this rotation
-            // We need to simulate the rotation logic properly or just set the matrix
-            // Since Piece.js handles rotation by matrix manipulation, we can just rotate the matrix
-            // But Piece.js doesn't expose a simple "getRotatedMatrix" without modifying the piece.
-            // So we clone the piece.
-            const tempPiece = piece.clone()
-            for (let i = 0; i < r; i++) {
-                // Rotate 90 degrees clockwise
-                this.rotatePiece(tempPiece)
-            }
-            
-            // For this rotation, find valid X range
-            // We iterate all columns. If the piece fits at (x, startY), we drop it.
-            // Optimization: Determine min/max X based on piece width
-            
-            // Simple approach: Try all X from -2 to COLS
-            for (let x = -2; x < COLS; x++) {
-                tempPiece.x = x
-                tempPiece.y = 0 // Start from top (or actual spawn Y if needed, but 0 is safe for checking validity)
-                
-                // 1. Check if valid at spawn/top
-                // Note: In real game, piece spawns at specific Y. 
-                // But for AI, we just want to know if it can exist at this X and drop down.
-                // We assume if it fits at the top-most valid Y, it can drop.
-                
-                // Find the highest valid Y for this X (simulating drop)
-                // Actually, we should start from the top and see where it lands.
-                // If it collides immediately at the very top (spawn zone), it might be invalid.
-                
-                // Let's find the hard drop position
-                let y = -1
-                // Start checking from y=0 down to ROWS
-                // Optimization: Binary search or just loop
-                // But we need to know if it's valid at the START. 
-                // If the column is full to the top, we can't place it.
-                
-                if (CollisionDetector.check(grid, tempPiece.matrix, x, 0)) {
-                    // If it collides at the very top, try slightly lower or higher?
-                    // Usually if it collides at 0, it's game over or invalid move.
-                    continue
-                }
-
-                // Find landing Y
-                let landingY = 0
-                while (!CollisionDetector.check(grid, tempPiece.matrix, x, landingY + 1)) {
-                    landingY++
-                }
-                
-                moves.push({
-                    rotation: tempPiece.rotation,
-                    x: x,
-                    y: landingY,
-                    matrix: tempPiece.matrix
-                })
-            }
-        }
-        return moves
-    }
-
-    /**
      * Helper to rotate piece matrix (90 deg clockwise)
      * Simplified version of what's in Piece.js or TetrisEngine
      */
-    rotatePiece(piece) {
-        this.rotateMatrix(piece.matrix)
-        piece.rotation = (piece.rotation + 1) % 4
-    }
-
     rotateMatrix(matrix, dir = 1) {
         const N = matrix.length
         if (dir === 1) {
@@ -570,7 +314,7 @@ export class TetrisAI {
     /**
      * Evaluates a specific move
      */
-    evaluateMove(grid, move) {
+    evaluateMove(grid, move, pieceType) {
         // Use a temp grid from pool
         const tempGrid = this._allocateGrid()
         const simulation = this.simulateMove(grid, move, tempGrid)
@@ -581,12 +325,69 @@ export class TetrisAI {
             return -Infinity
         }
 
-        const score = this.evaluateGrid(simulation.grid, simulation)
+        let score = this.evaluateGrid(simulation.grid, simulation)
         
+        // T-Spin Bonus
+        if (pieceType === 6) { // T-Piece
+            const spinType = this._checkTSpin(grid, move)
+            if (spinType === 't-spin') {
+                score += this.weights.tSpin
+            } else if (spinType === 't-spin-mini') {
+                score += this.weights.tSpinMini
+            }
+        }
+
         // Release grid back to pool
         this._releaseGrid(tempGrid)
         
         return score
+    }
+
+    _checkTSpin(grid, move) {
+        const { x, y, rotation, path, lastAction } = move
+        
+        // Use lastAction if available (for lookahead where path is empty), otherwise check path
+        let action = lastAction
+        if (!action && path && path.length > 0) {
+            action = path[path.length - 1]
+        }
+        
+        if (action !== 'CW' && action !== 'CCW') return false
+
+        // T-Piece corners relative to (x, y)
+        const corners = [
+            {x: 0, y: 0}, {x: 2, y: 0},
+            {x: 0, y: 2}, {x: 2, y: 2}
+        ]
+        
+        let occupied = 0
+        const occupiedCorners = []
+        
+        corners.forEach((c, index) => {
+            const bx = x + c.x
+            const by = y + c.y
+            // Check boundaries and blocks
+            if (bx < 0 || bx >= COLS || by >= ROWS || (by >= 0 && grid[by][bx] !== 0)) {
+                occupied++
+                occupiedCorners[index] = true
+            } else {
+                occupiedCorners[index] = false
+            }
+        })
+        
+        if (occupied < 3) return false
+        
+        // Determine if Mini or Full
+        // Simplified: Front corners check
+        const frontCornersMap = {
+            0: [0, 1], 1: [1, 3], 2: [3, 2], 3: [2, 0]
+        }
+        const frontIndices = frontCornersMap[rotation]
+        const frontOccupied = (occupiedCorners[frontIndices[0]] ? 1 : 0) + (occupiedCorners[frontIndices[1]] ? 1 : 0)
+        
+        // If front corners are occupied, it's usually a Mini T-Spin (or impossible move)
+        // If front corners are open (meaning back corners are occupied), it's a Full T-Spin
+        return frontOccupied === 2 ? 't-spin-mini' : 't-spin'
     }
 
     /**
