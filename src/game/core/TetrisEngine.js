@@ -7,7 +7,7 @@ import {
 } from '../config/constants'
 import { 
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, MAX_SPEED_LEVEL,
-    BOMB_PROBABILITY, MAX_FRAME_TIME, SOFT_DROP_THRESHOLD
+    BOMB_PROBABILITY, MAX_FRAME_TIME, SOFT_DROP_THRESHOLD, ARR
 } from '../config/config'
 import { getRenderColor } from '../utils/BlockBehavior'
 import { ScoringSystem } from '../systems/ScoringSystem'
@@ -184,13 +184,9 @@ export class TetrisEngine {
         // AI Auto Play Logic
         if (this.isAutoPlay) {
             if (this.isAISoftDropping) {
-                // AI 软降模式：快速下落
-                this.dropCounter += dt
-                // 设定软降速度 (30ms 约等于 33FPS，提供流畅的快速下落感)
-                if (this.dropCounter > 30) { 
-                    this.drop()
-                    this.dropCounter = 0
-                }
+                // AI 软降模式：复用手动软降逻辑 (每帧下落一格)
+                // 这样速度与手动按住下键完全一致 (60FPS下约 60格/秒)
+                this.drop(true) 
                 
                 // 修复：必须处理锁定逻辑，否则方块触底后会卡住
                 if (this.isLanded()) {
