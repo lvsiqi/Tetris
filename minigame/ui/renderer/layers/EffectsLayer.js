@@ -289,7 +289,18 @@ export class EffectsLayer {
      */
     _renderParticles(particleSystem) {
         if (!particleSystem) return
-        particleSystem.draw(this.ctx)
+
+        const { ctx, cellSize } = this
+
+        // 粒子系统使用固定的 BLOCK_SIZE (30px)
+        // 需要缩放到实际的 cellSize
+        const BLOCK_SIZE = 30  // 与 constants.js 中的值保持一致
+        const scale = cellSize / BLOCK_SIZE
+
+        ctx.save()
+        ctx.scale(scale, scale)
+        particleSystem.draw(ctx)
+        ctx.restore()
     }
 
     /**

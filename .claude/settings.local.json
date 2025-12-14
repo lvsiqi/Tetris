@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la /d/devlopData/Tetris/minigame/*.json)",
+      "Bash(cat /d/devlopData/Tetris/minigame/game.json)",
+      "Bash(cat /d/devlopData/Tetris/minigame/project.config.json)",
+      "Bash(cat /d/devlopData/Tetris/minigame/project.private.config.json)",
+      "Bash(wc -l /d/devlopData/Tetris/minigame/game/systems/*.js /d/devlopData/Tetris/minigame/ui/renderer/*.js /d/devlopData/Tetris/minigame/ui/renderer/layers/*.js)",
+      "Bash(cat /d/devlopData/Tetris/minigame/PROGRESS.md)",
+      "Bash(cat /d/devlopData/Tetris/README.md)",
+      "Bash(wc -l /d/devlopData/Tetris/minigame/**/*.js)"
+    ]
+  }
+}

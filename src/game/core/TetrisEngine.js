@@ -100,32 +100,39 @@ export class TetrisEngine {
         this.resetBoard()
         this.particleSystem.clear()
         this.scoring.reset()
-        
-        this.dropInterval = DEFAULT_DROP_INTERVAL
+
+        // Fix: Use the speed from the scoring system (which uses LEVEL_SPEEDS)
+        // instead of the hardcoded DEFAULT_DROP_INTERVAL
+        this.dropInterval = this.scoring.getDropInterval()
         this.state = GAME_STATES.PLAYING
-        
+
         this.holdPiece = null
         this.canHold = true
         this.holdDirty = true
         this.renderer.drawHoldPiece(null)
-        
-        this.randomizer = new Randomizer() 
-        this.callbacks.onScore({ 
-            score: 0, lines: 0, level: 1, combo: 0, 
-            theme: this.renderer.currentTheme 
+
+        this.randomizer = new Randomizer()
+        this.callbacks.onScore({
+            score: 0, lines: 0, level: 1, combo: 0,
+            theme: this.renderer.currentTheme
         })
-        
+
         this.currentPiece = this.nextPiece || this.createPiece()
         this.nextPiece = this.createPiece()
         this.nextDirty = true
-        
-        this.updateGhost() 
+
+        this.updateGhost()
         this.renderer.drawNextPiece(this.nextPiece)
-        
+
         this.lastTime = performance.now()
         this.accumulator = 0
         this.dropCounter = 0
-        
+
+        // 重置 AI 状态
+        this.aiTimer = 0
+        this.isAISoftDropping = false
+        this.aiActionQueue = []
+
         this.update(this.lastTime)
     }
 
@@ -139,6 +146,8 @@ export class TetrisEngine {
             this.state = GAME_STATES.PLAYING
             this.sound.resume()
             this.lastTime = performance.now()
+            // 重置 AI Timer，避免暂停期间的累积时间导致瞬间决策
+            this.aiTimer = 0
             this.update(this.lastTime)
             return false
         }
@@ -184,64 +193,64 @@ export class TetrisEngine {
     updateLogic(dt) {
         // AI Auto Play Logic
         if (this.isAutoPlay) {
+            const currentLevel = this.scoring ? this.scoring.level : 1
+
             // 1. 如果有动作队列，优先执行动作
             if (this.aiActionQueue.length > 0) {
                 this.aiTimer += dt
-                
-                // 使用 ARR (Auto Repeat Rate) 作为动作间隔
-                // 修正：使用 while 循环处理累积时间，避免丢帧导致速度变慢
-                // 修正：使用减法保留余数，确保时间精度
-                // 优化：为了让 AI 看起来更流畅，我们稍微加快一点频率 (ARR / 2)
-                // 这样每帧 (16ms) 至少能执行一次动作，有时两次
-                const actionDelay = Math.max(8, ARR / 2) 
-                
+
+                // 动态动作间隔：高等级下 AI 动作更快
+                // Level 1: 25ms, Level 10: 15ms, Level 17+: 8ms
+                const actionDelay = Math.max(8, ARR - currentLevel)
+
                 while (this.aiTimer >= actionDelay && this.aiActionQueue.length > 0) {
                     this.aiTimer -= actionDelay
                     const action = this.aiActionQueue.shift()
                     this.executeAIAction(action)
                 }
-                return
+                // 不 return，允许重力影响（解决高速模式下的悬浮问题）
             }
-
             // 2. 如果正在软降（动作队列执行完后的收尾）
-            if (this.isAISoftDropping) {
-                // AI 软降模式：复用手动软降逻辑 (每帧下落一格)
-                // 这样速度与手动按住下键完全一致 (60FPS下约 60格/秒)
-                this.drop(true) 
-                
-                // 修复：必须处理锁定逻辑，否则方块触底后会卡住
+            else if (this.isAISoftDropping) {
+                // AI 软降模式：复用手动软降逻辑
+                this.drop(true)
+
+                // 软降阶段处理锁定逻辑，避免与重力重复
                 if (this.isLanded()) {
                     this.lockDelayCounter += dt
                     if (this.lockDelayCounter > LOCK_DELAY_MS) {
-                        this.drop(false, true) // 强制锁定
+                        this.drop(false, true)
                     }
                 } else {
                     this.lockDelayCounter = 0
                 }
-                return
+                return // 🔑 关键：软降阶段禁用重力，避免重复下落
             }
-
             // 3. 思考下一组动作
-            this.aiTimer += dt
-            
-            // 动态调整 AI 延迟：等级越高，延迟越低
-            // Level 1: 100ms, Level 15: ~16ms (1 frame)
-            // Formula: Max(16, 100 - (level - 1) * 6)
-            const currentLevel = this.scoring ? this.scoring.level : 1
-            const dynamicDelay = Math.max(16, 100 - (currentLevel - 1) * 6)
-            
-            if (this.aiTimer >= dynamicDelay) {
-                this.aiTimer = 0
-                this.performAIMove()
+            else {
+                this.aiTimer += dt
+
+                // 动态调整 AI 思考延迟：等级越高，延迟越低
+                // Level 1: 100ms, Level 13+: 0ms (即时反应)
+                const dynamicDelay = Math.max(0, 100 - (currentLevel - 1) * 8)
+
+                if (this.aiTimer >= dynamicDelay) {
+                    this.aiTimer = 0
+                    this.performAIMove()
+                }
+                // 不 return，允许方块在思考时受重力影响
             }
-            return // Skip normal gravity when AI is playing
         }
 
+        // 自然重力（AI 和人类模式都执行，除了 AI 软降期间）
         this.dropCounter += dt
-        if (this.dropCounter > this.dropInterval) {
+        while (this.dropCounter > this.dropInterval) {
+            this.dropCounter -= this.dropInterval
             this.drop()
+            if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) break
         }
 
+        // 锁定逻辑
         if (this.isLanded()) {
             this.lockDelayCounter += dt
             if (this.lockDelayCounter > LOCK_DELAY_MS) {
@@ -265,10 +274,8 @@ export class TetrisEngine {
     toggleAutoPlay(enable) {
         this.isAutoPlay = enable !== undefined ? enable : !this.isAutoPlay
         this.aiTimer = 0
-        if (this.isAutoPlay && this.state === GAME_STATES.PLAYING) {
-            // If turned on during play, ensure we don't wait too long
-            this.aiTimer = this.aiMoveDelay
-        }
+        this.isAISoftDropping = false
+        this.aiActionQueue = []
     }
 
     performAIMove() {
@@ -358,7 +365,9 @@ export class TetrisEngine {
     }
     
     handleFalling(isUserAction) {
-        this.dropCounter = 0
+        if (isUserAction) {
+            this.dropCounter = 0
+        }
         this.lastMoveWasRotate = false 
         
         if (this.currentPiece) {
@@ -429,6 +438,7 @@ export class TetrisEngine {
         this.lastMoveWasRotate = false
         this.lockDelayCounter = 0 
         this.isAISoftDropping = false // 重置 AI 软降状态
+        this.aiActionQueue = [] // 清空 AI 动作队列，防止对新方块执行旧指令
         
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
             this.gameOver()
@@ -494,9 +504,14 @@ export class TetrisEngine {
 
     hold() {
         if (!this.canHold || this.state !== GAME_STATES.PLAYING || !this.currentPiece) return
-        
+
         this.sound.move()
-        
+
+        // 清空 AI 状态（对两个分支都适用）
+        this.aiTimer = 0
+        this.isAISoftDropping = false
+        this.aiActionQueue = []
+
         if (this.holdPiece === null) {
             this.holdPiece = this.currentPiece.clone()
             this.spawnNextPiece()
@@ -504,19 +519,19 @@ export class TetrisEngine {
             const temp = this.currentPiece.clone()
             this.currentPiece = this.holdPiece
             this.holdPiece = temp
-            
+
             this.currentPiece.x = Math.floor((COLS - this.currentPiece.matrix[0].length) / 2)
             this.currentPiece.y = 0
             this.currentPiece.rotation = 0
             this.currentPiece.lockResetCount = 0
             this.currentPiece.lowestY = 0
-            
+
             this.updateGhost()
             this.dropCounter = 0
             this.wasLanded = false // 重置落地状态
         }
-        
-        this.holdDirty = true 
+
+        this.holdDirty = true
         this.canHold = false
     }
 
@@ -605,7 +620,6 @@ export class TetrisEngine {
                 this.wasLanded = this.isLanded()
                 return
             }
-            kickIndex++
             kickIndex++
         }
     }

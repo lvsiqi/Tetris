@@ -23,8 +23,9 @@ vue-tetris-h5/
 │   │   ├── useGameState.js   # 状态管理
 │   │   └── ...
 │   ├── game/           # 游戏核心引擎 (独立于 Vue)
-│   │   ├── config/     # 配置文件 (常量、参数)
+│   │   ├── config/     # 配置文件 (常量、参数、AI配置)
 │   │   ├── core/       # 核心类 (Engine, Input)
+│   │   ├── ai/         # AI 智能体 (TetrisAI)
 │   │   ├── input/      # 输入适配器 (Keyboard, Touch, Gamepad)
 │   │   ├── models/     # 数据模型 (Piece, Arena)
 │   │   ├── systems/    # 子系统 (Renderer, Sound, Particles, Scoring, Bomb)
@@ -116,8 +117,13 @@ vue-tetris-h5/
 
 本项目内置了高性能的 AI 自动对战/演示系统，可接管玩家操作。
 
-*   **核心算法**: 基于 Dellacherie 启发式算法 (`TetrisAI.js`)，结合 2 步前瞻 (Lookahead) 搜索最佳落点。
-*   **评估指标**: 综合考虑高度、孔洞数、行变换数、井深等特征，智能决策最优摆放位置。
+*   **核心算法**: 基于 Dellacherie / El-Tetris 启发式算法 (`TetrisAI.js`)。
+*   **路径搜索**: 采用 **BFS (广度优先搜索)** 计算所有可达位置，支持复杂的旋转钻入 (Spin/Tuck) 操作。
+*   **前瞻机制**: 结合 **Beam Search** 进行 2 步前瞻 (Lookahead)，评估当前方块和下一方块的最佳组合。
+*   **配置化**:
+    *   权重配置独立于 `src/game/config/aiConfig.js`。
+    *   支持 **T-Spin** 和 **T-Spin Mini** 的识别与加分。
+    *   预留 **All-Spin** (Immobile Spin) 接口，可扩展支持任意方块的特殊旋转玩法。
 *   **拟人化表现**:
     *   **软降模拟**: AI 操作时复用手动软降逻辑，视觉速度与手动游玩完全一致，避免生硬的瞬移感。
     *   **操作可视化**: 自动演示移动路径，适合新手学习策略。

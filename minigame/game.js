@@ -207,6 +207,9 @@ class Game {
             case 'rotateLeft':
                 this.engine.rotate(-1)
                 break
+            case 'hold':
+                this.engine.hold()
+                break
             case 'pause':
             case 'gameArea': // 点击游戏区域也触发暂停
                 this.togglePause()
