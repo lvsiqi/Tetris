@@ -9,8 +9,11 @@ export const DEFAULT_AI_WEIGHTS = {
     columnTransitions: -9.3,
     holes: -7.89,
     wells: -3.39,
-    bumpiness: -0.18,
     tSpin: 4.0,
     tSpinMini: 1.0,
-    allSpin: 0.0
+    allSpin: 0.0,
+    //炸弹系统相关
+    bumpiness: -0.5, // 平整度敏感度
+    bombImprovementMultiplier: 2.0,  // 炸弹改善值的放大系数
+    sealedHoleMultiplier: 3.0  // 炸开封闭空洞的奖励倍数
 }
