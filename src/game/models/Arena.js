@@ -1,4 +1,5 @@
 import { COLS, ROWS, BLOCK_TYPES } from '../config/constants'
+import { BOMB_EXPLOSION_RADIUS } from '../config/config'
 
 export class Arena {
     constructor(w = COLS, h = ROWS) {
@@ -105,15 +106,15 @@ export class Arena {
         const explodedCells = [] // 记录被炸掉的格子 {x, y, color}
 
         bombs.forEach(b => {
-            for (let dy = -1; dy <= 1; dy++) {
-                for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -BOMB_EXPLOSION_RADIUS; dy <= BOMB_EXPLOSION_RADIUS; dy++) {
+                for (let dx = -BOMB_EXPLOSION_RADIUS; dx <= BOMB_EXPLOSION_RADIUS; dx++) {
                     const ny = b.y + dy
                     const nx = b.x + dx
                     if (ny >= 0 && ny < this.height && nx >= 0 && nx < this.width) {
                         if (this.matrix[ny][nx] !== 0) {
                             explodedCells.push({
-                                x: nx, 
-                                y: ny, 
+                                x: nx,
+                                y: ny,
                                 value: this.matrix[ny][nx]
                             })
                             this.matrix[ny][nx] = 0

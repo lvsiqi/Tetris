@@ -1,4 +1,5 @@
 import { BLOCK_SIZE, COLORS, COLS, ROWS } from '../config/constants'
+import { MAX_ACTIVE_PARTICLES, EXPLOSION_PARTICLE_COUNT } from '../config/config'
 import { getRenderColor } from '../utils/BlockBehavior'
 import { drawClassicLock } from '../themes/classic'
 
@@ -33,15 +34,13 @@ export class ParticleSystem {
         this.particles = []
         this.shockwaves = []
         this.lockEffects = []
-        
-        this.MAX_ACTIVE_PARTICLES = 600 // 限制最大活跃粒子数
 
         // 粒子对象池
-        // 修复：池大小应与最大活跃粒子数一致，避免频繁创建销毁
+        // 池大小与最大活跃粒子数一致，避免频繁创建销毁
         this.particlePool = new ParticlePool(() => ({
             x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '#fff', size: 0, active: false
-        }), this.MAX_ACTIVE_PARTICLES)
-        
+        }), MAX_ACTIVE_PARTICLES)
+
         this.currentLockStrategy = drawClassicLock
     }
     
@@ -52,7 +51,7 @@ export class ParticleSystem {
     }
     
     addParticle(p) {
-        if (this.particles.length >= this.MAX_ACTIVE_PARTICLES) {
+        if (this.particles.length >= MAX_ACTIVE_PARTICLES) {
             // 移除最旧的粒子以腾出空间
             const oldP = this.particles.shift()
             if (oldP) {
@@ -71,7 +70,7 @@ export class ParticleSystem {
 
     createBlockExplosion(x, y, color) {
         // 炸弹爆炸：更剧烈，四散飞溅
-        for (let i = 0; i < 30; i++) {
+        for (let i = 0; i < EXPLOSION_PARTICLE_COUNT; i++) {
             const p = this.particlePool.get()
             const speed = Math.random() * 15 + 5
             const angle = Math.random() * Math.PI * 2

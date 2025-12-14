@@ -5,9 +5,10 @@ import { HapticManager } from '../systems/HapticManager'
 import { 
     COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
 } from '../config/constants'
-import { 
+import {
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, MAX_SPEED_LEVEL,
-    BOMB_PROBABILITY, MAX_FRAME_TIME, SOFT_DROP_THRESHOLD, ARR
+    BOMB_PROBABILITY, MAX_FRAME_TIME, SOFT_DROP_THRESHOLD, ARR,
+    MIN_AI_ACTION_DELAY, AI_THINK_DELAY_BASE, AI_THINK_DELAY_DECREASE
 } from '../config/config'
 import { getRenderColor } from '../utils/BlockBehavior'
 import { ScoringSystem } from '../systems/ScoringSystem'
@@ -201,7 +202,7 @@ export class TetrisEngine {
 
                 // 动态动作间隔：高等级下 AI 动作更快
                 // Level 1: 25ms, Level 10: 15ms, Level 17+: 8ms
-                const actionDelay = Math.max(8, ARR - currentLevel)
+                const actionDelay = Math.max(MIN_AI_ACTION_DELAY, ARR - currentLevel)
 
                 while (this.aiTimer >= actionDelay && this.aiActionQueue.length > 0) {
                     this.aiTimer -= actionDelay
@@ -232,7 +233,7 @@ export class TetrisEngine {
 
                 // 动态调整 AI 思考延迟：等级越高，延迟越低
                 // Level 1: 100ms, Level 13+: 0ms (即时反应)
-                const dynamicDelay = Math.max(0, 100 - (currentLevel - 1) * 8)
+                const dynamicDelay = Math.max(0, AI_THINK_DELAY_BASE - (currentLevel - 1) * AI_THINK_DELAY_DECREASE)
 
                 if (this.aiTimer >= dynamicDelay) {
                     this.aiTimer = 0
@@ -341,7 +342,10 @@ export class TetrisEngine {
                 this.rotate(1)
                 break
             case 'CCW':
-                this.rotate(-1) // Not used by BFS yet, but good to have
+                this.rotate(-1)
+                break
+            case '180':
+                this.rotate(2) // 180 度旋转
                 break
             case 'SOFT_DROP_MODE':
                 this.isAISoftDropping = true

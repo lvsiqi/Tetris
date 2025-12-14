@@ -216,11 +216,12 @@ export class TetrisAI {
                 })
             }
             
-            // Explore neighbors (CW, CCW, D, L, R)
+            // Explore neighbors (CW, CCW, 180, D, L, R)
             // Optimization: Try rotations first to prioritize spin paths in case of same-depth collision
             const moves = [
                 { action: 'CW', dx: 0, dy: 0, dr: 1 },
                 { action: 'CCW', dx: 0, dy: 0, dr: -1 },
+                { action: '180', dx: 0, dy: 0, dr: 2 },
                 { action: 'D', dx: 0, dy: 1, dr: 0 },
                 { action: 'L', dx: -1, dy: 0, dr: 0 },
                 { action: 'R', dx: 1, dy: 0, dr: 0 }
@@ -276,13 +277,13 @@ export class TetrisAI {
     }
 
     /**
-     * Helper to rotate piece matrix (90 deg clockwise)
-     * Simplified version of what's in Piece.js or TetrisEngine
+     * Helper to rotate piece matrix
+     * Supports 90 deg clockwise (1), counter-clockwise (-1), and 180 deg (2)
      */
     rotateMatrix(matrix, dir = 1) {
         const N = matrix.length
         if (dir === 1) {
-            // Clockwise
+            // Clockwise (90°)
             const result = matrix.map((row, i) =>
                 row.map((val, j) => matrix[N - 1 - j][i])
             )
@@ -291,8 +292,8 @@ export class TetrisAI {
                     matrix[i][j] = result[i][j]
                 }
             }
-        } else {
-            // Counter-Clockwise
+        } else if (dir === -1) {
+            // Counter-Clockwise (90°)
             const result = matrix.map((row, i) =>
                 row.map((val, j) => matrix[j][N - 1 - i])
             )
@@ -301,6 +302,10 @@ export class TetrisAI {
                     matrix[i][j] = result[i][j]
                 }
             }
+        } else if (dir === 2) {
+            // 180° rotation (reverse rows and columns)
+            matrix.reverse()
+            matrix.forEach(row => row.reverse())
         }
     }
 
@@ -319,10 +324,27 @@ export class TetrisAI {
         }
 
         let score = this.evaluateGrid(simulation.grid, simulation)
-        
+
         // T-Spin Bonus
         if (pieceType === 6) { // T-Piece
-            const spinType = this._checkTSpin(grid, move)
+            // 检查最后一个动作是否为旋转
+            let lastAction = move.lastAction
+            if (!lastAction && move.path && move.path.length > 0) {
+                lastAction = move.path[move.path.length - 1]
+            }
+            const lastMoveWasRotate = (lastAction === 'CW' || lastAction === 'CCW' || lastAction === '180')
+            const lastMoveWasRotate180 = (lastAction === '180')
+
+            // 创建临时 piece 对象用于检测
+            const tempPiece = {
+                type: pieceType,
+                x: move.x,
+                y: move.y,
+                rotation: move.rotation,
+                lastKickIndex: 0 // BFS 路径不记录 kickIndex，设为 0
+            }
+
+            const spinType = Rules.checkTSpin(grid, tempPiece, lastMoveWasRotate, lastMoveWasRotate180)
             if (spinType === 't-spin') {
                 score += this.weights.tSpin
             } else if (spinType === 't-spin-mini') {
@@ -339,55 +361,8 @@ export class TetrisAI {
 
         // Release grid back to pool
         this._releaseGrid(tempGrid)
-        
+
         return score
-    }
-
-    _checkTSpin(grid, move) {
-        const { x, y, rotation, path, lastAction } = move
-        
-        // Use lastAction if available (for lookahead where path is empty), otherwise check path
-        let action = lastAction
-        if (!action && path && path.length > 0) {
-            action = path[path.length - 1]
-        }
-        
-        if (action !== 'CW' && action !== 'CCW') return false
-
-        // T-Piece corners relative to (x, y)
-        const corners = [
-            {x: 0, y: 0}, {x: 2, y: 0},
-            {x: 0, y: 2}, {x: 2, y: 2}
-        ]
-        
-        let occupied = 0
-        const occupiedCorners = []
-        
-        corners.forEach((c, index) => {
-            const bx = x + c.x
-            const by = y + c.y
-            // Check boundaries and blocks
-            if (bx < 0 || bx >= COLS || by >= ROWS || (by >= 0 && grid[by][bx] !== 0)) {
-                occupied++
-                occupiedCorners[index] = true
-            } else {
-                occupiedCorners[index] = false
-            }
-        })
-        
-        if (occupied < 3) return false
-        
-        // Determine if Mini or Full
-        // Simplified: Front corners check
-        const frontCornersMap = {
-            0: [0, 1], 1: [1, 3], 2: [3, 2], 3: [2, 0]
-        }
-        const frontIndices = frontCornersMap[rotation]
-        const frontOccupied = (occupiedCorners[frontIndices[0]] ? 1 : 0) + (occupiedCorners[frontIndices[1]] ? 1 : 0)
-        
-        // If front corners are occupied, it's usually a Mini T-Spin (or impossible move)
-        // If front corners are open (meaning back corners are occupied), it's a Full T-Spin
-        return frontOccupied === 2 ? 't-spin-mini' : 't-spin'
     }
 
     /**
