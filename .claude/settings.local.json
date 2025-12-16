@@ -9,7 +9,8 @@
       "Bash(cat /d/devlopData/Tetris/minigame/PROGRESS.md)",
       "Bash(cat /d/devlopData/Tetris/README.md)",
       "Bash(wc -l /d/devlopData/Tetris/minigame/**/*.js)",
-      "Bash(npm run build)"
+      "Bash(npm run build)",
+      "Bash(wc -l /Users/xmppbj/Desktop/Tetris/src/game/themes/*.js)"
     ]
   }
 }

@@ -13,6 +13,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   const isThemeLocked = ref(false)
   const inputType = ref('keyboard')
 
+  // 预览队列状态（桌面端专用）
+  const previewQueue = ref([])
+  // 当前 Bag 结束索引（用于显示分隔线）
+  const bagEndIndex = ref(-1)
+
   // 1. 游戏状态管理
   const gameState = useGameState()
   
@@ -29,6 +34,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
 
     engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, {
       onScore: (stats) => {
+        // 更新预览队列
+        if (engine) {
+          previewQueue.value = engine.getPreviewQueue()
+          bagEndIndex.value = engine.getBagEndIndex()
+        }
+
         // 主题自动更新逻辑
         if (!isThemeLocked.value) {
             const targetTheme = [...THEME_THRESHOLDS]
@@ -101,6 +112,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         gameState.isPaused.value = false
         // 游戏结束，停止输入循环
         if (inputManager.value) inputManager.value.stopLoop()
+      },
+      onQueueUpdate: (queue) => {
+        // 队列更新回调（Hold/消行后触发）
+        previewQueue.value = queue
+        if (engine) {
+          bagEndIndex.value = engine.getBagEndIndex()
+        }
       }
     })
 
@@ -187,14 +205,18 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     
     engine.start()
     document.activeElement.blur()
-    
+
     // 确保输入循环运行
     if (inputManager.value) inputManager.value.startLoop()
-    
+
     // 强制应用初始主题
     const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
     engine.setTheme(defaultTheme)
     gameState.currentThemeName.value = defaultTheme
+
+    // 更新预览队列
+    previewQueue.value = engine.getPreviewQueue()
+    bagEndIndex.value = engine.getBagEndIndex()
   }
 
   function handleRestart() {
@@ -282,6 +304,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     cycleTheme,
     toggleAI,
     isAIEnabled,
-    inputType
+    inputType,
+    previewQueue,
+    bagEndIndex
   }
 }

@@ -3,26 +3,33 @@
   <SeasonBackground />
 
   <div class="container">
-    <!-- 左侧：游戏主区域 -->
+    <!-- 左侧：下一个队列 (桌面端) -->
+    <NextQueue
+      :queue="previewQueue"
+      :theme="currentThemeName"
+      :bag-end-index="bagEndIndex"
+    />
+
+    <!-- 中间：游戏主区域 -->
     <div class="game-area">
       <div class="game-board">
         <canvas ref="gameCanvas" width="300" height="600"></canvas>
-        
+
         <!-- 特效层 (放回游戏区域，通过CSS控制溢出) -->
         <Transition name="combo">
-          <div v-if="combo > 1" 
-               class="combo-display" 
+          <div v-if="combo > 1"
+               class="combo-display"
                :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
-               :style="{ 
-                 '--combo-scale': Math.min(1 + (combo - 1) * 0.1, 1.8), 
-                 '--combo-color': getComboColor(combo) 
+               :style="{
+                 '--combo-scale': Math.min(1 + (combo - 1) * 0.1, 1.8),
+                 '--combo-color': getComboColor(combo)
                }"
                :key="combo">
             <span class="combo-count">{{ combo }}</span> COMBO!
           </div>
         </Transition>
         <!-- 分数鼓励提示 -->
-        <div v-if="showEncouragement" 
+        <div v-if="showEncouragement"
              class="encouragement-display"
              :class="`level-${encouragementLevel}`">
           {{ encouragementText }}
@@ -41,6 +48,7 @@
         <canvas ref="holdCanvas" width="120" height="120"></canvas>
       </div>
 
+      <!-- 移动端下一个方块 (桌面端隐藏，使用左侧队列) -->
       <div class="box next-piece-box">
         <h3>下一个</h3>
         <canvas ref="nextCanvas" width="120" height="120"></canvas>
@@ -49,7 +57,7 @@
       <GameStats :score="score" :level="level" :lines="lines" />
 
       <!-- 移动端主题切换按钮 -->
-      <ThemeSwitcher 
+      <ThemeSwitcher
         :current-theme-name="currentThemeName"
         :score="score"
         @change="cycleTheme"
@@ -66,10 +74,10 @@
     </div>
 
     <!-- 侧边：排行榜 -->
-    <Leaderboard 
-      :visible="showLeaderboard" 
-      :list="leaderboard" 
-      @close="toggleLeaderboard" 
+    <Leaderboard
+      :visible="showLeaderboard"
+      :list="leaderboard"
+      @close="toggleLeaderboard"
     />
 
     <!-- 模态框 -->
@@ -90,7 +98,7 @@
     />
 
     <!-- 移动端控制器 -->
-    <MobileControls 
+    <MobileControls
       @start-action="startMobileAction"
       @stop-action="stopMobileAction"
       @toggle-theme-lock="handleThemeLock"
@@ -109,6 +117,7 @@ import GameStats from './components/GameStats.vue'
 import MobileControls from './components/MobileControls.vue'
 import ThemeSwitcher from './components/ThemeSwitcher.vue'
 import SeasonBackground from './components/SeasonBackground.vue'
+import NextQueue from './components/NextQueue.vue'
 
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
@@ -146,7 +155,8 @@ const {
   handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, currentThemeName,
-  inputType, toggleAI, isAIEnabled
+  inputType, toggleAI, isAIEnabled,
+  previewQueue, bagEndIndex
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas)
 
 // 禁止右键菜单（防止移动端长按弹出菜单）

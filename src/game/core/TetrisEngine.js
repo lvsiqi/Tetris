@@ -48,6 +48,10 @@ export class TetrisEngine {
         this.canHold = true
         this.lastMoveWasRotate = false
         this.lastMoveWasRotate180 = false
+
+        // 队列预览相关
+        this.previewQueue = [] // 预览队列（Piece 数组）
+        this.queueDirty = true // 标记队列是否需要重绘
         
         this.dropCounter = 0
         this.dropInterval = DEFAULT_DROP_INTERVAL
@@ -118,9 +122,12 @@ export class TetrisEngine {
             theme: this.renderer.currentTheme
         })
 
-        this.currentPiece = this.nextPiece || this.createPiece()
-        this.nextPiece = this.createPiece()
+        // 先取出当前方块，再更新预览队列（队列显示的是"下一个"，不包含当前方块）
+        this.currentPiece = this.createPiece()
+        this.updatePreviewQueue()
+        this.nextPiece = this.previewQueue[0] // 保持兼容性
         this.nextDirty = true
+        this.queueDirty = true
 
         this.updateGhost()
         this.renderer.drawNextPiece(this.nextPiece)
@@ -165,6 +172,30 @@ export class TetrisEngine {
 
     createPiece() {
         return this.randomizer.nextPiece()
+    }
+
+    /**
+     * 更新预览队列（从 Randomizer 获取最新的预览方块）
+     */
+    updatePreviewQueue() {
+        this.previewQueue = this.randomizer.peekQueue(6)
+        this.queueDirty = true
+    }
+
+    /**
+     * 获取预览队列（供 Vue 组件使用）
+     * @returns {Piece[]} 预览队列
+     */
+    getPreviewQueue() {
+        return this.previewQueue
+    }
+
+    /**
+     * 获取当前 Bag 在预览队列中的结束索引
+     * @returns {number} 当前 Bag 最后一个方块的索引，-1 表示无边界在预览范围内
+     */
+    getBagEndIndex() {
+        return this.randomizer.getCurrentBagEndIndex(6)
     }
 
     update(time = 0) {
@@ -433,14 +464,20 @@ export class TetrisEngine {
     }
     
     spawnNextPiece() {
-        this.currentPiece = this.nextPiece
-        this.nextPiece = this.createPiece()
-        this.nextDirty = true 
-        
-        this.updateGhost() 
+        this.currentPiece = this.createPiece()
+        // 更新预览队列
+        this.updatePreviewQueue()
+        this.nextPiece = this.previewQueue[0] // 保持兼容性
+        this.nextDirty = true
+        this.queueDirty = true
+
+        // 通知 Vue 队列已更新
+        this.callbacks.onQueueUpdate?.(this.previewQueue)
+
+        this.updateGhost()
         this.canHold = true
         this.lastMoveWasRotate = false
-        this.lockDelayCounter = 0 
+        this.lockDelayCounter = 0
         this.isAISoftDropping = false // 重置 AI 软降状态
         this.aiActionQueue = [] // 清空 AI 动作队列，防止对新方块执行旧指令
         

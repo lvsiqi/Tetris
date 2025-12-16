@@ -70,10 +70,10 @@
         display: grid;
         grid-template-columns: 1fr 1fr;
         grid-template-rows: auto auto auto 1fr auto;
-        width: 220px;
+        width: 200px;
     }
 
-    /* 暂存和下一个并排 */
+    /* 暂存和下一个并列 */
     .info-panel .hold-piece-box {
         grid-column: 1;
         grid-row: 1;
@@ -106,6 +106,66 @@
     .info-panel .btn-group {
         grid-column: 1 / -1;
         grid-row: 5;
+    }
+
+    /* ========== 左侧队列面板 ========== */
+    .next-queue-panel {
+        display: flex;
+        flex-direction: column;
+        background: var(--macos-bg-light);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--macos-border);
+        border-radius: var(--macos-radius-sm);
+        padding: 16px 12px;
+        box-shadow:
+            0 2px 8px rgba(0, 0, 0, 0.2),
+            inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        width: 110px;
+        height: fit-content;
+        box-sizing: border-box;
+    }
+
+    .next-queue-panel h3 {
+        color: var(--macos-text-secondary);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 0.75rem;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        text-shadow: none;
+        margin-bottom: 12px;
+        text-align: center;
+    }
+
+    .queue-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .queue-item-canvas {
+        width: 80px !important;
+        height: 70px !important;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.15);
+        transition: transform 0.15s ease;
+    }
+
+    /* Bag 分隔线 - macOS 风格 */
+    .bag-separator {
+        width: 60px;
+        height: 1px;
+        background: linear-gradient(90deg,
+            transparent 0%,
+            rgba(255, 255, 255, 0.2) 20%,
+            rgba(255, 255, 255, 0.35) 50%,
+            rgba(255, 255, 255, 0.2) 80%,
+            transparent 100%
+        );
+        margin: 8px auto;
+        border-radius: 0.5px;
     }
 
     /* ========== 通用盒子 - 毛玻璃卡片 ========== */
