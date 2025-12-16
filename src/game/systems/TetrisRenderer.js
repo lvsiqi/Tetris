@@ -363,9 +363,14 @@ export class TetrisRenderer {
         }
     }
 
-
-
-
+    /**
+     * 获取当前主题的绘制策略函数
+     * 供外部组件（如 NextQueue）使用，以保持主题一致性
+     * @returns {Function} 当前主题的绘制函数
+     */
+    getDrawStrategy() {
+        return this.currentDrawStrategy || drawClassicStyle
+    }
 
     drawGhostPiece(game) {
         // 如果配置为 0，则完全禁用投影

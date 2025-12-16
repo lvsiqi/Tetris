@@ -89,12 +89,13 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 
-const emit = defineEmits(['startAction', 'stopAction', 'toggleThemeLock', 'toggleAI'])
+const emit = defineEmits(['startAction', 'stopAction', 'toggleThemeLock', 'toggleAI', 'hardcoreModeChange'])
 
 // 移动端控制模式：普通 vs 硬核
 const isHardcoreMode = ref(false)
 const toggleHardcoreMode = () => {
   isHardcoreMode.value = !isHardcoreMode.value
+  emit('hardcoreModeChange', isHardcoreMode.value)
 }
 
 // 长按检测相关

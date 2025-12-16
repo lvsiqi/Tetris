@@ -3,11 +3,13 @@
   <SeasonBackground />
 
   <div class="container">
-    <!-- 左侧：下一个队列 (桌面端) -->
+    <!-- 下一个队列 (桌面端常显，移动端硬核模式下显示) -->
     <NextQueue
       :queue="previewQueue"
       :theme="currentThemeName"
       :bag-end-index="bagEndIndex"
+      :get-draw-strategy="getDrawStrategy"
+      :show-on-mobile="isHardcoreMode"
     />
 
     <!-- 中间：游戏主区域 -->
@@ -103,6 +105,7 @@
       @stop-action="stopMobileAction"
       @toggle-theme-lock="handleThemeLock"
       @toggle-a-i="toggleAI"
+      @hardcore-mode-change="handleHardcoreModeChange"
     />
   </div>
 </template>
@@ -122,6 +125,12 @@ import NextQueue from './components/NextQueue.vue'
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
 const holdCanvas = ref(null)
+
+// 移动端硬核模式状态
+const isHardcoreMode = ref(false)
+const handleHardcoreModeChange = (value) => {
+  isHardcoreMode.value = value
+}
 
 const handleThemeLock = () => {
   const locked = toggleThemeLock()
@@ -156,7 +165,7 @@ const {
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, currentThemeName,
   inputType, toggleAI, isAIEnabled,
-  previewQueue, bagEndIndex
+  previewQueue, bagEndIndex, getDrawStrategy
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas)
 
 // 禁止右键菜单（防止移动端长按弹出菜单）

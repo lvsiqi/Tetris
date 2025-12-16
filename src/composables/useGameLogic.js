@@ -293,6 +293,17 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     }
   }
 
+  /**
+   * 获取当前主题的绘制策略函数
+   * 供 NextQueue 等外部组件使用，保持主题一致性
+   */
+  function getDrawStrategy() {
+    if (engine && engine.renderer) {
+      return engine.renderer.getDrawStrategy()
+    }
+    return null
+  }
+
   return {
     ...gameState,
     ...leaderboardState,
@@ -306,6 +317,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     isAIEnabled,
     inputType,
     previewQueue,
-    bagEndIndex
+    bagEndIndex,
+    getDrawStrategy
   }
 }

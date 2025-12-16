@@ -85,6 +85,7 @@
         width: 100%;
         min-height: 0;
         padding: 0;
+        position: relative; /* 用于 NextQueue 的绝对定位 */
         
         /* 布局容器：负责居中 */
         display: flex;

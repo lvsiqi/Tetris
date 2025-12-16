@@ -1,5 +1,5 @@
 <template>
-  <div class="next-queue-panel box desktop-only">
+  <div class="next-queue-panel box" :class="{ 'mobile-visible': showOnMobile }">
     <h3>NEXT</h3>
     <div class="queue-list">
       <template v-for="(_, index) in 6" :key="index">
@@ -9,10 +9,11 @@
           width="100"
           height="100"
         ></canvas>
-        <!-- Bag 分隔线 -->
+        <!-- Bag 分隔线：始终渲染，用 CSS 控制可见性以避免高度跳动 -->
         <div
-          v-if="bagEndIndex === index && index < 5"
+          v-if="index < 5"
           class="bag-separator"
+          :class="{ 'visible': bagEndIndex === index }"
         ></div>
       </template>
     </div>
@@ -21,7 +22,8 @@
 
 <script setup>
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import { getRenderColor, isDynamic } from '../game/utils/BlockBehavior'
+import { isDynamic } from '../game/utils/BlockBehavior'
+import { drawClassicStyle } from '../game/themes/classic'
 
 const props = defineProps({
   queue: {
@@ -35,6 +37,14 @@ const props = defineProps({
   bagEndIndex: {
     type: Number,
     default: -1
+  },
+  getDrawStrategy: {
+    type: Function,
+    default: null
+  },
+  showOnMobile: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -69,49 +79,33 @@ const initCanvases = () => {
 const drawPiecePreview = (ctx, piece, canvasSize = 100) => {
   if (!ctx || !piece) return
 
-  const blockSize = 20 // 队列中的方块尺寸
   const matrix = piece.matrix
+  
+  // 使用与 TetrisRenderer.drawPreviewMatrix 相同的逻辑
+  // Canvas 逻辑尺寸 100px，按 4x4 格子计算，每格 25px
+  const blockSize = 25
+  // 居中计算：基于 4x4 的格子空间
+  const offsetX = (4 - matrix[0].length) / 2
+  const offsetY = (4 - matrix.length) / 2
 
   // 清空画布
   ctx.clearRect(0, 0, canvasSize, canvasSize)
 
-  // 居中计算
-  const pieceWidth = matrix[0].length * blockSize
-  const pieceHeight = matrix.length * blockSize
-  const offsetX = (canvasSize - pieceWidth) / 2
-  const offsetY = (canvasSize - pieceHeight) / 2
+  // 获取当前主题的绘制策略
+  const drawStrategy = props.getDrawStrategy?.() || drawClassicStyle
 
-  // 绘制方块
-  matrix.forEach((row, y) => {
-    row.forEach((value, x) => {
-      if (value !== 0) {
-        const px = offsetX + x * blockSize
-        const py = offsetY + y * blockSize
+  // 处理炸弹闪烁效果
+  const hasBomb = matrix.some(row => row.some(val => isDynamic(val)))
+  if (hasBomb) {
+    const flash = Math.sin(Date.now() / 150) * 0.3 + 0.7
+    ctx.globalAlpha = flash
+  }
 
-        // 获取颜色
-        let color = getRenderColor(value)
+  // 使用主题策略绘制
+  drawStrategy(ctx, matrix, { x: offsetX, y: offsetY }, blockSize)
 
-        // 炸弹闪烁效果
-        if (isDynamic(value)) {
-          const flash = Math.sin(Date.now() / 150) * 0.3 + 0.7
-          ctx.globalAlpha = flash
-        } else {
-          ctx.globalAlpha = 1
-        }
-
-        // 绘制填充
-        ctx.fillStyle = color
-        ctx.fillRect(px, py, blockSize, blockSize)
-
-        // 绘制边框
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
-        ctx.lineWidth = 1.5
-        ctx.strokeRect(px, py, blockSize, blockSize)
-
-        ctx.globalAlpha = 1
-      }
-    })
-  })
+  // 重置透明度
+  ctx.globalAlpha = 1
 }
 
 // 绘制整个队列
@@ -172,13 +166,13 @@ onUnmounted(() => {
   display: none;
 }
 
-/* 仅桌面端显示 */
+/* ========== 桌面端样式 ========== */
 @media (min-width: 769px) {
   .next-queue-panel {
     display: flex;
     flex-direction: column;
     padding: 12px 8px;
-    width: 80px;
+    width: 90px;
   }
 
   .next-queue-panel h3 {
@@ -200,12 +194,12 @@ onUnmounted(() => {
 
   .queue-item-canvas {
     width: 80px;
-    height: 70px;
+    height: 80px;
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.15);
   }
 
-  /* Bag 分隔线 */
+  /* Bag 分隔线 - 始终占位，通过透明度控制显示 */
   .bag-separator {
     width: 60px;
     height: 2px;
@@ -218,6 +212,152 @@ onUnmounted(() => {
     );
     margin: 6px auto;
     border-radius: 1px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  
+  .bag-separator.visible {
+    opacity: 1;
+  }
+}
+
+/* ========== 移动端样式 (硬核模式下显示) ========== */
+@media (max-width: 768px) {
+  /* 默认隐藏 */
+  .next-queue-panel {
+    display: none !important;
+  }
+  
+  /* 移动端队列 - 只有 mobile-visible 才显示 */
+  .next-queue-panel.mobile-visible {
+    display: flex !important;
+    flex-direction: column;
+    position: fixed;
+    left: 6%;
+    top: 30%;
+    transform: translateY(-50%);
+    z-index: 100;
+    
+    /* 星空科幻机甲风格 */
+    background: linear-gradient(135deg, 
+      rgba(10, 10, 20, 0.95) 0%, 
+      rgba(20, 25, 40, 0.9) 50%,
+      rgba(10, 15, 25, 0.95) 100%
+    );
+    border: 1px solid rgba(78, 204, 163, 0.4);
+    border-left: 2px solid #4ecca3;
+    border-radius: 0 8px 8px 0;
+    padding: 6px 4px;
+    
+    /* 机甲切角效果 */
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 8px),
+      calc(100% - 8px) 100%,
+      0 100%
+    );
+    
+    /* 发光效果 */
+    box-shadow: 
+      0 0 10px rgba(78, 204, 163, 0.3),
+      inset 0 0 20px rgba(0, 0, 0, 0.5),
+      0 0 1px rgba(78, 204, 163, 0.8);
+      
+    /* 入场动画 */
+    animation: slideInLeft 0.3s ease-out;
+  }
+  
+  @keyframes slideInLeft {
+    from {
+      opacity: 0;
+      transform: translateY(-50%) translateX(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+  }
+  
+  .next-queue-panel.mobile-visible h3 {
+    display: block;
+    font-size: 0.5rem;
+    margin: 0 0 4px 0;
+    text-align: center;
+    color: #4ecca3;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-shadow: 0 0 4px rgba(78, 204, 163, 0.6);
+  }
+  
+  .next-queue-panel.mobile-visible .queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: center;
+  }
+  
+  .next-queue-panel.mobile-visible .queue-item-canvas {
+    width: 36px;
+    height: 36px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(78, 204, 163, 0.2);
+    
+    /* 全息投影效果 */
+    filter: drop-shadow(0 0 2px rgba(78, 204, 163, 0.3));
+  }
+  
+  /* 移动端 Bag 分隔线：紧凑风格，默认隐藏 */
+  .next-queue-panel.mobile-visible .bag-separator {
+    width: 28px;
+    height: 2px;
+    background: linear-gradient(90deg,
+      transparent 0%,
+      #4ecca3 30%,
+      #4ecca3 70%,
+      transparent 100%
+    );
+    margin: 3px auto;
+    border-radius: 1px;
+    box-shadow: 0 0 4px rgba(78, 204, 163, 0.5);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  
+  .next-queue-panel.mobile-visible .bag-separator.visible {
+    opacity: 1;
+  }
+  
+  /* 装饰：左侧发光条 */
+  .next-queue-panel.mobile-visible::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 2px;
+    height: 100%;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #4ecca3 20%,
+      #4ecca3 80%,
+      transparent 100%
+    );
+    box-shadow: 0 0 6px #4ecca3;
+  }
+  
+  /* 装饰：底部角标 */
+  .next-queue-panel.mobile-visible::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid rgba(78, 204, 163, 0.6);
+    border-bottom: 2px solid rgba(78, 204, 163, 0.6);
   }
 }
 </style>

@@ -10,7 +10,9 @@
       "Bash(cat /d/devlopData/Tetris/README.md)",
       "Bash(wc -l /d/devlopData/Tetris/minigame/**/*.js)",
       "Bash(npm run build)",
-      "Bash(wc -l /Users/xmppbj/Desktop/Tetris/src/game/themes/*.js)"
+      "Bash(wc -l /Users/xmppbj/Desktop/Tetris/src/game/themes/*.js)",
+      "Bash(find src/game -type f -name \"*.js\" -exec wc -l {} +)",
+      "Bash(find src/components -type f -name \"*.vue\" -exec wc -l {} +)"
     ]
   }
 }
