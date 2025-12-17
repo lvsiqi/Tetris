@@ -637,7 +637,7 @@ export class TetrisEngine {
         let kickIndex = 0
         for (const [dx, dy] of kicks) {
             clone.x = p.x + dx
-            clone.y = p.y + dy 
+            clone.y = p.y - dy // SRS Y-Up: Positive dy means UP, so we subtract from Y-Down coordinate
             
             if (!CollisionDetector.check(this.board, clone.matrix, clone.x, clone.y)) {
                 this.currentPiece.matrix = clone.matrix

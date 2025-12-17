@@ -184,7 +184,7 @@ export class TetrisAI {
      * Uses BFS to find ALL reachable states, including those requiring spins/tucks.
      * @param {number} maxStates - Maximum states to explore (防止极端情况卡死)
      */
-    getReachableMoves(grid, piece, collectPath = true, maxStates = 10000) {
+    getReachableMoves(grid, piece, collectPath = true, maxStates = 50000) {
         const visited = new Set()
         const landingSpots = []
 
@@ -249,9 +249,10 @@ export class TetrisAI {
                     let kicked = false
                     
                     for (const [kdx, kdy] of kicks) {
-                        if (!CollisionDetector.check(grid, nextMatrix, current.x + kdx, current.y + kdy)) {
+                        // SRS Y-Up: Positive dy means UP, so we subtract from Y-Down coordinate
+                        if (!CollisionDetector.check(grid, nextMatrix, current.x + kdx, current.y - kdy)) {
                             nextX = current.x + kdx
-                            nextY = current.y + kdy
+                            nextY = current.y - kdy
                             kicked = true
                             break
                         }
@@ -338,6 +339,16 @@ export class TetrisAI {
         }
 
         let score = this.evaluateGrid(simulation.grid, simulation)
+
+        // 动态高度惩罚：当堆叠高度超过一定阈值（如12行）时，大幅增加高度惩罚
+        // 防止 AI 在高危状态下依然贪图 T-Spin 或连击而忽视生存
+        const maxHeight = this._getMaxHeight(simulation.grid)
+        if (maxHeight > this.weights.heightPenaltyThreshold) {
+            // 每一行超出都施加指数级惩罚
+            // 使用 threshold - 2 作为基准，保持原有的平滑过渡逻辑
+            const penaltyBase = Math.max(0, this.weights.heightPenaltyThreshold - 2)
+            score -= Math.pow(maxHeight - penaltyBase, 2) * this.weights.heightPenaltyMultiplier
+        }
 
         // 用炸弹改善值替代原来的简单清除数量奖励
         score += bombImprovement
@@ -764,5 +775,24 @@ export class TetrisAI {
         // 这里不再简单累加 bombsExploded，避免重复计算
 
         return score
+    }
+
+    _getMaxHeight(grid) {
+        const ROWS = grid.length
+        const COLS = grid[0].length
+        let maxHeight = 0
+
+        for (let c = 0; c < COLS; c++) {
+            for (let r = 0; r < ROWS; r++) {
+                if (grid[r][c] !== 0) {
+                    const height = ROWS - r
+                    if (height > maxHeight) {
+                        maxHeight = height
+                    }
+                    break
+                }
+            }
+        }
+        return maxHeight
     }
 }

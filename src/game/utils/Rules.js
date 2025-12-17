@@ -60,10 +60,13 @@ export class Rules {
         const frontIndices = frontCornersMap[rotation]
         const frontOccupiedCount = (occupiedCorners[frontIndices[0]] ? 1 : 0) + (occupiedCorners[frontIndices[1]] ? 1 : 0)
 
+        // 标准 SRS 判定：
+        // - 前方两个角都被占用 → 正规 T-spin
+        // - 前方只有一个角被占用（加上后方至少一个被占用达到3角条件）→ T-spin Mini
         if (frontOccupiedCount === 2) {
-            return 't-spin-mini'
-        } else {
             return 't-spin'
+        } else {
+            return 't-spin-mini'
         }
     }
 }
