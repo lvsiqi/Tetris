@@ -12,6 +12,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   const inputManager = ref(null)
   const isThemeLocked = ref(false)
   const inputType = ref('keyboard')
+  const isAIEnabled = ref(false)
+
+  // 主题切换防抖
+  let lastThemeChangeTime = 0
+  const THEME_CHANGE_DEBOUNCE = 500 // ms
 
   // 预览队列状态（桌面端专用）
   const previewQueue = ref([])
@@ -37,17 +42,22 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         // 注意：队列更新由 onQueueUpdate 统一处理，这里不再重复更新
         // 避免同一时刻触发多次 Vue 响应式更新
 
-        // 主题自动更新逻辑
+        // 主题自动更新逻辑（带防抖）
         if (!isThemeLocked.value) {
-            const targetTheme = [...THEME_THRESHOLDS]
-                .reverse()
-                .find(t => stats.score >= t.score)
-                ?.theme || 'classic'
-            
-            if (gameState.currentThemeName.value !== targetTheme) {
-                engine.setTheme(targetTheme)
-                // 更新 gameState 中的主题名
-                gameState.currentThemeName.value = targetTheme
+            const now = Date.now()
+            // 防抖：避免快速连续消行时频繁切换主题
+            if (now - lastThemeChangeTime >= THEME_CHANGE_DEBOUNCE) {
+                const targetTheme = [...THEME_THRESHOLDS]
+                    .reverse()
+                    .find(t => stats.score >= t.score)
+                    ?.theme || 'classic'
+
+                if (gameState.currentThemeName.value !== targetTheme) {
+                    engine.setTheme(targetTheme)
+                    // 更新 gameState 中的主题名
+                    gameState.currentThemeName.value = targetTheme
+                    lastThemeChangeTime = now
+                }
             }
         }
 
@@ -279,8 +289,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         }
     }
   }
-
-  const isAIEnabled = ref(false)
 
   function toggleAI() {
     if (engine) {

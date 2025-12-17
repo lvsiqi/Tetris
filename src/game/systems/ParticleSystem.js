@@ -218,20 +218,21 @@ export class ParticleSystem {
     }
 
     update() {
-        // Update Particles
-        for (let i = this.particles.length - 1; i >= 0; i--) {
+        // Update Particles - 使用交换删除法优化性能
+        let writeIndex = 0
+        for (let i = 0; i < this.particles.length; i++) {
             const p = this.particles[i]
-            
+
             if (p.type === 'confetti') {
                 // 彩带：模拟空气动力学
                 p.tiltAngle += p.tiltAngleIncremental;
-                
+
                 // 物理运动：
                 // 1. 垂直下落：速度随摆动角度变化，模拟纸片切风时的阻力变化
                 // 当纸片水平时(cos接近0)，阻力大下落慢；垂直时(cos接近1)，阻力小下落快
                 const airResistance = Math.abs(Math.cos(p.tiltAngle));
-                p.y += (1 + airResistance + p.vy) * 0.7; 
-                
+                p.y += (1 + airResistance + p.vy) * 0.7;
+
                 // 2. 水平摆动：使用独立的摆动幅度
                 // 叠加一个缓慢的随机漂移
                 p.x += Math.sin(p.tiltAngle) * (p.swayAmplitude || 2) + p.vx;
@@ -243,7 +244,7 @@ export class ParticleSystem {
                 if (p.x > COLS * BLOCK_SIZE + 20) p.x = -20;
                 if (p.x < -20) p.x = COLS * BLOCK_SIZE + 20;
 
-                p.life -= 0.01 
+                p.life -= 0.01
             } else if (p.type === 'trail') {
                 // 尾迹粒子：向上飘，无重力
                 p.x += p.vx
@@ -255,38 +256,46 @@ export class ParticleSystem {
                 p.y += p.vy
                 p.vy += 0.8 // 增加重力 (0.5 -> 0.8) 让下落更快
                 p.life -= 0.02
-                
+
                 // 简单的地面碰撞
                 if (p.y > ROWS * BLOCK_SIZE) { // 使用实际高度
                     p.y = ROWS * BLOCK_SIZE
                     p.vy *= -0.5
                 }
             }
-            
+
             if (p.life <= 0) {
                 this.particlePool.release(p)
-                this.particles.splice(i, 1)
+            } else {
+                // 保留存活的粒子
+                this.particles[writeIndex++] = p
             }
         }
+        // 截断数组，移除已死亡的粒子
+        this.particles.length = writeIndex
 
         // Update Shockwaves
-        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+        writeIndex = 0
+        for (let i = 0; i < this.shockwaves.length; i++) {
             const wave = this.shockwaves[i]
             wave.radius += wave.speed
             wave.life -= 0.05
-            if (wave.life <= 0) {
-                this.shockwaves.splice(i, 1)
+            if (wave.life > 0) {
+                this.shockwaves[writeIndex++] = wave
             }
         }
+        this.shockwaves.length = writeIndex
 
         // Update Lock Effects
-        for (let i = this.lockEffects.length - 1; i >= 0; i--) {
+        writeIndex = 0
+        for (let i = 0; i < this.lockEffects.length; i++) {
             const effect = this.lockEffects[i]
             effect.life -= 0.02
-            if (effect.life <= 0) {
-                this.lockEffects.splice(i, 1)
+            if (effect.life > 0) {
+                this.lockEffects[writeIndex++] = effect
             }
         }
+        this.lockEffects.length = writeIndex
     }
 
     // 渲染方法供 Renderer 调用

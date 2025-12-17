@@ -182,14 +182,15 @@ export class TetrisAI {
     /**
      * Generates all possible final positions (rotation, x, y) for a piece
      * Uses BFS to find ALL reachable states, including those requiring spins/tucks.
+     * @param {number} maxStates - Maximum states to explore (防止极端情况卡死)
      */
-    getReachableMoves(grid, piece, collectPath = true) {
+    getReachableMoves(grid, piece, collectPath = true, maxStates = 10000) {
         const visited = new Set()
-        const landingSpots = [] 
-        
+        const landingSpots = []
+
         // Queue: { x, y, rotation, matrix, path, lastAction }
         const queue = []
-        
+
         const startNode = {
             x: piece.x,
             y: piece.y,
@@ -198,11 +199,16 @@ export class TetrisAI {
             path: [],
             lastAction: null
         }
-        
+
         queue.push(startNode)
         visited.add(`${startNode.x},${startNode.y},${startNode.rotation}`)
-        
+
         while (queue.length > 0) {
+            // 安全限制：防止极端棋盘状态下搜索过久
+            if (visited.size >= maxStates) {
+                break
+            }
+
             const current = queue.shift()
             
             // Check if this is a landing spot (cannot move down)
