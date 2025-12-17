@@ -50,15 +50,34 @@ const props = defineProps({
 
 const canvasRefs = ref([])
 const ctxRefs = ref([])
+// 记录上一次队列的方块类型，用于浅比较
+let lastQueueTypes = []
+// 记录哪些位置有炸弹，用于精确重绘
+let bombIndices = []
+// Canvas 是否已初始化
+let canvasInitialized = false
+// 是否为移动端
+const isMobile = window.innerWidth <= 768
+
+// 判断是否需要绘制（桌面端始终绘制，移动端仅硬核模式绘制）
+const shouldRender = () => {
+  return !isMobile || props.showOnMobile
+}
 
 const setCanvasRef = (el, index) => {
   if (el) {
     canvasRefs.value[index] = el
+  } else {
+    // 元素被移除时清理
+    canvasRefs.value[index] = null
+    ctxRefs.value[index] = null
   }
 }
 
-// 初始化 Canvas 上下文
+// 初始化 Canvas 上下文（只调用一次）
 const initCanvases = () => {
+  if (canvasInitialized) return
+
   const dpr = window.devicePixelRatio || 1
 
   canvasRefs.value.forEach((canvas, index) => {
@@ -73,6 +92,8 @@ const initCanvases = () => {
       ctxRefs.value[index] = ctx
     }
   })
+
+  canvasInitialized = true
 }
 
 // 绘制单个方块预览
@@ -110,36 +131,84 @@ const drawPiecePreview = (ctx, piece, canvasSize = 100) => {
 
 // 绘制整个队列
 const drawQueue = () => {
-  nextTick(() => {
-    initCanvases()
+  // 移动端普通模式不绘制
+  if (!shouldRender()) return
 
-    props.queue.forEach((piece, index) => {
+  // 确保 canvas 已初始化
+  if (!canvasInitialized) {
+    initCanvases()
+  }
+
+  // 更新炸弹位置记录
+  bombIndices = []
+
+  props.queue.forEach((piece, index) => {
+    const ctx = ctxRefs.value[index]
+    if (ctx && piece) {
+      drawPiecePreview(ctx, piece)
+      // 记录炸弹位置
+      if (piece.matrix && piece.matrix.some(row => row.some(val => isDynamic(val)))) {
+        bombIndices.push(index)
+      }
+    }
+  })
+}
+
+// 检查队列是否真正发生变化（浅比较方块类型）
+const hasQueueChanged = () => {
+  if (props.queue.length !== lastQueueTypes.length) return true
+
+  for (let i = 0; i < props.queue.length; i++) {
+    const piece = props.queue[i]
+    if (!piece || piece.type !== lastQueueTypes[i]) return true
+  }
+  return false
+}
+
+// 更新队列类型缓存
+const updateQueueCache = () => {
+  lastQueueTypes = props.queue.map(p => p?.type)
+}
+
+// 监听队列变化（使用浅比较，避免不必要的重绘）
+watch(() => props.queue, () => {
+  if (hasQueueChanged()) {
+    updateQueueCache()
+    nextTick(drawQueue)
+  }
+}, { immediate: true })
+
+// 监听主题变化（主题变化时需要完整重绘）
+watch(() => props.theme, () => {
+  nextTick(drawQueue)
+})
+
+// 监听硬核模式切换（移动端切换到硬核模式时需要初始化并绘制）
+watch(() => props.showOnMobile, (newVal) => {
+  if (newVal && isMobile) {
+    // 切换到硬核模式，需要重新初始化 canvas
+    canvasInitialized = false
+    nextTick(() => {
+      initCanvases()
+      drawQueue()
+      updateQueueCache()
+    })
+  }
+})
+
+// 动画帧：只处理炸弹闪烁（精确重绘）
+let animationId = null
+const animateBombs = () => {
+  // 移动端普通模式不绘制
+  if (shouldRender() && bombIndices.length > 0) {
+    // 只重绘有炸弹的 canvas，而不是整个队列
+    bombIndices.forEach(index => {
       const ctx = ctxRefs.value[index]
+      const piece = props.queue[index]
       if (ctx && piece) {
         drawPiecePreview(ctx, piece)
       }
     })
-  })
-}
-
-// 监听队列变化
-watch(() => props.queue, drawQueue, { deep: true, immediate: true })
-
-// 监听主题变化
-watch(() => props.theme, drawQueue)
-
-// 动画帧：处理炸弹闪烁
-let animationId = null
-const animateBombs = () => {
-  // 检查队列中是否有炸弹
-  const hasBomb = props.queue.some(piece =>
-    piece && piece.matrix && piece.matrix.some(row =>
-      row.some(val => isDynamic(val))
-    )
-  )
-
-  if (hasBomb) {
-    drawQueue()
   }
 
   animationId = requestAnimationFrame(animateBombs)
@@ -150,6 +219,7 @@ onMounted(() => {
   nextTick(() => {
     initCanvases()
     drawQueue()
+    updateQueueCache()
   })
   animateBombs()
 })
@@ -158,6 +228,10 @@ onUnmounted(() => {
   if (animationId) {
     cancelAnimationFrame(animationId)
   }
+  // 清理状态
+  canvasInitialized = false
+  lastQueueTypes = []
+  bombIndices = []
 })
 </script>
 
@@ -234,7 +308,7 @@ onUnmounted(() => {
     flex-direction: column;
     position: fixed;
     left: 6%;
-    top: 30%;
+    top: 33%;
     transform: translateY(-50%);
     z-index: 100;
     

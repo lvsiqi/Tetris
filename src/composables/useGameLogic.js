@@ -34,11 +34,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
 
     engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, {
       onScore: (stats) => {
-        // 更新预览队列
-        if (engine) {
-          previewQueue.value = engine.getPreviewQueue()
-          bagEndIndex.value = engine.getBagEndIndex()
-        }
+        // 注意：队列更新由 onQueueUpdate 统一处理，这里不再重复更新
+        // 避免同一时刻触发多次 Vue 响应式更新
 
         // 主题自动更新逻辑
         if (!isThemeLocked.value) {

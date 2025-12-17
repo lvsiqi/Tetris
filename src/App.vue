@@ -130,6 +130,11 @@ const holdCanvas = ref(null)
 const isHardcoreMode = ref(false)
 const handleHardcoreModeChange = (value) => {
   isHardcoreMode.value = value
+  // 显示模式切换提示
+  encouragementText.value = value ? '硬核模式' : '普通模式'
+  encouragementLevel.value = 1
+  showEncouragement.value = true
+  setTimeout(() => showEncouragement.value = false, 2000)
 }
 
 const handleThemeLock = () => {
