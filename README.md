@@ -1,6 +1,6 @@
-# Vue 3 俄罗斯方块 (Tetris H5) 项目文档
+# Vue 3 俄罗斯方块 (Tetris H5)
 
-本项目是一个基于 Vue 3 + Vite 构建的高性能、响应式 H5 俄罗斯方块游戏。项目采用模块化架构，支持双端（桌面/移动）适配，内置多种视觉主题和丰富的游戏策略机制。
+基于 Vue 3 + Vite 构建的高性能 H5 俄罗斯方块游戏。采用模块化架构，支持桌面/移动双端适配，内置 **24 种视觉主题**、AI 自动对战系统和丰富的游戏策略机制。
 
 ## 目录结构
 
@@ -11,28 +11,29 @@ vue-tetris-h5/
 ├── src/
 │   ├── api/            # API 交互模块 (用户分数等)
 │   ├── components/     # UI 组件
-│   │   ├── GameControls.vue   # 游戏操作说明
-│   │   ├── GameOverModal.vue  # 游戏结束弹窗
-│   │   ├── GameStats.vue      # 游戏状态面板
-│   │   ├── Leaderboard.vue    # 排行榜
-│   │   ├── MobileControls.vue # 移动端控制器
-│   │   ├── SeasonBackground.vue # 四季动态背景 (桌面端)
-│   │   └── ThemeSwitcher.vue  # 主题切换器
+│   │   ├── GameControls.vue    # 游戏操作说明
+│   │   ├── GameOverModal.vue   # 游戏结束弹窗
+│   │   ├── GameStats.vue       # 游戏状态面板
+│   │   ├── Leaderboard.vue     # 排行榜
+│   │   ├── MobileControls.vue  # 移动端控制器
+│   │   ├── NextQueue.vue       # 下一方块队列 (桌面/移动硬核模式)
+│   │   ├── SeasonBackground.vue# 四季动态背景 (桌面端)
+│   │   └── ThemeSwitcher.vue   # 主题切换器
 │   ├── composables/    # Vue 组合式函数 (游戏逻辑与UI的桥梁)
-│   │   ├── useGameLogic.js   # 核心游戏逻辑绑定
-│   │   ├── useGameState.js   # 状态管理
-│   │   └── ...
+│   │   ├── useGameLogic.js     # 核心游戏逻辑绑定
+│   │   ├── useGameState.js     # 状态管理
+│   │   ├── useLeaderboard.js   # 排行榜状态
+│   │   └── useTouchControls.js # 触摸控制封装
 │   ├── game/           # 游戏核心引擎 (独立于 Vue)
-│   │   ├── config/     # 配置文件 (常量、参数、AI配置)
-│   │   ├── core/       # 核心类 (Engine, Input)
 │   │   ├── ai/         # AI 智能体 (TetrisAI)
+│   │   ├── config/     # 配置文件 (常量、参数、AI配置)
+│   │   ├── core/       # 核心类 (Engine, InputManager)
 │   │   ├── input/      # 输入适配器 (Keyboard, Touch, Gamepad)
 │   │   ├── models/     # 数据模型 (Piece, Arena)
-│   │   ├── systems/    # 子系统 (Renderer, Sound, Particles, Scoring, Bomb)
-│   │   ├── themes/     # 视觉主题策略
+│   │   ├── systems/    # 子系统 (Renderer, Sound, Particles, Scoring, Bomb, Haptic)
+│   │   ├── themes/     # 视觉主题策略 (24种主题)
 │   │   └── utils/      # 工具函数 (Rules, Collision, Randomizer)
 │   ├── styles/         # CSS 样式文件 (分模块管理)
-│   │   ├── desktop-macos.css # 桌面端 macOS 毛玻璃风格
 │   ├── App.vue         # 主应用组件
 │   └── main.js         # 入口文件
 ├── index.html          # HTML 入口
@@ -40,133 +41,217 @@ vue-tetris-h5/
 └── vite.config.js      # Vite 构建配置
 ```
 
-## 1. 双端页面布局与样式
+## 1. 双端页面布局
 
-项目采用 Flexbox 布局实现响应式设计，通过 CSS 变量实现主题定制。
+项目采用 Flexbox 响应式布局，通过 CSS 变量实现主题定制。
 
-*   **桌面端布局**:
-    *   采用左右分栏结构：左侧为游戏主区域 (`.game-area`)，右侧为信息面板 (`.info-panel`)。
-    *   视觉风格：macOS 毛玻璃风格，采用 `backdrop-filter` 实现磨砂透明效果，搭配 Apple 系统字体和圆角设计。
-    *   **四季动态背景**: 桌面端独有的沉浸式背景系统，每 15 秒自动切换季节主题：
-        *   春：夜雨 - 雨滴粒子效果，诗句「夜来风雨声，花落知多少」
-        *   夏：流萤 - 萤火虫粒子效果，诗句「轻罗小扇扑流萤」
-        *   秋：繁星 - 星空闪烁效果，诗句「星垂平野阔，月涌大江流」
-        *   冬：飘雪 - 雪花飘落效果，诗句「柴门闻犬吠，风雪夜归人」
-*   **移动端适配 (`mobile.css`)**:
-    *   **断点**: `max-width: 768px`。
-    *   **布局调整**: 切换为纵向 Flex 布局，游戏区域置顶，信息面板紧随其后。
-    *   **交互优化**: 隐藏键盘操作提示，显示触摸控制区域。
-    *   **视口适配**: 针对移动端浏览器地址栏高度问题进行了优化。
+### 桌面端
+- **左右分栏结构**：左侧游戏主区域，右侧信息面板（下一方块队列、Hold、统计信息）
+- **视觉风格**：macOS 毛玻璃风格，`backdrop-filter` 磨砂透明效果
+- **下一方块队列**：显示接下来 5 个方块，带 Bag 分隔线指示
+- **四季动态背景**：每 15 秒自动切换季节主题
+  - 春：夜雨粒子效果 —「夜来风雨声，花落知多少」
+  - 夏：萤火虫效果 —「轻罗小扇扑流萤」
+  - 秋：星空闪烁 —「星垂平野阔，月涌大江流」
+  - 冬：雪花飘落 —「柴门闻犬吠，风雪夜归人」
 
-## 2. 游戏引擎架构 (`src/game/core/`)
+### 移动端
+- **断点**：`max-width: 768px`
+- **普通模式**：精简界面，隐藏下一方块队列
+- **硬核模式**：显示下一方块队列，提供完整信息（可在设置中切换）
+- **触摸控制**：虚拟方向键 + 操作按钮，支持 DAS/ARR 长按加速
+- **震动反馈**：支持触觉反馈（可关闭）
+
+## 2. 游戏引擎架构
 
 游戏核心逻辑与 UI 框架解耦，主要由 `TetrisEngine` 类驱动。
 
-*   **核心循环**: 基于 `requestAnimationFrame` 的游戏主循环，精确控制帧率 (FPS) 和时间步长 (`timeStep`)。
-*   **状态机**: 管理 `READY`, `PLAYING`, `PAUSED`, `GAME_OVER` 等状态。
-*   **模块化设计**:
-    *   **Arena**: 负责网格数据管理、碰撞检测、行消除逻辑。
-    *   **Piece**: 负责方块的状态（坐标、旋转、形状）。
-    *   **InputManager**: 统一管理键盘、手柄和触摸输入。
-    *   **BombSystem**: 负责处理特殊方块（炸弹）的爆炸逻辑、音效及特效协调。
+### 核心模块
+| 模块 | 职责 |
+|------|------|
+| **TetrisEngine** | 游戏主循环、状态机管理 (READY/PLAYING/PAUSED/GAME_OVER) |
+| **Arena** | 网格数据管理、碰撞检测、行消除逻辑 |
+| **Piece** | 方块状态（坐标、旋转、形状矩阵） |
+| **InputManager** | 统一管理键盘、手柄、触摸输入 |
+| **TetrisRenderer** | Canvas 2D 渲染，支持分层渲染和主题切换 |
+| **ParticleSystem** | 粒子特效系统（对象池优化） |
+| **ScoringSystem** | 评分逻辑（T-Spin、B2B、Combo） |
+| **BombSystem** | 炸弹爆炸逻辑与特效协调 |
+| **SoundManager** | 音效管理 |
+| **HapticManager** | 触觉反馈管理 |
 
-## 3. 渲染逻辑 (`src/game/systems/TetrisRenderer.js`)
+### 性能优化
+- **分层渲染**：静态方块使用离屏 Canvas 缓存，仅变化时重绘
+- **对象池**：Grid 对象池、粒子对象池，减少 GC 压力
+- **Write-Pointer 删除**：粒子更新使用 O(n) 复杂度算法替代 splice
+- **浅比较 Watch**：NextQueue 组件避免不必要的深度监听
+- **防抖机制**：主题切换 500ms 防抖，避免频繁切换
 
-渲染系统基于 HTML5 Canvas (2D Context)，采用**策略模式**实现多主题切换。
+## 3. 渲染与主题系统
 
-*   **分层渲染**:
-    *   **主画布**: 绘制动态下落的方块、特效。
-    *   **静态层 (Off-screen Canvas)**: 缓存已锁定的方块堆叠，仅在场地变化时重绘 (`isDirty` 标记)，极大提升性能。
-*   **主题系统 (`src/game/themes/`)**:
-    *   每个主题（如 `classic`, `neon`, `pixel`）都是一个独立的策略模块。
-    *   **智能预加载**: 采用多策略预加载机制，优化主题切换体验：
-        *   **基于分数预加载**: 当分数达到下一主题解锁阈值的 70% 时，自动预加载该主题
-        *   **相邻主题预加载**: 手动切换主题时，预加载前后相邻的主题
-        *   **空闲时加载**: 使用 `requestIdleCallback` 在浏览器空闲时加载，不影响游戏帧率
-        *   **防重复加载**: 通过 `loadedStrategies` 缓存和 `loadingThemes` 状态双重检查，避免重复请求
-    *   支持自定义方块绘制 (`draw`) 和锁定动画 (`lock`)。
-*   **特效系统**: 集成粒子系统 (`ParticleSystem`)，用于消除、连击、升级等视觉反馈。
+渲染系统基于 HTML5 Canvas 2D，采用**策略模式**实现多主题切换。
 
-## 4. 游戏策略与规则
+### 24 种视觉主题
+主题随分数解锁，覆盖多种艺术风格：
+
+| 分数阈值 | 主题 | 风格 |
+|---------|------|------|
+| 0 | classic | 经典风格 |
+| 100 | pixel | 复古像素 |
+| 500 | glitch | 信号故障 |
+| 1,000 | origami | 极简折纸 |
+| 2,000 | bubble | 梦幻气泡 |
+| 3,000 | lego | 积木拼接 |
+| 4,500 | comic | 美漫风格 |
+| 6,000 | chalk | 粉笔涂鸦 |
+| 8,000 | jelly | Q弹果冻 |
+| 10,000 | go | 围棋云子 |
+| 11,000 | steampunk | 蒸汽朋克 |
+| 12,500 | ascii | 代码矩阵 |
+| 15,000 | chineseChess | 中国象棋 |
+| 18,000 | runes | 远古符文 |
+| 22,000 | alchemy | 神秘炼金 |
+| 26,000 | blueprint | 工程蓝图 |
+| 32,000 | neon | 赛博霓虹 |
+| 40,000 | stainedglass | 彩绘玻璃 |
+| 50,000 | crystal | 棱镜晶体 |
+| 65,000 | porcelain | 青花瓷 |
+| 80,000 | circuit | 电子回路 |
+| 95,000 | constellation | 星际星座 |
+| 110,000 | hologram | 全息投影 |
+| 120,000 | universe | 浩瀚宇宙 |
+
+### 主题预加载机制
+- **分数预加载**：达到下一主题解锁阈值 70% 时自动预加载
+- **相邻预加载**：手动切换主题时预加载前后相邻主题
+- **空闲加载**：使用 `requestIdleCallback` 在浏览器空闲时加载
+- **防重复**：`loadedStrategies` 缓存 + `loadingThemes` 状态双重检查
+
+## 4. 游戏规则与评分
 
 严格遵循现代俄罗斯方块标准 (Guideline) 实现。
 
-*   **旋转系统 (SRS)**:
-    *   实现了超级旋转系统 (Super Rotation System)。
-    *   支持踢墙 (Wall Kicks)，包括 I 型和 T 型方块的特殊踢墙表 (`Rules.js`)。
-*   **随机生成器**:
-    *   采用 7-Bag 随机算法 (`Randomizer.js`)，保证方块序列的公平性。
-*   **评分系统 (`ScoringSystem.js`)**:
-    *   **基础消除**: 1-4 行消除得分。
-    *   **高级技巧**: 支持 T-Spin (Mini/Normal)、Back-to-Back (B2B) 连击加成。
-    *   **连击 (Combo)**: 连续消除会有额外的连击倍率。
-    *   **全清 (Perfect Clear)**: 给予高额奖励。
-*   **辅助功能**:
-    *   **Ghost Piece**: 幽灵方块显示落点。
-    *   **Hold**: 暂存功能。
-    *   **Lock Delay**: 落地后的锁定延迟，允许滑步操作。
+### 旋转系统 (SRS)
+- 超级旋转系统 (Super Rotation System)
+- 踢墙 (Wall Kicks)，含 I/T 型特殊踢墙表
+- 支持 180° 旋转
+
+### 随机生成器
+- 7-Bag 随机算法，保证方块序列公平性
+- 炸弹方块以 2% 概率替换普通方块
+
+### 评分系统
+| 操作 | 基础分 |
+|------|--------|
+| Single | 100 |
+| Double | 300 |
+| Triple | 500 |
+| Tetris | 800 |
+| T-Spin | 400-1600 |
+| T-Spin Mini | 100-600 |
+| All-Spin | 400/行 |
+| Perfect Clear | 2000 |
+| Combo | +50/连击 |
+| Back-to-Back | ×1.5 |
+
+### 分数里程碑
+从「初出茅庐」到「不朽传奇」共 22 个成就阶段，最高「Holy Shit!」(150,000分)
+
+### 辅助功能
+- **Ghost Piece**：幽灵方块显示落点预览
+- **Hold**：暂存功能
+- **Lock Delay**：落地后锁定延迟 (350ms)，允许滑步操作
+- **Lock Reset**：最多 10 次锁定重置
 
 ## 5. 特殊机制
 
-*   **炸弹方块 (Bomb Block)**:
-    *   **触发条件**: 当炸弹方块被锁定在场地中时触发。
-    *   **效果**: 消除以炸弹为中心的 3x3 区域内的所有方块。
-    *   **表现**: 伴随爆炸音效和粒子特效，且炸弹方块本身具有动态闪烁效果 (`BlockBehavior.js`)。
+### 炸弹方块
+- **触发条件**：炸弹方块锁定时触发
+- **爆炸范围**：以炸弹为中心的 3×3 区域
+- **视觉效果**：动态闪烁 + 爆炸粒子 + 冲击波
+- **AI 策略**：智能评估炸弹对局面的改善程度（封闭空洞消除加成）
 
 ## 6. AI 自动对战系统
 
-本项目内置了高性能的 AI 自动对战/演示系统，可接管玩家操作。
+内置高性能 AI，可接管玩家操作。
 
-*   **核心算法**: 基于 Dellacherie / El-Tetris 启发式算法 (`TetrisAI.js`)。
-*   **路径搜索**: 采用 **BFS (广度优先搜索)** 计算所有可达位置，支持复杂的旋转钻入 (Spin/Tuck) 操作。
-*   **前瞻机制**: 结合 **Beam Search** 进行 2 步前瞻 (Lookahead)，评估当前方块和下一方块的最佳组合。
-*   **配置化**:
-    *   权重配置独立于 `src/game/config/aiConfig.js`。
-    *   支持 **T-Spin** 和 **T-Spin Mini** 的识别与加分。
-    *   预留 **All-Spin** (Immobile Spin) 接口，可扩展支持任意方块的特殊旋转玩法。
-*   **拟人化表现**:
-    *   **软降模拟**: AI 操作时复用手动软降逻辑，视觉速度与手动游玩完全一致，避免生硬的瞬移感。
-    *   **操作可视化**: 自动演示移动路径，适合新手学习策略。
-*   **启动方式**:
-    *   **桌面端**: 点击控制栏 "AI" 按钮或按键盘 `U` 键。
-    *   **移动端**: 长按 "180°旋转" 按钮开启/关闭。
+### 核心算法
+- **启发式评估**：基于 Dellacherie / El-Tetris 算法
+- **路径搜索**：BFS 广度优先搜索，支持旋转钻入 (Spin/Tuck)
+- **前瞻机制**：Beam Search 2 步前瞻，评估当前+下一方块最佳组合
+- **状态限制**：最大搜索 10,000 状态，防止极端情况卡死
 
-## 7. UI 组件架构
+### 评估权重
+- 着陆高度、消除行数、行/列转换数
+- 空洞惩罚、井深惩罚、平整度
+- T-Spin / T-Spin Mini 识别加分
+- 炸弹改善评估（对比炸前炸后局面）
 
-项目采用组件化开发，将 UI 拆分为独立的 Vue 组件，提升代码可维护性。
+### 拟人化表现
+- **软降模拟**：复用手动软降逻辑，视觉速度与手动一致
+- **操作可视化**：自动演示移动路径
 
-*   **App.vue**: 顶层容器，负责布局和核心游戏引擎的初始化。
-*   **SeasonBackground**: 桌面端四季动态背景组件，基于 Canvas 2D 粒子系统实现雨、萤火虫、星空、雪花等效果。
-*   **GameControls**: 桌面端游戏操作说明面板。
-*   **GameStats**: 游戏状态显示（分数、等级、消除行数）。
-*   **MobileControls**: 封装移动端触摸控制逻辑（虚拟按键、手势）。
-*   **ThemeSwitcher**: 封装主题切换逻辑（滚轮交互、滑动切换）。
-*   **Leaderboard**: 独立展示排行榜数据。
-*   **GameOverModal**: 处理游戏结束后的交互（分数提交、重开）。
+### 启动方式
+- **桌面端**：点击 "AI" 按钮 或 按 `U` 键
+- **移动端**：长按 "180°旋转" 按钮
 
-## 开发运行
+## 7. 操作说明
 
-1.  **安装依赖**
-    ```bash
-    npm install
-    ```
+### 桌面端键盘
+| 按键 | 功能 |
+|------|------|
+| ← → | 左右移动 |
+| ↓ | 软降 |
+| ↑ / X | 顺时针旋转 |
+| Z | 逆时针旋转 |
+| A | 180° 旋转 |
+| Space | 硬降 |
+| C / Shift | Hold |
+| P / Esc | 暂停 |
+| L | 锁定/解锁主题 |
+| [ ] | 切换主题 |
+| U | 开关 AI |
 
-2.  **启动开发服务器**
-    ```bash
-    npm run dev
-    ```
+### 移动端触摸
+- **方向键**：左右移动、软降
+- **A/B 按钮**：顺/逆时针旋转
+- **硬降按钮**：立即落下
+- **Hold 按钮**：暂存
+- **长按 180°**：开关 AI
 
-3.  **构建生产版本**
-    ```bash
-    npm run build
-    ```
+## 8. UI 组件架构
 
-3.  **本地预览打包结果**
-    ```bash
-    npm run preview
-    ```
+项目采用组件化开发，将 UI 拆分为独立的 Vue 组件：
 
-## 配置说明
+| 组件 | 功能 |
+|------|------|
+| **App.vue** | 顶层容器，游戏引擎初始化 |
+| **NextQueue** | 下一方块队列显示（桌面端/移动硬核模式） |
+| **SeasonBackground** | 四季动态背景（Canvas 2D 粒子系统） |
+| **GameControls** | 桌面端操作说明面板 |
+| **GameStats** | 分数、等级、消除行数显示 |
+| **MobileControls** | 移动端触摸控制（虚拟按键） |
+| **ThemeSwitcher** | 主题切换（滚轮/滑动交互） |
+| **Leaderboard** | 排行榜展示 |
+| **GameOverModal** | 游戏结束弹窗（分数提交、重开） |
+
+## 9. 开发运行
+
+```bash
+# 安装依赖
+npm install
+
+# 启动开发服务器
+npm run dev
+
+# 构建生产版本
+npm run build
+
+# 本地预览打包结果
+npm run preview
+```
+
+## 10. 配置说明
 
 ### API 配置
 在 `src/api/userScore.js` 中修改后端地址：
@@ -175,20 +260,37 @@ const API_BASE_URL = 'http://localhost:9000'
 const API_SECRET = ''
 ```
 
-### 混淆配置
+### 游戏参数配置
+在 `src/game/config/config.js` 中调整：
+```javascript
+LOCK_DELAY_MS = 350       // 锁定延迟
+DAS = 130                 // 延迟自动移动
+ARR = 25                  // 自动重复速率
+BOMB_PROBABILITY = 0.02   // 炸弹概率
+GHOST_ALPHA = 0.35        // 幽灵方块透明度
+```
+
+### AI 配置
+在 `src/game/config/aiConfig.js` 中调整权重参数。
+
+### 构建配置
 在 `vite.config.js` 中：
 ```javascript
 build: {
   minify: 'terser',
   terserOptions: {
     compress: {
-      drop_console: true, // 移除 console.log
+      drop_console: true,
       drop_debugger: true
     }
   }
 }
 ```
 
-## 游戏逻辑
-*   **核心引擎**: `src/game/TetrisEngine.js` 封装了 Canvas 绘制、碰撞检测、方块移动等逻辑，与 Vue 组件解耦。
-*   **状态管理**: Vue 组件通过回调函数接收游戏状态（分数、结束等），并响应式更新 UI。
+## 技术栈
+
+- **前端框架**：Vue 3 (Composition API)
+- **构建工具**：Vite
+- **渲染**：HTML5 Canvas 2D
+- **状态管理**：Vue Reactivity + Composables
+- **样式**：CSS3 (Flexbox, CSS Variables, backdrop-filter)
