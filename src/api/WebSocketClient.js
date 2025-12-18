@@ -42,6 +42,7 @@ export class WebSocketClient {
             onPlayerLeft: null,         // 玩家离开房间
             onGameStart: null,          // 游戏开始
             onGameEnd: null,            // 游戏结束
+            onGamePause: null,          // 游戏暂停/恢复
             onRoomCreated: null,        // 房间创建成功
             onRoomJoined: null,         // 加入房间成功
             onRoomList: null,           // 房间列表
@@ -154,7 +155,10 @@ export class WebSocketClient {
             const message = JSON.parse(rawData)
             const { type, data } = message
 
-            console.log('[WebSocket] Received:', type, data)
+            // 仅在调试模式下打印日志（高频消息不打印）
+            if (type !== 'attack' && type !== 'player_state' && type !== 'pong') {
+                console.log('[WebSocket] Received:', type, data)
+            }
 
             switch (type) {
                 // 连接成功
@@ -203,6 +207,10 @@ export class WebSocketClient {
 
                 case 'game_end':
                     this.callbacks.onGameEnd?.(data)
+                    break
+
+                case 'game_pause':
+                    this.callbacks.onGamePause?.(data)
                     break
 
                 case 'player_state':
@@ -314,6 +322,7 @@ export class WebSocketClient {
                 sent: attack.sent,
                 cancelled: attack.cancelled,
                 actionType: attack.actionType,
+                holeColumn: attack.holeColumn,
                 combo: attack.state.combo,
                 b2bLevel: attack.state.b2bLevel
             }
@@ -357,6 +366,17 @@ export class WebSocketClient {
             playerId: this.playerId,
             score: score,
             lines: lines
+        })
+    }
+
+    /**
+     * 发送游戏暂停/恢复信号
+     */
+    sendPause(isPaused) {
+        this.send('game_pause', {
+            roomId: this.roomId,
+            playerId: this.playerId,
+            isPaused: isPaused
         })
     }
 

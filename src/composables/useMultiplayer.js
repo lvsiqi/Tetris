@@ -30,9 +30,13 @@ export function useMultiplayer() {
   // 游戏引擎引用
   const gameEngine = ref(null)
 
+  // 游戏结果
+  const gameResult = ref(null) // 'win' | 'lose' | null
+
   // 外部回调
   const callbacks = {
-    onGameStarting: null  // 游戏即将开始的回调（用于关闭UI等）
+    onGameStarting: null,  // 游戏即将开始的回调（用于关闭UI等）
+    onGamePauseSync: null  // 游戏暂停同步的回调
   }
 
   /**
@@ -72,6 +76,7 @@ export function useMultiplayer() {
     // 房间创建成功
     wsClient.value.on('RoomCreated', (data) => {
       console.log('[Multiplayer] Room created:', data)
+      gameResult.value = null // 重置结果
       currentRoom.value = {
         roomId: data.roomId,
         roomName: data.roomName,
@@ -84,6 +89,7 @@ export function useMultiplayer() {
     // 加入房间成功
     wsClient.value.on('RoomJoined', (data) => {
       console.log('[Multiplayer] Room joined:', data)
+      gameResult.value = null // 重置结果
       currentRoom.value = {
         roomId: data.roomId,
         roomName: data.roomName || '房间',
@@ -122,12 +128,12 @@ export function useMultiplayer() {
           if (gameEngine.value && gameEngine.value.isPlaying) {
             gameEngine.value.pause()
           }
-          alert('房主已离开，房间已解散')
+          console.log('[Multiplayer] Host left, room dissolved')
         } else {
           // 我是房主，对手离开了
           currentRoom.value.opponentName = null
           if (gameEngine.value && gameEngine.value.isPlaying) {
-            alert(`${data.playerName} 已离开房间`)
+            console.log(`[Multiplayer] Opponent ${data.playerName} left`)
             gameEngine.value.pause()
           }
         }
@@ -137,6 +143,7 @@ export function useMultiplayer() {
     // 游戏开始
     wsClient.value.on('GameStart', (data) => {
       console.log('[Multiplayer] Game starting:', data)
+      gameResult.value = null // 重置结果
       const countdown = data.countdown || 3
 
       // 触发外部回调（关闭大厅UI等）
@@ -156,34 +163,57 @@ export function useMultiplayer() {
     wsClient.value.on('GameEnd', (data) => {
       console.log('[Multiplayer] Game ended:', data)
 
+      const isWinner = data.winnerId === wsClient.value.playerId
+      gameResult.value = isWinner ? 'win' : 'lose'
+
       // 显示游戏结果
-      if (gameEngine.value) {
+      if (gameEngine.value && gameEngine.value.state !== 'GAMEOVER') {
+        // 标记为远程触发的结束，避免再次发送 game_end
+        gameEngine.value._remoteGameOver = true
         gameEngine.value.gameOver()
+        gameEngine.value._remoteGameOver = false
       }
 
       // 可以在这里显示结果弹窗
-      const isWinner = data.winnerId === wsClient.value.playerId
-      alert(isWinner ? '你赢了！' : '你输了！')
+      // 使用 console.log 替代 alert 避免阻塞，建议后续使用自定义 UI 组件
+      console.log(isWinner ? '游戏结束：你赢了！' : '游戏结束：你输了！')
+      errorMessage.value = isWinner ? '恭喜！你赢了！' : '遗憾！你输了！'
+    })
+
+    // 游戏暂停/恢复
+    wsClient.value.on('GamePause', (data) => {
+      console.log('[Multiplayer] Game pause sync:', data)
+      if (gameEngine.value && gameEngine.value.isPlaying) {
+        // 标记为远程触发的暂停，避免循环发送
+        gameEngine.value._remotePause = true
+        const isPaused = gameEngine.value.pause(data.isPaused)
+        gameEngine.value._remotePause = false
+        
+        // 触发外部回调（如果有的话，比如更新UI文字）
+        if (callbacks.onGamePauseSync) {
+          callbacks.onGamePauseSync(isPaused)
+        }
+      }
     })
 
     // 接收攻击
     wsClient.value.on('AttackReceived', (data) => {
-      console.log('[Multiplayer] Attack received:', data)
-
+      // 高频消息不打印日志，避免性能问题
       if (gameEngine.value && gameEngine.value.isPlaying) {
-        const attack = data.attack
+        // 注意：WebSocketClient 发送的数据结构中，attack 是嵌套在 data 里的
+        const attack = data.attack || data
         // 调用游戏引擎的接收垃圾方法
         gameEngine.value.receiveGarbage(
           attack.sent,
           attack.holeColumn,
-          data.fromPlayerName
+          data.fromPlayerName || data.fromPlayer
         )
       }
     })
 
     // 对手状态更新
     wsClient.value.on('PlayerState', (data) => {
-      console.log('[Multiplayer] Player state:', data)
+      // 高频消息不打印日志
       // 可以在这里更新对手的游戏状态显示
       // 例如显示对手的分数、等级等
     })
@@ -278,31 +308,74 @@ export function useMultiplayer() {
     wsClient.value.sendGameStart()
   }
 
+  // 原始回调备份，用于解绑时恢复
+  const originalCallbacks = {
+    onAttack: null,
+    onScore: null,
+    gameOver: null
+  }
+
   /**
    * 绑定游戏引擎
    * 将游戏引擎的攻击事件连接到WebSocket
    */
   const bindGameEngine = (engine) => {
+    if (!engine) return
     gameEngine.value = engine
 
-    // 包装攻击事件，避免覆盖现有回调
-    const originalOnAttack = engine.callbacks.onAttack
+    // 备份原始回调
+    originalCallbacks.onAttack = engine.callbacks.onAttack
+    originalCallbacks.onScore = engine.callbacks.onScore
+    originalCallbacks.gameOver = engine.gameOver
+
+    // 包装攻击事件（带节流，避免连消时高频发送）
+    let lastAttackSend = 0
+    const ATTACK_THROTTLE = 50 // 50ms 节流
+    let pendingAttack = null
+
     engine.callbacks.onAttack = (attack) => {
-      if (originalOnAttack) originalOnAttack(attack)
+      if (originalCallbacks.onAttack) originalCallbacks.onAttack(attack)
       
       if (wsClient.value && isConnected.value && currentRoom.value) {
-        console.log('[Multiplayer] Sending attack:', attack)
-        wsClient.value.sendAttack(attack)
+        const now = Date.now()
+        // 累积攻击伤害（连消时合并发送）
+        if (pendingAttack) {
+          pendingAttack.sent += attack.sent
+          pendingAttack.damage += attack.damage
+          pendingAttack.cancelled += attack.cancelled
+          // 更新状态为最新的攻击状态（Combo/B2B）
+          pendingAttack.state = attack.state
+          pendingAttack.actionType = attack.actionType
+          // 保持第一个攻击的洞口，或者根据需要更新
+        } else {
+          pendingAttack = { ...attack }
+        }
+
+        // 节流发送
+        if (now - lastAttackSend >= ATTACK_THROTTLE) {
+          wsClient.value.sendAttack(pendingAttack)
+          pendingAttack = null
+          lastAttackSend = now
+        } else if (!pendingAttack._scheduled) {
+          // 延迟发送剩余的攻击
+          pendingAttack._scheduled = true
+          setTimeout(() => {
+            if (pendingAttack && wsClient.value && isConnected.value) {
+              wsClient.value.sendAttack(pendingAttack)
+              pendingAttack = null
+              lastAttackSend = Date.now()
+            }
+          }, ATTACK_THROTTLE)
+        }
       }
     }
 
     // 包装分数事件，用于同步状态
-    const originalOnScore = engine.callbacks.onScore
     let lastStateSync = 0
-    const SYNC_THROTTLE = 500 // 500ms 同步一次状态
+    const SYNC_THROTTLE = 1000 // 增加到 1000ms 同步一次状态，减少网络负担
 
     engine.callbacks.onScore = (state) => {
-      if (originalOnScore) originalOnScore(state)
+      if (originalCallbacks.onScore) originalCallbacks.onScore(state)
       
       const now = Date.now()
       if (now - lastStateSync > SYNC_THROTTLE && wsClient.value && isConnected.value && currentRoom.value) {
@@ -322,11 +395,14 @@ export function useMultiplayer() {
     // 监听游戏结束
     const originalGameOver = engine.gameOver.bind(engine)
     engine.gameOver = () => {
+      // 如果已经是结束状态，不再处理
+      if (engine.state === 'GAMEOVER') return
+
       // 先调用原始的gameOver
       originalGameOver()
 
-      // 发送游戏结束信号
-      if (wsClient.value && isConnected.value && currentRoom.value) {
+      // 发送游戏结束信号（仅当不是由远程消息触发时）
+      if (!engine._remoteGameOver && wsClient.value && isConnected.value && currentRoom.value) {
         wsClient.value.sendGameEnd(engine.scoring.score, engine.scoring.lines)
       }
     }
@@ -337,8 +413,17 @@ export function useMultiplayer() {
    */
   const unbindGameEngine = () => {
     if (gameEngine.value) {
-      gameEngine.value.callbacks.onAttack = null
-      gameEngine.value.callbacks.onScoreChange = null
+      // 恢复原始回调
+      if (originalCallbacks.onAttack !== undefined) {
+        gameEngine.value.callbacks.onAttack = originalCallbacks.onAttack
+      }
+      if (originalCallbacks.onScore !== undefined) {
+        gameEngine.value.callbacks.onScore = originalCallbacks.onScore
+      }
+      if (originalCallbacks.gameOver) {
+        gameEngine.value.gameOver = originalCallbacks.gameOver
+      }
+      
       gameEngine.value = null
     }
   }
@@ -350,10 +435,26 @@ export function useMultiplayer() {
   })
 
   /**
+   * 发送暂停信号
+   */
+  const sendPause = (isPaused) => {
+    if (wsClient.value && isConnected.value && currentRoom.value) {
+      wsClient.value.sendPause(isPaused)
+    }
+  }
+
+  /**
    * 设置游戏开始回调
    */
   const setOnGameStarting = (callback) => {
     callbacks.onGameStarting = callback
+  }
+
+  /**
+   * 设置暂停同步回调
+   */
+  const setOnGamePauseSync = (callback) => {
+    callbacks.onGamePauseSync = callback
   }
 
   return {
@@ -363,6 +464,7 @@ export function useMultiplayer() {
     errorMessage,
     roomList,
     currentRoom,
+    gameResult,
 
     // 方法
     connect,
@@ -372,9 +474,11 @@ export function useMultiplayer() {
     leaveRoom,
     refreshRoomList,
     startGame,
+    sendPause,
     bindGameEngine,
     unbindGameEngine,
     setOnGameStarting,  // 新增：设置游戏开始回调
+    setOnGamePauseSync, // 新增：设置暂停同步回调
 
     // 计算属性
     isInRoom: computed(() => currentRoom.value !== null),

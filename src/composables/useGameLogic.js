@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { TetrisEngine } from '../game/core/TetrisEngine'
 import { InputManager } from '../game/core/InputManager'
 import { initUser } from '../api/userScore'
@@ -120,8 +120,15 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
           if (text) gameState.showEncouragementText(text, evtLevel)
         }
       },
-      onGameOver: (final) => {
-        leaderboardState.handleGameOver(final)
+      onGameOver: async (final) => {
+        await leaderboardState.handleGameOver(final)
+        
+        // 如果是多人对战，覆盖标题显示输赢
+        if (multiplayerInstance && multiplayerInstance.gameResult.value) {
+          const result = multiplayerInstance.gameResult.value
+          leaderboardState.modalTitle.value = result === 'win' ? '恭喜！你赢了！' : '遗憾！你输了！'
+        }
+
         gameState.startBtnText.value = '重新开始'
         gameState.isPaused.value = false
         // 游戏结束，停止输入循环
@@ -146,6 +153,32 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 绑定多人游戏
     if (multiplayerInstance) {
       multiplayerInstance.bindGameEngine(engine)
+
+      // 监听多人游戏结果，更新结算弹窗标题
+      watch(() => multiplayerInstance.gameResult.value, (result) => {
+        if (result && leaderboardState.showModal.value) {
+          leaderboardState.modalTitle.value = result === 'win' ? '恭喜！你赢了！' : '遗憾！你输了！'
+        }
+      })
+
+      // 监听多人游戏暂停同步
+      multiplayerInstance.setOnGamePauseSync((isPaused) => {
+        gameState.isPaused.value = isPaused
+        gameState.startBtnText.value = isPaused ? '继续游戏' : '暂停游戏'
+        
+        if (isPaused) {
+          if (inputManager.value) inputManager.value.stopLoop()
+        } else {
+          if (inputManager.value) inputManager.value.startLoop()
+        }
+      })
+
+      // 进入房间时自动关闭 AI
+      watch(() => multiplayerInstance.isInRoom.value, (inRoom) => {
+        if (inRoom && isAIEnabled.value) {
+          toggleAI()
+        }
+      })
     }
 
     // 暴露引擎到全局，方便控制台调试
@@ -158,6 +191,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         gameState.currentThemeName.value = defaultTheme
     }
 
+    // 初始化输入管理器
     inputManager.value = new InputManager(engine, {
       onPause: () => {
         if (engine.isGameOver) {
@@ -174,6 +208,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         gameState.isPaused.value = engine.pause()
         gameState.startBtnText.value = gameState.isPaused.value ? '继续游戏' : '暂停游戏'
         
+        // 多人对战同步暂停状态
+        if (multiplayerInstance && multiplayerInstance.isInRoom.value && !engine._remotePause) {
+          multiplayerInstance.sendPause(gameState.isPaused.value)
+        }
+
         // 暂停时停止输入循环，恢复时启动
         if (gameState.isPaused.value) {
             inputManager.value.stopLoop()
@@ -189,11 +228,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       }
     })
     inputManager.value.attach()
-
-    // 绑定多人游戏（如果提供了实例）
-    if (multiplayerInstance) {
-      multiplayerInstance.bindGameEngine(engine)
-    }
   })
 
   onUnmounted(() => {
@@ -215,6 +249,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       gameState.startBtnText.value = gameState.isPaused.value ? '继续游戏' : '暂停游戏'
       document.activeElement.blur()
       
+      // 多人对战同步暂停状态
+      if (multiplayerInstance && multiplayerInstance.isInRoom.value && !engine._remotePause) {
+        multiplayerInstance.sendPause(gameState.isPaused.value)
+      }
+
       // 暂停时停止输入循环，恢复时启动
       if (gameState.isPaused.value) {
           inputManager.value.stopLoop()
@@ -230,6 +269,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 1. 重置 Vue 状态 (包括主题名)
     gameState.resetGameState()
     
+    // 重置垃圾行系统
+    if (engine.resetGarbageSystem) {
+      engine.resetGarbageSystem()
+    }
+
     // 重置主题锁定状态，确保新游戏开始时主题随分数变化
     isThemeLocked.value = false
 
@@ -324,6 +368,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
   function toggleAI() {
     if (engine) {
+      // 多人对战禁用 AI
+      if (multiplayerInstance && multiplayerInstance.isInRoom.value) {
+        gameState.showEncouragementText('多人对战禁用 AI', 2)
+        return
+      }
+
       engine.toggleAutoPlay()
       isAIEnabled.value = engine.isAutoPlay
       gameState.showEncouragementText(engine.isAutoPlay ? 'AI 托管开启' : 'AI 托管关闭', 1)

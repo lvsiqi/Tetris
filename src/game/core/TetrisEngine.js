@@ -151,7 +151,24 @@ export class TetrisEngine {
         this.update(this.lastTime)
     }
 
-    pause() {
+    pause(forceState) {
+        // 如果指定了强制状态，则根据强制状态设置
+        if (forceState !== undefined) {
+            if (forceState && this.state === GAME_STATES.PLAYING) {
+                this.state = GAME_STATES.PAUSED
+                this.sound.pause()
+                cancelAnimationFrame(this.animationId)
+            } else if (!forceState && this.state === GAME_STATES.PAUSED) {
+                this.state = GAME_STATES.PLAYING
+                this.sound.resume()
+                this.lastTime = performance.now()
+                this.aiTimer = 0
+                this.update(this.lastTime)
+            }
+            return this.state === GAME_STATES.PAUSED
+        }
+
+        // 否则执行切换逻辑
         if (this.state === GAME_STATES.PLAYING) {
             this.state = GAME_STATES.PAUSED
             this.sound.pause()
@@ -171,6 +188,10 @@ export class TetrisEngine {
 
     get isPaused() {
         return this.state === GAME_STATES.PAUSED
+    }
+
+    get isPlaying() {
+        return this.state === GAME_STATES.PLAYING
     }
 
     get isGameOver() {
@@ -465,10 +486,13 @@ export class TetrisEngine {
         if (this.state === GAME_STATES.GAMEOVER) return
 
         this.sound.drop()
-        this.arenaSweep(spinLabel, hasExploded)
+        const { rowCount } = this.arenaSweep(spinLabel, hasExploded)
 
         // 在生成新方块前，插入待接收的垃圾行
-        this.flushGarbage()
+        // 规则：只有在没有消行的情况下才插入垃圾行（延迟插入机制）
+        if (rowCount === 0) {
+            this.flushGarbage()
+        }
 
         this.spawnNextPiece()
     }
@@ -521,7 +545,10 @@ export class TetrisEngine {
 
         // 触发攻击回调（用于联机模式发送攻击）
         if (attack.sent > 0 || attack.cancelled > 0) {
-            this.callbacks.onAttack?.(attack)
+            this.callbacks.onAttack?.({
+                ...attack,
+                holeColumn: Math.floor(Math.random() * COLS)
+            })
         }
 
         // 触发垃圾行队列更新回调（用于 UI 显示）
@@ -573,6 +600,8 @@ export class TetrisEngine {
                  this.callbacks.onScore(result)
              }
         }
+
+        return { rowCount, clearedGarbage, attack }
     }
 
     hold() {
@@ -749,6 +778,8 @@ export class TetrisEngine {
 
 
     gameOver() {
+        if (this.state === GAME_STATES.GAMEOVER) return
+        
         this.state = GAME_STATES.GAMEOVER
         this.sound.gameOver()
         cancelAnimationFrame(this.animationId)
