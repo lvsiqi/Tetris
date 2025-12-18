@@ -2,7 +2,8 @@ import { SoundManager } from '../systems/SoundManager'
 import { ParticleSystem } from '../systems/ParticleSystem'
 import { TetrisRenderer } from '../systems/TetrisRenderer'
 import { HapticManager } from '../systems/HapticManager'
-import { 
+import { GarbageSystem } from '../systems/GarbageSystem'
+import {
     COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
 } from '../config/constants'
 import {
@@ -33,7 +34,13 @@ export class TetrisEngine {
 
         this.arena = dependencies.arena || new Arena(COLS, ROWS)
         this.bombSystem = new BombSystem(this.arena, this.particleSystem, this.sound, this.renderer)
-        
+
+        // Garbage System
+        this.garbageSystem = dependencies.garbageSystem || new GarbageSystem({
+            mode: 'multiplier',
+            enableB2BCharge: true
+        })
+
         // AI System
         this.ai = new TetrisAI()
         this.isAutoPlay = false
@@ -446,20 +453,23 @@ export class TetrisEngine {
         let spinLabel = null
         if (this.lastMoveWasRotate) {
             spinLabel = Rules.checkTSpin(this.board, this.currentPiece, this.lastMoveWasRotate, this.lastMoveWasRotate180)
-            
+
             if (!spinLabel && CollisionDetector.isImmobile(this.board, this.currentPiece)) {
                  const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
                  spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
             }
         }
-        
+
         const { hasExploded } = this.merge(this.board, this.currentPiece) || {}
-        
+
         if (this.state === GAME_STATES.GAMEOVER) return
 
         this.sound.drop()
         this.arenaSweep(spinLabel, hasExploded)
-        
+
+        // 在生成新方块前，插入待接收的垃圾行
+        this.flushGarbage()
+
         this.spawnNextPiece()
     }
     
@@ -492,15 +502,37 @@ export class TetrisEngine {
         const pieceY = this.currentPiece.y
         const pieceMatrix = this.currentPiece.matrix
 
-        const { rowCount, clearedRows } = this.arena.sweep()
-        
+        const { rowCount, clearedRows, clearedGarbage } = this.arena.sweep()
+
         if (clearedRows.length > 0) {
             clearedRows.forEach(({ index, data }) => {
                 this.particleSystem.createRowExplosion(index, data)
             })
             this.renderer.markDirty()
         }
-        
+
+        // 计算攻击伤害（Garbage System）
+        const attack = this.garbageSystem.calculateAttack({
+            rowCount: rowCount,
+            spinType: spinLabel,
+            isPerfectClear: this.arena.isEmpty(),
+            clearedGarbage: clearedGarbage
+        })
+
+        // 触发攻击回调（用于联机模式发送攻击）
+        if (attack.sent > 0 || attack.cancelled > 0) {
+            this.callbacks.onAttack?.(attack)
+        }
+
+        // 触发垃圾行队列更新回调（用于 UI 显示）
+        this.callbacks.onGarbageUpdate?.({
+            queue: this.garbageSystem.getGarbageQueue(),
+            pendingAmount: this.garbageSystem.getPendingAmount(),
+            combo: this.garbageSystem.combo,
+            b2bLevel: this.garbageSystem.b2bLevel,
+            b2bCharge: this.garbageSystem.b2bCharge
+        })
+
         const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
 
         // 智能预加载：根据当前分数预加载下一个即将解锁的主题
@@ -510,8 +542,8 @@ export class TetrisEngine {
              if (result.event) {
                 this.particleSystem.createConfetti()
                 if (this.sound) this.sound.milestone()
-                if (this.haptics) this.haptics.heavy() 
-                
+                if (this.haptics) this.haptics.heavy()
+
                 if (spinLabel) {
                     pieceMatrix.forEach((row, py) => {
                         row.forEach((val, px) => {
@@ -519,8 +551,8 @@ export class TetrisEngine {
                                 const color = COLORS[val]
                                 if (color) {
                                     this.particleSystem.createBlockExplosion(
-                                        pieceX + px, 
-                                        pieceY + py, 
+                                        pieceX + px,
+                                        pieceY + py,
                                         color
                                     )
                                 }
@@ -721,5 +753,100 @@ export class TetrisEngine {
         this.sound.gameOver()
         cancelAnimationFrame(this.animationId)
         this.callbacks.onGameOver(this.scoring.score)
+    }
+
+    // ==================== 垃圾行系统方法 ====================
+
+    /**
+     * 接收垃圾行（从对手攻击）
+     * @param {number} amount - 垃圾行数量
+     * @param {number} holeColumn - 洞口列（0-9）
+     * @param {string} fromPlayer - 发送玩家ID
+     */
+    receiveGarbage(amount, holeColumn, fromPlayer = null) {
+        // 随机洞口（如果未指定）
+        if (holeColumn === undefined || holeColumn === null) {
+            holeColumn = Math.floor(Math.random() * COLS)
+        }
+
+        const success = this.garbageSystem.receiveGarbage(amount, holeColumn, fromPlayer)
+
+        if (success) {
+            // 触发垃圾行队列更新回调
+            this.callbacks.onGarbageUpdate?.({
+                queue: this.garbageSystem.getGarbageQueue(),
+                pendingAmount: this.garbageSystem.getPendingAmount(),
+                combo: this.garbageSystem.combo,
+                b2bLevel: this.garbageSystem.b2bLevel,
+                b2bCharge: this.garbageSystem.b2bCharge
+            })
+        }
+
+        return success
+    }
+
+    /**
+     * 将待接收的垃圾行插入场地
+     * 通常在方块锁定后调用
+     */
+    flushGarbage() {
+        const garbageLines = this.garbageSystem.flushGarbage()
+
+        if (garbageLines.length > 0) {
+            const success = this.arena.insertGarbage(garbageLines)
+
+            if (!success) {
+                // 垃圾行插入失败，场地溢出
+                this.gameOver()
+                return false
+            }
+
+            // 标记需要重绘
+            this.renderer.markDirty()
+
+            // 播放音效
+            this.sound.receive?.()
+
+            // 触发垃圾行队列更新回调
+            this.callbacks.onGarbageUpdate?.({
+                queue: this.garbageSystem.getGarbageQueue(),
+                pendingAmount: this.garbageSystem.getPendingAmount(),
+                combo: this.garbageSystem.combo,
+                b2bLevel: this.garbageSystem.b2bLevel,
+                b2bCharge: this.garbageSystem.b2bCharge
+            })
+
+            return true
+        }
+
+        return true
+    }
+
+    /**
+     * 获取垃圾行队列状态（用于 UI 显示）
+     */
+    getGarbageState() {
+        return {
+            queue: this.garbageSystem.getGarbageQueue(),
+            pendingAmount: this.garbageSystem.getPendingAmount(),
+            combo: this.garbageSystem.combo,
+            b2bLevel: this.garbageSystem.b2bLevel,
+            b2bCharge: this.garbageSystem.b2bCharge,
+            stats: this.garbageSystem.getStats()
+        }
+    }
+
+    /**
+     * 重置垃圾行系统（游戏重新开始时调用）
+     */
+    resetGarbageSystem() {
+        this.garbageSystem.reset()
+        this.callbacks.onGarbageUpdate?.({
+            queue: [],
+            pendingAmount: 0,
+            combo: 0,
+            b2bLevel: 0,
+            b2bCharge: 0
+        })
     }
 }

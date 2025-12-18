@@ -12,7 +12,8 @@ export const BLOCK_TYPES = {
     S: 5,
     T: 6,
     Z: 7,
-    BOMB: 8
+    BOMB: 8,
+    GARBAGE: 99  // 垃圾行方块
 }
 
 export const COLORS = [
@@ -24,7 +25,9 @@ export const COLORS = [
     '#00f000', // S - Green
     '#a000f0', // T - Purple
     '#f00000', // Z - Red
-    '#ff00ff'  // Bomb - Magenta
+    '#ff00ff', // Bomb - Magenta
+    ...Array(90).fill(null), // 占位 9-98
+    '#808080'  // 99: Garbage - Gray
 ]
 
 export const SHAPES = [

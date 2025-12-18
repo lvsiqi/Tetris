@@ -7,7 +7,7 @@ import { useLeaderboard } from './useLeaderboard'
 import { useTouchControls } from './useTouchControls'
 import { THEME_THRESHOLDS } from '../game/config/gameConfig'
 
-export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
+export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInstance = null) {
   let engine = null
   const inputManager = ref(null)
   const isThemeLocked = ref(false)
@@ -22,6 +22,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   const previewQueue = ref([])
   // 当前 Bag 结束索引（用于显示分隔线）
   const bagEndIndex = ref(-1)
+
+  // 垃圾行系统状态
+  const garbageQueue = ref([])
+  const pendingGarbageAmount = ref(0)
+  const combo = ref(0)
+  const b2bLevel = ref(0)
+  const b2bCharge = ref(0)
 
   // 1. 游戏状态管理
   const gameState = useGameState()
@@ -126,8 +133,23 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
         if (engine) {
           bagEndIndex.value = engine.getBagEndIndex()
         }
+      },
+      onGarbageUpdate: (state) => {
+        garbageQueue.value = state.queue
+        pendingGarbageAmount.value = state.pendingAmount
+        combo.value = state.combo
+        b2bLevel.value = state.b2bLevel
+        b2bCharge.value = state.b2bCharge
       }
     })
+
+    // 绑定多人游戏
+    if (multiplayerInstance) {
+      multiplayerInstance.bindGameEngine(engine)
+    }
+
+    // 暴露引擎到全局，方便控制台调试
+    window.gameEngine = engine
 
     // 初始化默认主题
     const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
@@ -167,10 +189,20 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
       }
     })
     inputManager.value.attach()
+
+    // 绑定多人游戏（如果提供了实例）
+    if (multiplayerInstance) {
+      multiplayerInstance.bindGameEngine(engine)
+    }
   })
 
   onUnmounted(() => {
     if (inputManager.value) inputManager.value.detach()
+
+    // 解绑多人游戏
+    if (multiplayerInstance) {
+      multiplayerInstance.unbindGameEngine()
+    }
   })
 
   function handleStartBtn() {
@@ -299,6 +331,17 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
   }
 
   /**
+   * 测试垃圾行（开发用）
+   */
+  function testGarbage(lines = 5) {
+    if (engine && engine.isPlaying) {
+      const randomHole = Math.floor(Math.random() * 10)
+      engine.receiveGarbage(lines, randomHole, 'Test')
+      gameState.showEncouragementText(`接收${lines}行垃圾`, 2)
+    }
+  }
+
+  /**
    * 获取当前主题的绘制策略函数
    * 供 NextQueue 等外部组件使用，保持主题一致性
    */
@@ -309,20 +352,58 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas) {
     return null
   }
 
+  // 暴露给组件
   return {
-    ...gameState,
-    ...leaderboardState,
-    ...touchControls,
-    handleStartBtn,
-    handleRestart,
-    handleCancelSave: handleCancelSaveWrapper,
-    toggleThemeLock,
-    cycleTheme,
-    toggleAI,
-    isAIEnabled,
+    // 状态
+    score: gameState.score,
+    level: gameState.level,
+    lines: gameState.lines,
+    isPaused: gameState.isPaused,
+    isGameOver: gameState.isGameOver,
+    startBtnText: gameState.startBtnText,
+    showModal: leaderboardState.showModal,
+    modalTitle: leaderboardState.modalTitle,
+    finalScore: leaderboardState.finalScore,
+    showForm: leaderboardState.showForm,
+    showSubmitBtn: leaderboardState.showSubmitBtn,
+    showRestartBtn: leaderboardState.showRestartBtn,
+    isSubmitting: leaderboardState.isSubmitting,
+    submitBtnText: leaderboardState.submitBtnText,
+    playerName: leaderboardState.playerName,
+    playerMsg: leaderboardState.playerMsg,
+    leaderboard: leaderboardState.leaderboard,
+    showLeaderboard: leaderboardState.showLeaderboard,
+    currentThemeName: gameState.currentThemeName,
+    showEncouragement: gameState.showEncouragement,
+    encouragementText: gameState.encouragementText,
+    encouragementLevel: gameState.encouragementLevel,
     inputType,
+    isAIEnabled,
     previewQueue,
     bagEndIndex,
-    getDrawStrategy
+    
+    // 垃圾行状态
+    garbageQueue,
+    pendingGarbageAmount,
+    combo,
+    b2bLevel,
+    b2bCharge,
+
+    // 方法
+    handleStartBtn,
+    handleRestart,
+    toggleLeaderboard: leaderboardState.toggleLeaderboard,
+    handleCancelSave: leaderboardState.handleCancelSave,
+    handleSubmit: leaderboardState.handleSubmit,
+    startMobileAction: touchControls.startMobileAction,
+    stopMobileAction: touchControls.stopMobileAction,
+    toggleThemeLock,
+    cycleTheme,
+    getDrawStrategy,
+    toggleAI,
+    getComboColor: (c) => {
+        const colors = ['#fff', '#fff', '#4ec9b0', '#ce9178', '#dcdcaa', '#569cd6', '#c586c0']
+        return colors[Math.min(c, colors.length - 1)]
+    }
   }
 }

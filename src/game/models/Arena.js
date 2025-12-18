@@ -51,7 +51,8 @@ export class Arena {
     // 扫描并清除满行
     sweep() {
         let rowCount = 0
-        const clearedRows = [] 
+        const clearedRows = []
+        let clearedGarbage = false // 是否消除了垃圾行
 
         // 1. 收集满行信息
         for (let y = this.matrix.length - 1; y >= 0; --y) {
@@ -62,8 +63,14 @@ export class Arena {
                     break
                 }
             }
-            
+
             if (isFull) {
+                // 检查是否包含垃圾行
+                const hasGarbage = this.matrix[y].some(cell => cell === BLOCK_TYPES.GARBAGE)
+                if (hasGarbage) {
+                    clearedGarbage = true
+                }
+
                 clearedRows.push({
                     index: y,
                     data: [...this.matrix[y]]
@@ -74,7 +81,7 @@ export class Arena {
 
         // 如果没有消除，直接返回
         if (rowCount === 0) {
-            return { rowCount, clearedRows, isPerfectClear: false }
+            return { rowCount, clearedRows, clearedGarbage: false }
         }
 
         // 2. 构建新矩阵：保留未消除的行
@@ -93,12 +100,57 @@ export class Arena {
 
         return {
             rowCount,
-            clearedRows // 包含 {index, data}，用于播放爆炸特效
+            clearedRows, // 包含 {index, data}，用于播放爆炸特效
+            clearedGarbage // 是否消除了垃圾行
         }
     }
 
     isEmpty() {
         return this.matrix.every(row => row.every(cell => cell === 0))
+    }
+
+    /**
+     * 检查行是否包含垃圾行方块
+     */
+    containsGarbage(rowIndex) {
+        if (rowIndex < 0 || rowIndex >= this.height) return false
+        return this.matrix[rowIndex].some(cell => cell === BLOCK_TYPES.GARBAGE)
+    }
+
+    /**
+     * 插入垃圾行到场地底部
+     * @param {Array} garbageLines - 垃圾行数据 [{holeColumn, fromPlayer}]
+     * @returns {boolean} 是否插入成功（未溢出）
+     */
+    insertGarbage(garbageLines) {
+        if (!garbageLines || garbageLines.length === 0) return true
+
+        const lineCount = garbageLines.length
+
+        // 检查是否会溢出（顶部行是否为空）
+        for (let i = 0; i < lineCount; i++) {
+            const row = this.matrix[i]
+            if (row.some(cell => cell !== 0)) {
+                // 顶部有方块，插入会导致溢出
+                return false
+            }
+        }
+
+        // 1. 将现有内容向上移动
+        const newMatrix = []
+        for (let y = lineCount; y < this.height; y++) {
+            newMatrix.push([...this.matrix[y]])
+        }
+
+        // 2. 底部插入垃圾行
+        garbageLines.forEach(garbage => {
+            const row = new Array(this.width).fill(BLOCK_TYPES.GARBAGE)
+            row[garbage.holeColumn] = 0 // 洞口
+            newMatrix.push(row)
+        })
+
+        this.matrix = newMatrix
+        return true
     }
 
     // 处理炸弹爆炸清除

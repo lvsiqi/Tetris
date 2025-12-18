@@ -1,0 +1,383 @@
+/**
+ * Tetris 联机对战 WebSocket 客户端
+ *
+ * 功能：
+ * 1. 连接到游戏服务器
+ * 2. 发送攻击数据
+ * 3. 接收对手攻击
+ * 4. 房间管理（创建、加入、离开）
+ * 5. 游戏状态同步
+ * 6. 断线重连
+ *
+ * 设计理念：
+ * - 事件驱动：通过回调函数通知游戏状态变化
+ * - 自动重连：网络中断时自动重连
+ * - 心跳机制：保持连接活跃
+ * - 消息队列：网络延迟时缓存消息
+ */
+
+export class WebSocketClient {
+    constructor(url, options = {}) {
+        this.url = url
+        this.options = {
+            reconnectInterval: 3000,    // 重连间隔（ms）
+            reconnectAttempts: 5,       // 最大重连次数
+            heartbeatInterval: 30000,   // 心跳间隔（ms）
+            ...options
+        }
+
+        this.ws = null
+        this.isConnected = false
+        this.reconnectCount = 0
+        this.heartbeatTimer = null
+        this.messageQueue = [] // 离线消息队列
+
+        // 回调函数
+        this.callbacks = {
+            onOpen: null,
+            onClose: null,
+            onError: null,
+            onAttackReceived: null,     // 接收到攻击
+            onPlayerJoined: null,       // 玩家加入房间
+            onPlayerLeft: null,         // 玩家离开房间
+            onGameStart: null,          // 游戏开始
+            onGameEnd: null,            // 游戏结束
+            onRoomCreated: null,        // 房间创建成功
+            onRoomJoined: null,         // 加入房间成功
+            onRoomList: null,           // 房间列表
+            onPlayerState: null         // 玩家状态更新
+        }
+
+        // 当前状态
+        this.playerId = null
+        this.roomId = null
+        this.opponentId = null
+    }
+
+    /**
+     * 连接到服务器
+     */
+    connect() {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            console.warn('[WebSocket] Already connected')
+            return
+        }
+
+        console.log('[WebSocket] Connecting to', this.url)
+
+        try {
+            this.ws = new WebSocket(this.url)
+
+            this.ws.onopen = () => {
+                console.log('[WebSocket] Connected')
+                this.isConnected = true
+                this.reconnectCount = 0
+
+                // 启动心跳
+                this.startHeartbeat()
+
+                // 发送队列中的消息
+                this.flushMessageQueue()
+
+                // 触发回调
+                this.callbacks.onOpen?.()
+            }
+
+            this.ws.onmessage = (event) => {
+                this.handleMessage(event.data)
+            }
+
+            this.ws.onerror = (error) => {
+                console.error('[WebSocket] Error:', error)
+                this.callbacks.onError?.(error)
+            }
+
+            this.ws.onclose = (event) => {
+                console.log('[WebSocket] Disconnected', event.code, event.reason)
+                this.isConnected = false
+                this.stopHeartbeat()
+
+                // 触发回调
+                this.callbacks.onClose?.(event)
+
+                // 自动重连
+                if (this.reconnectCount < this.options.reconnectAttempts) {
+                    this.reconnectCount++
+                    console.log(`[WebSocket] Reconnecting (${this.reconnectCount}/${this.options.reconnectAttempts})...`)
+                    setTimeout(() => this.connect(), this.options.reconnectInterval)
+                } else {
+                    console.error('[WebSocket] Max reconnect attempts reached')
+                }
+            }
+        } catch (error) {
+            console.error('[WebSocket] Connection error:', error)
+            this.callbacks.onError?.(error)
+        }
+    }
+
+    /**
+     * 断开连接
+     */
+    disconnect() {
+        if (this.ws) {
+            this.ws.close()
+            this.ws = null
+        }
+        this.stopHeartbeat()
+        this.isConnected = false
+    }
+
+    /**
+     * 发送消息
+     */
+    send(type, data = {}) {
+        const message = {
+            type: type,
+            data: data,
+            timestamp: Date.now()
+        }
+
+        if (this.isConnected && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify(message))
+        } else {
+            // 离线时加入队列
+            console.warn('[WebSocket] Not connected, queuing message:', type)
+            this.messageQueue.push(message)
+        }
+    }
+
+    /**
+     * 处理接收到的消息
+     */
+    handleMessage(rawData) {
+        try {
+            const message = JSON.parse(rawData)
+            const { type, data } = message
+
+            console.log('[WebSocket] Received:', type, data)
+
+            switch (type) {
+                // 连接成功
+                case 'connected':
+                    this.playerId = data.playerId
+                    break
+
+                // 攻击数据
+                case 'attack':
+                    this.callbacks.onAttackReceived?.(data)
+                    break
+
+                // 房间管理
+                case 'room_created':
+                    this.roomId = data.roomId
+                    this.playerId = data.playerId  // 更新playerId
+                    this.callbacks.onRoomCreated?.(data)
+                    break
+
+                case 'room_joined':
+                    this.roomId = data.roomId
+                    this.playerId = data.playerId  // 更新playerId
+                    this.opponentId = data.opponentId
+                    this.callbacks.onRoomJoined?.(data)
+                    break
+
+                case 'room_list':
+                    this.callbacks.onRoomList?.(data.rooms)
+                    break
+
+                // 玩家事件
+                case 'player_joined':
+                    this.opponentId = data.playerId
+                    this.callbacks.onPlayerJoined?.(data)
+                    break
+
+                case 'player_left':
+                    this.opponentId = null
+                    this.callbacks.onPlayerLeft?.(data)
+                    break
+
+                // 游戏状态
+                case 'game_start':
+                    this.callbacks.onGameStart?.(data)
+                    break
+
+                case 'game_end':
+                    this.callbacks.onGameEnd?.(data)
+                    break
+
+                case 'player_state':
+                    this.callbacks.onPlayerState?.(data)
+                    break
+
+                // 心跳响应
+                case 'pong':
+                    // 心跳响应，无需处理
+                    break
+
+                // 错误消息
+                case 'error':
+                    console.error('[WebSocket] Server error:', data.message)
+                    this.callbacks.onError?.(new Error(data.message))
+                    break
+
+                default:
+                    console.warn('[WebSocket] Unknown message type:', type)
+            }
+        } catch (error) {
+            console.error('[WebSocket] Failed to parse message:', error)
+        }
+    }
+
+    /**
+     * 发送队列中的消息
+     */
+    flushMessageQueue() {
+        while (this.messageQueue.length > 0) {
+            const message = this.messageQueue.shift()
+            this.ws.send(JSON.stringify(message))
+        }
+    }
+
+    /**
+     * 启动心跳
+     */
+    startHeartbeat() {
+        this.stopHeartbeat()
+        this.heartbeatTimer = setInterval(() => {
+            if (this.isConnected) {
+                this.send('ping')
+            }
+        }, this.options.heartbeatInterval)
+    }
+
+    /**
+     * 停止心跳
+     */
+    stopHeartbeat() {
+        if (this.heartbeatTimer) {
+            clearInterval(this.heartbeatTimer)
+            this.heartbeatTimer = null
+        }
+    }
+
+    // ==================== 游戏相关方法 ====================
+
+    /**
+     * 创建房间
+     */
+    createRoom(roomName, playerName) {
+        this.send('create_room', {
+            roomName: roomName,
+            playerName: playerName
+        })
+    }
+
+    /**
+     * 加入房间
+     */
+    joinRoom(roomId, playerName) {
+        this.send('join_room', {
+            roomId: roomId,
+            playerName: playerName
+        })
+    }
+
+    /**
+     * 离开房间
+     */
+    leaveRoom() {
+        this.send('leave_room', {
+            roomId: this.roomId,
+            playerId: this.playerId
+        })
+        this.roomId = null
+        this.opponentId = null
+    }
+
+    /**
+     * 获取房间列表
+     */
+    getRoomList() {
+        this.send('get_room_list')
+    }
+
+    /**
+     * 发送攻击
+     */
+    sendAttack(attack) {
+        this.send('attack', {
+            fromPlayer: this.playerId,
+            toPlayer: this.opponentId,
+            roomId: this.roomId,
+            attack: {
+                damage: attack.damage,
+                sent: attack.sent,
+                cancelled: attack.cancelled,
+                actionType: attack.actionType,
+                combo: attack.state.combo,
+                b2bLevel: attack.state.b2bLevel
+            }
+        })
+    }
+
+    /**
+     * 发送游戏状态
+     */
+    sendGameState(state) {
+        this.send('player_state', {
+            playerId: this.playerId,
+            roomId: this.roomId,
+            state: {
+                score: state.score,
+                lines: state.lines,
+                level: state.level,
+                combo: state.combo,
+                b2bLevel: state.b2bLevel,
+                pendingGarbage: state.pendingGarbage
+            }
+        })
+    }
+
+    /**
+     * 发送游戏开始信号
+     */
+    sendGameStart() {
+        this.send('game_start', {
+            roomId: this.roomId,
+            playerId: this.playerId
+        })
+    }
+
+    /**
+     * 发送游戏结束信号
+     */
+    sendGameEnd(score, lines) {
+        this.send('game_end', {
+            roomId: this.roomId,
+            playerId: this.playerId,
+            score: score,
+            lines: lines
+        })
+    }
+
+    /**
+     * 设置回调函数
+     */
+    on(event, callback) {
+        if (this.callbacks.hasOwnProperty(`on${event.charAt(0).toUpperCase() + event.slice(1)}`)) {
+            this.callbacks[`on${event.charAt(0).toUpperCase() + event.slice(1)}`] = callback
+        } else {
+            console.warn(`[WebSocket] Unknown event: ${event}`)
+        }
+    }
+
+    /**
+     * 移除回调函数
+     */
+    off(event) {
+        const callbackKey = `on${event.charAt(0).toUpperCase() + event.slice(1)}`
+        if (this.callbacks.hasOwnProperty(callbackKey)) {
+            this.callbacks[callbackKey] = null
+        }
+    }
+}

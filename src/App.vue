@@ -15,6 +15,13 @@
     <!-- 中间：游戏主区域 -->
     <div class="game-area">
       <div class="game-board">
+        <GarbageQueue
+          :queue="garbageQueue"
+          :pendingAmount="pendingGarbageAmount"
+          :combo="combo"
+          :b2bLevel="b2bLevel"
+          :b2bCharge="b2bCharge"
+        />
         <canvas ref="gameCanvas" width="300" height="600"></canvas>
 
         <!-- 特效层 (放回游戏区域，通过CSS控制溢出) -->
@@ -71,6 +78,7 @@
       <div class="btn-group">
         <button id="start-btn" @click="handleStartBtn">{{ startBtnText }}</button>
         <button id="rank-btn" @click="toggleLeaderboard">排行榜</button>
+        <button id="multiplayer-btn" @click="toggleMultiplayerLobby">多人对战</button>
         <button id="ai-btn" @click="toggleAI" :class="{ active: isAIEnabled }">AI 托管</button>
       </div>
     </div>
@@ -99,6 +107,23 @@
       @restart="handleRestart"
     />
 
+    <!-- 多人游戏大厅 -->
+    <MultiplayerLobby
+      :visible="showMultiplayerLobby"
+      :is-connected="multiplayer.isConnected.value"
+      :connecting="multiplayer.connecting.value"
+      :room-list="multiplayer.roomList.value"
+      :current-room="multiplayer.currentRoom.value"
+      :error-message="multiplayer.errorMessage.value"
+      @close="toggleMultiplayerLobby"
+      @connect="multiplayer.connect"
+      @create-room="multiplayer.createRoom"
+      @join-room="multiplayer.joinRoom"
+      @leave-room="multiplayer.leaveRoom"
+      @refresh-rooms="multiplayer.refreshRoomList"
+      @start-game="multiplayer.startGame"
+    />
+
     <!-- 移动端控制器 -->
     <MobileControls
       @start-action="startMobileAction"
@@ -121,10 +146,26 @@ import MobileControls from './components/MobileControls.vue'
 import ThemeSwitcher from './components/ThemeSwitcher.vue'
 import SeasonBackground from './components/SeasonBackground.vue'
 import NextQueue from './components/NextQueue.vue'
+import MultiplayerLobby from './components/MultiplayerLobby.vue'
+import GarbageQueue from './components/GarbageQueue.vue'
+import { useMultiplayer } from './composables/useMultiplayer'
 
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
 const holdCanvas = ref(null)
+
+// 多人游戏状态
+const multiplayer = useMultiplayer()
+const showMultiplayerLobby = ref(false)
+
+const toggleMultiplayerLobby = () => {
+  showMultiplayerLobby.value = !showMultiplayerLobby.value
+}
+
+// 设置游戏开始回调：关闭大厅
+multiplayer.setOnGameStarting(() => {
+  showMultiplayerLobby.value = false
+})
 
 // 移动端硬核模式状态
 const isHardcoreMode = ref(false)
@@ -170,8 +211,9 @@ const {
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, currentThemeName,
   inputType, toggleAI, isAIEnabled,
-  previewQueue, bagEndIndex, getDrawStrategy
-} = useGameLogic(gameCanvas, nextCanvas, holdCanvas)
+  previewQueue, bagEndIndex, getDrawStrategy,
+  garbageQueue, pendingGarbageAmount, b2bLevel, b2bCharge
+} = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
 
 // 禁止右键菜单（防止移动端长按弹出菜单）
 const preventContextMenu = (e) => {
