@@ -307,10 +307,11 @@ export class WebSocketClient {
     /**
      * 创建房间
      */
-    createRoom(roomName, playerName) {
+    createRoom(roomName, playerName, preset = 'standard') {
         this.send('create_room', {
             roomName: roomName,
-            playerName: playerName
+            playerName: playerName,
+            preset: preset  // 新增：难度预设
         })
     }
 

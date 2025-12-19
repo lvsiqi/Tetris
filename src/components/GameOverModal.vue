@@ -2,51 +2,53 @@
   <div v-if="visible" class="modal">
     <div class="modal-content">
       <span class="close-btn" @click="$emit('cancel')">×</span>
-      <h2>{{ title }}</h2>
-      
-      <!-- Multiplayer Result -->
-      <div v-if="isMultiplayer" class="multiplayer-result-container">
-         <p class="multiplayer-result" :class="result">
-            {{ result === 'win' ? '恭喜你赢了！' : '很遗憾你输了' }}
-         </p>
+
+      <!-- Multiplayer Result (with styled text) -->
+      <div v-if="isMultiplayer && result" class="multiplayer-result-container">
+        <p class="multiplayer-result" :class="result">
+          {{ result === 'win' ? '恭喜你赢了！' : '很遗憾你输了' }}
+        </p>
       </div>
+
+      <!-- Single Player Title -->
+      <h2 v-else>{{ title }}</h2>
 
       <!-- Score (Always Show) -->
       <p class="final-score-display">最终得分: {{ score }}</p>
-      
+
       <div v-if="showForm && !isMultiplayer" id="high-score-form">
         <p class="highlight">恭喜！你进入了前十名！</p>
         <div class="form-group">
           <label for="player-name">你的名字 (10汉字/20字符):</label>
-          <input 
-            :value="playerName" 
+          <input
+            :value="playerName"
             @input="$emit('update:playerName', $event.target.value)"
-            type="text" 
-            placeholder="输入名字" 
+            type="text"
+            placeholder="输入名字"
             maxlength="20"
           >
         </div>
         <div class="form-group">
           <label for="player-msg">留下一句话:</label>
-          <input 
+          <input
             :value="playerMsg"
             @input="$emit('update:playerMsg', $event.target.value)"
-            type="text" 
+            type="text"
             placeholder="例如：无敌是多么寂寞"
           >
         </div>
       </div>
 
       <div class="modal-buttons">
-        <button 
-          v-if="showSubmitBtn" 
-          @click="$emit('submit')" 
+        <button
+          v-if="showSubmitBtn"
+          @click="$emit('submit')"
           :disabled="isSubmitting"
         >
           {{ submitBtnText }}
         </button>
-        <button 
-          v-if="showRestartBtn" 
+        <button
+          v-if="showRestartBtn"
           @click="$emit('restart')"
         >
           重新开始

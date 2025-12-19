@@ -7,6 +7,7 @@ import { useLeaderboard } from './useLeaderboard'
 import { useTouchControls } from './useTouchControls'
 import { THEME_THRESHOLDS, MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
 import { GAME_STATES } from '../game/config/constants'
+import { getPresetById } from '../game/config/garbageConfig'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInstance = null) {
   let engine = null
@@ -49,13 +50,20 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     initUser()
     leaderboardState.refreshLeaderboard()
 
-    // NEW: 根据是否联机选择配置
-    const garbageMode = multiplayerInstance ? 'multiplayer' : 'solo'
+    // NEW: 根据联机模式和难度预设选择配置
+    let garbageOptions = null
+    if (multiplayerInstance && multiplayerInstance.roomPreset) {
+      // 联机模式：使用房间选择的难度预设
+      const preset = getPresetById(multiplayerInstance.roomPreset.value)
+      garbageOptions = preset.options
+      console.log('[GameLogic] Using multiplayer preset:', preset.name, preset.icon)
+    }
+    // 如果没有指定配置，引擎会根据 garbageMode 自动选择
 
     // AI 模式下 UI 更新节流时间 (ms)
     let lastScoreUpdateTime = 0
     let lastGarbageUpdateTime = 0
-    const UI_UPDATE_THROTTLE = 60 
+    const UI_UPDATE_THROTTLE = 60
 
     engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, {
       onScore: (stats) => {
@@ -144,9 +152,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         // 延迟显示结算弹窗，让玩家看清最后的场地状态
         setTimeout(async () => {
           await leaderboardState.handleGameOver(final)
-          
-          // 如果是多人对战，覆盖标题显示输赢
-          if (multiplayerInstance && multiplayerInstance.gameResult.value) {
+
+          // 如果是多人对战且还在房间内，覆盖标题显示输赢
+          if (multiplayerInstance && multiplayerInstance.isInRoom.value && multiplayerInstance.gameResult.value) {
             const result = multiplayerInstance.gameResult.value
             leaderboardState.modalTitle.value = result === 'win' ? '恭喜！你赢了！' : '遗憾！你输了！'
           }
@@ -204,8 +212,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
       }
     }, {
-      // NEW: 传递 garbageMode 配置
-      garbageMode: garbageMode
+      // NEW: 传递自定义垃圾行配置
+      garbageOptions: garbageOptions,
+      // 向后兼容：如果没有自定义配置，使用模式配置
+      garbageMode: garbageOptions ? undefined : (multiplayerInstance ? 'multiplayer' : 'solo')
     })
 
     // 绑定多人游戏
@@ -395,19 +405,19 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         cancelAnimationFrame(engine.animationId)
         engine.animationId = null
       }
-      
+
       engine.resetBoard()
       engine.scoring.reset()
       engine.state = GAME_STATES.READY
-      engine.isGameOver = false // 强制重置结束状态
-      
+      // isGameOver 是 getter，通过 state 自动计算，不需要手动设置
+
       // Clear queues
       previewQueue.value = engine.getPreviewQueue()
       bagEndIndex.value = engine.getBagEndIndex()
     }
     gameState.resetGameState()
     gameState.startBtnText.value = '开始游戏'
-    
+
     // 确保输入循环运行（如果之前被暂停停止了）
     if (inputManager.value) {
         inputManager.value.startLoop()

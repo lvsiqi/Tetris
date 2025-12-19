@@ -475,6 +475,21 @@
         display: none;
     }
 
+    /* Multiplayer Result Colors - macOS System Style */
+    .multiplayer-result {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+    }
+
+    .multiplayer-result.win {
+        color: var(--macos-green) !important; /* macOS 系统绿色 */
+        text-shadow: 0 0 8px rgba(48, 209, 88, 0.3) !important;
+    }
+
+    .multiplayer-result.lose {
+        color: var(--macos-red) !important; /* macOS 系统红色 */
+        text-shadow: 0 0 8px rgba(255, 69, 58, 0.3) !important;
+    }
+
     .modal h2 {
         font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
         font-size: 1.4rem;

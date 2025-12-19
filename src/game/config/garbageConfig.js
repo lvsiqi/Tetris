@@ -161,91 +161,172 @@ export const DIFFICULT_CLEARS = [
     'o-spin-2'
 ]
 
-// ==================== 预设配置选项 ====================
+// ==================== 基础配置构建函数 ====================
 
 /**
- * 单机模式配置（更宽松的规则，适合练习）
+ * 创建基础配置（所有配置的公共部分）
+ * @private
  */
-export const SOLO_MODE_OPTIONS = {
-    // Combo 模式
-    mode: COMBO_CONFIG.MODE,
+function createBaseOptions() {
+    return {
+        // Combo 模式
+        mode: COMBO_CONFIG.MODE,
 
-    // B2B 配置
-    enableB2BCharge: B2B_CONFIG.ENABLE_CHARGE,
-    maxB2BLevel: B2B_CONFIG.MAX_LEVEL,
-    b2bChargeStartAt: B2B_CONFIG.CHARGE_START,
-    b2bChargePower: B2B_CONFIG.CHARGE_POWER,
+        // B2B 配置
+        enableB2BCharge: B2B_CONFIG.ENABLE_CHARGE,
+        maxB2BLevel: B2B_CONFIG.MAX_LEVEL,
+        b2bChargeStartAt: B2B_CONFIG.CHARGE_START,
+        b2bChargePower: B2B_CONFIG.CHARGE_POWER,
 
-    // 队列限制
-    maxOutgoing: QUEUE_LIMITS.MAX_OUTGOING,
-    outgoingMergeWindow: QUEUE_LIMITS.OUTGOING_MERGE_WINDOW,
-    maxIncoming: QUEUE_LIMITS.MAX_INCOMING,
-    maxActive: QUEUE_LIMITS.MAX_ACTIVE,
-    maxFlushPerLock: QUEUE_LIMITS.MAX_FLUSH_PER_LOCK,
+        // 队列限制
+        maxOutgoing: QUEUE_LIMITS.MAX_OUTGOING,
+        outgoingMergeWindow: QUEUE_LIMITS.OUTGOING_MERGE_WINDOW,
+        maxIncoming: QUEUE_LIMITS.MAX_INCOMING,
+        maxActive: QUEUE_LIMITS.MAX_ACTIVE,
+        maxFlushPerLock: QUEUE_LIMITS.MAX_FLUSH_PER_LOCK,
 
-    // 延迟配置（单机模式：更短的延迟，更快的反馈）
-    activationDelay: 500,         // 0.5s（比联机短）
-    windingThreshold: 250,        // 0.25s
-    windupThreshold: 10,          // 10 行以上才触发 Windup（比联机高）
-    windupChunkSize: DELAY_CONFIG.WINDUP_CHUNK_SIZE,
-    windupChunkDelay: DELAY_CONFIG.WINDUP_CHUNK_DELAY,
+        // Windup 配置
+        windupChunkSize: DELAY_CONFIG.WINDUP_CHUNK_SIZE,
+        windupChunkDelay: DELAY_CONFIG.WINDUP_CHUNK_DELAY,
 
-    // 抵消策略
-    cancelStrategy: CANCEL_CONFIG.STRATEGY,
-    allowActiveCancel: CANCEL_CONFIG.ALLOW_ACTIVE_CANCEL,
-    allowWindingCancel: CANCEL_CONFIG.ALLOW_WINDING_CANCEL,
-    allowQueuedCancel: CANCEL_CONFIG.ALLOW_QUEUED_CANCEL,
+        // 抵消策略
+        cancelStrategy: CANCEL_CONFIG.STRATEGY,
 
-    // 洞口生成
-    avoidSameHole: HOLE_CONFIG.AVOID_SAME_HOLE,
-    sameHoleProbability: HOLE_CONFIG.SAME_HOLE_PROBABILITY,
-    minHoleColumn: HOLE_CONFIG.MIN_COLUMN,
-    maxHoleColumn: HOLE_CONFIG.MAX_COLUMN
+        // 洞口生成
+        avoidSameHole: HOLE_CONFIG.AVOID_SAME_HOLE,
+        sameHoleProbability: HOLE_CONFIG.SAME_HOLE_PROBABILITY,
+        minHoleColumn: HOLE_CONFIG.MIN_COLUMN,
+        maxHoleColumn: HOLE_CONFIG.MAX_COLUMN
+    }
+}
+
+// ==================== 配置预设集合 ====================
+
+/**
+ * 预设配置集合（供 UI 快速选择）
+ * 所有模式都从这里统一管理
+ */
+export const CONFIG_PRESETS = {
+    // 单机练习模式（快速反馈）
+    solo: {
+        id: 'solo',
+        name: '单机练习',
+        description: '更短的延迟，适合练习和熟悉游戏',
+        icon: '🎮',
+        options: {
+            ...createBaseOptions(),
+            activationDelay: 500,         // 0.5s（快速反馈）
+            windingThreshold: 250,        // 0.25s
+            windupThreshold: 10,          // 10 行以上才触发 Windup
+            maxFlushPerLock: 20,
+            allowActiveCancel: true,
+            allowWindingCancel: true,
+            allowQueuedCancel: false
+        }
+    },
+
+    // 标准模式（TETR.IO 规则）
+    standard: {
+        id: 'standard',
+        name: '标准模式',
+        description: '遵循 TETR.IO 标准规则，平衡的竞技体验',
+        icon: '⚖️',
+        options: {
+            ...createBaseOptions(),
+            activationDelay: DELAY_CONFIG.ACTIVATION_DELAY,  // 1s
+            windingThreshold: DELAY_CONFIG.WINDING_THRESHOLD,  // 0.5s
+            windupThreshold: DELAY_CONFIG.WINDUP_THRESHOLD,  // 8 行
+            maxFlushPerLock: 20,
+            allowActiveCancel: true,
+            allowWindingCancel: true,
+            allowQueuedCancel: false
+        }
+    },
+
+    // 休闲模式（更宽松）
+    casual: {
+        id: 'casual',
+        name: '休闲模式',
+        description: '更长的反应时间，更少的垃圾行，适合新手',
+        icon: '😊',
+        options: {
+            ...createBaseOptions(),
+            activationDelay: 1500,        // 1.5s
+            windingThreshold: 750,        // 0.75s
+            windupThreshold: 6,           // 6 行触发
+            maxFlushPerLock: 10,          // 单次最多 10 行
+            maxB2BLevel: 10,              // B2B 上限降低
+            allowActiveCancel: true,
+            allowWindingCancel: true,
+            allowQueuedCancel: false
+        }
+    },
+
+    // 竞技模式（更严格）
+    competitive: {
+        id: 'competitive',
+        name: '竞技模式',
+        description: '更短的反应时间，更多的垃圾行，高手对决',
+        icon: '🔥',
+        options: {
+            ...createBaseOptions(),
+            activationDelay: 500,         // 0.5s
+            windingThreshold: 250,        // 0.25s
+            windupThreshold: 12,          // 12 行才触发
+            maxFlushPerLock: 30,          // 单次最多 30 行
+            maxB2BLevel: 20,              // B2B 上限提高
+            allowActiveCancel: true,
+            allowWindingCancel: true,
+            allowQueuedCancel: false
+        }
+    },
+
+    // 极限模式（最困难）
+    extreme: {
+        id: 'extreme',
+        name: '极限模式',
+        description: '瞬间激活，无上限垃圾行，极致挑战',
+        icon: '💀',
+        options: {
+            ...createBaseOptions(),
+            activationDelay: 200,         // 0.2s（瞬间）
+            windingThreshold: 100,        // 0.1s
+            windupThreshold: 999,         // 禁用 Windup
+            maxFlushPerLock: 50,          // 单次最多 50 行
+            maxB2BLevel: 30,              // B2B 无限制
+            allowActiveCancel: true,
+            allowWindingCancel: true,
+            allowQueuedCancel: false
+        }
+    }
 }
 
 /**
- * 联机模式配置（标准 TETR.IO 规则）
+ * 向后兼容：单机模式配置
+ * @deprecated 请使用 CONFIG_PRESETS.solo.options
  */
-export const MULTIPLAYER_MODE_OPTIONS = {
-    // 继承单机模式的基础配置
-    ...SOLO_MODE_OPTIONS,
+export const SOLO_MODE_OPTIONS = CONFIG_PRESETS.solo.options
 
-    // 联机特有配置（覆盖单机配置）
-    activationDelay: DELAY_CONFIG.ACTIVATION_DELAY,  // 1s（标准延迟）
-    windingThreshold: DELAY_CONFIG.WINDING_THRESHOLD,  // 0.5s
-    windupThreshold: DELAY_CONFIG.WINDUP_THRESHOLD,  // 8 行触发（更容易触发）
-
-    // 联机抵消策略（更严格）
-    allowActiveCancel: true,     // 允许抵消已激活的
-    allowWindingCancel: true,    // 允许抵消即将激活的
-    allowQueuedCancel: false     // 不允许抵消排队中的（保持紧张感）
-}
+/**
+ * 向后兼容：联机模式配置
+ * @deprecated 请使用 CONFIG_PRESETS.standard.options
+ */
+export const MULTIPLAYER_MODE_OPTIONS = CONFIG_PRESETS.standard.options
 
 /**
  * 创建自定义配置
- * 用于房主创建自定义规则房间
- *
  * @param {Object} overrides - 覆盖的配置项
  * @returns {Object} 合并后的配置
- *
- * @example
- * // 创建一个低延迟、高上限的自定义房间
- * const customConfig = createCustomOptions({
- *   activationDelay: 300,
- *   maxB2BLevel: 20,
- *   maxFlushPerLock: 10
- * })
  */
 export function createCustomOptions(overrides = {}) {
     return {
-        ...MULTIPLAYER_MODE_OPTIONS,
+        ...CONFIG_PRESETS.standard.options,
         ...overrides
     }
 }
 
 // ==================== 默认导出 ====================
-// 默认使用单机模式配置
-export const DEFAULT_OPTIONS = SOLO_MODE_OPTIONS
+export const DEFAULT_OPTIONS = CONFIG_PRESETS.solo.options
 
 // ==================== 配置验证函数 ====================
 
@@ -296,53 +377,23 @@ export function validateOptions(options) {
     }
 }
 
-// ==================== 配置预设集合 ====================
+// ==================== 辅助函数 ====================
 
 /**
- * 预设配置集合（供 UI 快速选择）
+ * 获取预设配置列表（用于 UI 下拉框）
  */
-export const CONFIG_PRESETS = {
-    // 标准模式
-    standard: {
-        name: '标准模式',
-        description: '遵循 TETR.IO 标准规则',
-        options: MULTIPLAYER_MODE_OPTIONS
-    },
+export function getPresetList() {
+    return Object.entries(CONFIG_PRESETS).map(([key, preset]) => ({
+        value: key,
+        label: preset.name,
+        description: preset.description,
+        icon: preset.icon
+    }))
+}
 
-    // 休闲模式（更宽松）
-    casual: {
-        name: '休闲模式',
-        description: '更长的反应时间，更少的垃圾行',
-        options: createCustomOptions({
-            activationDelay: 1500,
-            windupThreshold: 6,
-            maxFlushPerLock: 10,
-            maxB2BLevel: 10
-        })
-    },
-
-    // 竞技模式（更严格）
-    competitive: {
-        name: '竞技模式',
-        description: '更短的反应时间，更多的垃圾行',
-        options: createCustomOptions({
-            activationDelay: 500,
-            windupThreshold: 12,
-            maxFlushPerLock: 30,
-            maxB2BLevel: 20,
-            allowQueuedCancel: false
-        })
-    },
-
-    // 极限模式（最困难）
-    extreme: {
-        name: '极限模式',
-        description: '瞬间激活，无上限垃圾行',
-        options: createCustomOptions({
-            activationDelay: 200,
-            windupThreshold: 999,  // 禁用 Windup
-            maxFlushPerLock: 50,
-            maxB2BLevel: 30
-        })
-    }
+/**
+ * 根据 ID 获取预设配置
+ */
+export function getPresetById(presetId) {
+    return CONFIG_PRESETS[presetId] || CONFIG_PRESETS.standard
 }

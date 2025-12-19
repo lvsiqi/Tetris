@@ -36,11 +36,21 @@ export class TetrisEngine {
         this.arena = dependencies.arena || new Arena(COLS, ROWS)
         this.bombSystem = new BombSystem(this.arena, this.particleSystem, this.sound, this.renderer)
 
-        // Garbage System（根据模式选择配置）
-        const garbageMode = dependencies.garbageMode || 'solo'  // 'solo' | 'multiplayer'
-        const garbageOptions = garbageMode === 'solo' ?
-            SOLO_MODE_OPTIONS :
-            MULTIPLAYER_MODE_OPTIONS
+        // Garbage System（支持自定义配置）
+        // 优先级：自定义配置 > 模式配置 > 默认配置
+        let garbageOptions
+        if (dependencies.garbageOptions) {
+            // 1. 直接传入配置对象（最高优先级）
+            garbageOptions = dependencies.garbageOptions
+        } else if (dependencies.garbageMode) {
+            // 2. 通过模式名称选择（兼容旧版）
+            garbageOptions = dependencies.garbageMode === 'solo' ?
+                SOLO_MODE_OPTIONS :
+                MULTIPLAYER_MODE_OPTIONS
+        } else {
+            // 3. 默认单机模式
+            garbageOptions = SOLO_MODE_OPTIONS
+        }
 
         this.garbageSystem = dependencies.garbageSystem ||
             new GarbageSystem(garbageOptions)

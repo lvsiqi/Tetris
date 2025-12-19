@@ -364,7 +364,7 @@
     filter: grayscale(100%);
 }
 
-/* Multiplayer Result Styles */
+/* Multiplayer Result Styles - Base Structure */
 .multiplayer-result-container {
     margin-bottom: 15px;
 }
@@ -374,17 +374,10 @@
     font-weight: bold;
     text-align: center;
     margin: 0;
+    color: #fff; /* 默认白色，平台特定样式会覆盖 */
 }
 
-.multiplayer-result.win {
-    color: #4ecca3;
-    text-shadow: 0 0 10px rgba(78, 204, 163, 0.5);
-}
-
-.multiplayer-result.lose {
-    color: #ff5252;
-    text-shadow: 0 0 10px rgba(255, 82, 82, 0.5);
-}
+/* Platform-specific colors are defined in desktop-macos.css and mobile.css */
 
 .final-score-display {
     font-size: 1.2rem;

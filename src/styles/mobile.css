@@ -1198,6 +1198,40 @@
        Game Over Modal - Sci-Fi Mech Style
        ========================================= */
 
+    /* Multiplayer Result Colors - Sci-Fi Mech Style */
+    .multiplayer-result-container {
+        position: relative;
+        z-index: 2;
+        margin: 0;
+        padding: 20px 20px 15px 20px;
+
+        /* Tech Header Background - ‰∏é h2 ‰øùÊåÅ‰∏ÄËá¥ */
+        background: linear-gradient(90deg, rgba(78, 204, 163, 0.15), transparent);
+        border-bottom: 1px solid rgba(78, 204, 163, 0.3);
+        border-left: 3px solid var(--accent-color);
+        box-shadow: 0 0 10px rgba(78, 204, 163, 0.2);
+    }
+
+    .multiplayer-result.win {
+        color: #4ecca3 !important; /* ÁßëÂπªÊú∫Áî≤È£éÊ†º - ÈùíËâ≤ËçßÂÖâ */
+        text-shadow: 0 0 10px rgba(78, 204, 163, 0.5) !important;
+        font-size: 1.5rem;
+        font-family: 'Courier New', monospace;
+        text-transform: uppercase;
+        letter-spacing: 3px;
+        margin: 0;
+    }
+
+    .multiplayer-result.lose {
+        color: #ff5252 !important; /* ÁßëÂπªÊú∫Áî≤È£éÊ†º - Á∫¢Ëâ≤Ë≠¶Âëä */
+        text-shadow: 0 0 10px rgba(255, 82, 82, 0.5) !important;
+        font-size: 1.5rem;
+        font-family: 'Courier New', monospace;
+        text-transform: uppercase;
+        letter-spacing: 3px;
+        margin: 0;
+    }
+
     /* Modal Backdrop - Enhanced Blur */
     .modal {
         backdrop-filter: blur(15px);
@@ -1276,8 +1310,8 @@
         font-family: 'Courier New', monospace;
         text-transform: uppercase;
         letter-spacing: 3px;
-        color: #fff;
-        text-shadow: 0 0 10px rgba(78, 204, 163, 0.5);
+        color: #fff !important;
+        text-shadow: 0 0 10px rgba(78, 204, 163, 0.5) !important;
 
         /* Tech Header Background */
         background: linear-gradient(90deg, rgba(78, 204, 163, 0.15), transparent);
@@ -1289,19 +1323,20 @@
     }
 
     /* Score Display - Holographic Effect */
-    #final-score-display {
+    #final-score-display,
+    .final-score-display {
         position: relative;
         z-index: 2;
-        font-size: 3rem;
+        font-size: 1.8rem;
         font-family: 'Courier New', monospace;
         font-weight: bold;
-        color: #00f3ff;
+        color: #00f3ff !important;
         text-shadow:
-            0 0 10px rgba(0, 243, 255, 0.8),
-            0 0 20px rgba(0, 243, 255, 0.5),
-            0 0 30px rgba(0, 243, 255, 0.3);
-        margin: 25px 0;
-        letter-spacing: 2px;
+            0 0 10px rgba(0, 243, 255, 0.8) !important,
+            0 0 20px rgba(0, 243, 255, 0.5) !important,
+            0 0 30px rgba(0, 243, 255, 0.3) !important;
+        margin: 15px 0;
+        letter-spacing: 1px;
 
         /* Scanline Effect */
         background: linear-gradient(
@@ -1574,7 +1609,7 @@
     }
 }
 
-/* µπº∆ ±∏≤∏«≤„ - “∆∂Ø∂À  ≈‰ */
+/* ÔøΩÔøΩÔøΩÔøΩ ±ÔøΩÔøΩÔøΩ«≤ÔøΩ - ÔøΩ∆∂ÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩ */
 #countdown-overlay {
     position: absolute;
     top: 0;

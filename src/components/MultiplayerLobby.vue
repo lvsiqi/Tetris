@@ -97,6 +97,20 @@
                 @keyup.enter="createRoom"
               />
             </div>
+
+            <!-- 难度选择器 -->
+            <div class="form-group">
+              <label>游戏难度：</label>
+              <select v-model="selectedPreset" class="preset-selector">
+                <option v-for="preset in presetOptions" :key="preset.value" :value="preset.value">
+                  {{ preset.icon }} {{ preset.label }}
+                </option>
+              </select>
+              <div class="preset-description">
+                {{ selectedPresetInfo.description }}
+              </div>
+            </div>
+
             <button class="primary-btn" @click="createRoom" :disabled="!canCreateRoom">
               创建房间
             </button>
@@ -187,6 +201,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
+import { getPresetList, getPresetById } from '../game/config/garbageConfig'
 
 const props = defineProps({
   visible: Boolean,
@@ -224,6 +239,15 @@ const emit = defineEmits([
 const serverUrl = ref(MULTIPLAYER_CONFIG.DEFAULT_SERVER_URL)
 const newRoomName = ref('')
 const activeTab = ref('list')
+const selectedPreset = ref('standard') // 默认标准模式
+
+// 预设配置列表
+const presetOptions = getPresetList()
+
+// 当前选中的预设信息
+const selectedPresetInfo = computed(() => {
+  return getPresetById(selectedPreset.value)
+})
 
 // 连接状态显示
 const connectionStatusClass = computed(() => {
@@ -257,7 +281,8 @@ const createRoom = () => {
 
   emit('create-room', {
     roomName: newRoomName.value.trim(),
-    playerName: props.playerName
+    playerName: props.playerName,
+    preset: selectedPreset.value  // 传递难度预设
   })
 
   newRoomName.value = ''
@@ -441,6 +466,41 @@ watch(() => props.visible, (newVal) => {
   font-size: 16px;
   transition: border-color 0.3s;
   box-sizing: border-box;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: #667eea;
+}
+
+/* 难度选择器样式 */
+.preset-selector {
+  width: 100%;
+  padding: 12px 15px;
+  border: 2px solid #3d3d5c;
+  border-radius: 8px;
+  background: #2d2d44;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+  transition: border-color 0.3s;
+  box-sizing: border-box;
+}
+
+.preset-selector:hover {
+  border-color: #667eea;
+}
+
+.preset-description {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #a0a0b0;
+  line-height: 1.4;
+  padding: 8px 12px;
+  background: rgba(102, 126, 234, 0.1);
+  border-radius: 6px;
+  border-left: 3px solid #667eea;
 }
 
 .form-group input:focus {

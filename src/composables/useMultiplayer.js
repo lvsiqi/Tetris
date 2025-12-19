@@ -39,9 +39,12 @@ export function useMultiplayer() {
   // 准备状态
   const isReady = ref(false)
   const opponentReady = ref(false)
-  
+
   // 游戏进行状态
   const isGamePlaying = ref(false)
+
+  // 房间配置（难度预设）
+  const roomPreset = ref('standard') // 默认标准模式
 
   // 外部回调
   const callbacks = {
@@ -143,27 +146,105 @@ export function useMultiplayer() {
     // 玩家离开
     wsClient.value.on('PlayerLeft', (data) => {
       console.log('[Multiplayer] Player left:', data)
-      
+
       if (currentRoom.value) {
         const wasOwner = currentRoom.value.isOwner
-        
+
         if (!wasOwner) {
           // 如果我不是房主，且有人离开了，那一定是房主离开了（因为是2人房间）
           // 房主离开后，服务器会删除房间
           errorMessage.value = '房主已离开，房间已解散'
           currentRoom.value = null
           isGamePlaying.value = false // 游戏强制结束
-          if (gameEngine.value && gameEngine.value.isPlaying) {
-            gameEngine.value.pause()
+
+          // 完全重置游戏引擎状态
+          if (gameEngine.value) {
+            // 停止动画循环
+            if (gameEngine.value.animationId) {
+              cancelAnimationFrame(gameEngine.value.animationId)
+              gameEngine.value.animationId = null
+            }
+
+            // 重置到初始状态
+            gameEngine.value.resetBoard()
+            gameEngine.value.state = 'READY'
+            gameEngine.value.currentPiece = null
+            gameEngine.value.nextPiece = null
+            gameEngine.value.garbageSystem.reset()
+
+            // 触发垃圾行状态更新回调，清空 UI 显示
+            if (gameEngine.value.callbacks.onGarbageUpdate) {
+              gameEngine.value.callbacks.onGarbageUpdate({
+                outgoingQueue: [],
+                incomingQueue: [],
+                combo: 0,
+                b2bLevel: 0,
+                b2bCharge: 0
+              })
+            }
+
+            // 触发渲染更新
+            if (gameEngine.value.renderer) {
+              gameEngine.value.renderer.render(gameEngine.value, gameEngine.value.particleSystem)
+              gameEngine.value.renderer.drawNextPiece(null)
+              gameEngine.value.renderer.drawHoldPiece(null)
+            }
           }
-          console.log('[Multiplayer] Host left, room dissolved')
+
+          // 清空游戏结果，避免单机模式游戏结束时显示联机结果
+          gameResult.value = null
+
+          console.log('[Multiplayer] Host left, room dissolved, game reset')
         } else {
           // 我是房主，对手离开了
           currentRoom.value.opponentName = null
           isGamePlaying.value = false // 游戏强制结束
-          if (gameEngine.value && gameEngine.value.isPlaying) {
-            console.log(`[Multiplayer] Opponent ${data.playerName} left`)
-            gameEngine.value.pause()
+
+          // 对手离开，我方胜利
+          if (gameEngine.value && gameEngine.value.state === 'PLAYING') {
+            gameResult.value = 'win'
+
+            // 触发游戏结束（标记为远程触发，避免发送 game_end）
+            gameEngine.value._remoteGameOver = true
+            gameEngine.value.gameOver()
+            gameEngine.value._remoteGameOver = false
+          } else {
+            // 如果游戏尚未开始，只是重置状态
+            gameResult.value = null
+
+            // 完全重置游戏引擎状态
+            if (gameEngine.value) {
+              // 停止动画循环
+              if (gameEngine.value.animationId) {
+                cancelAnimationFrame(gameEngine.value.animationId)
+                gameEngine.value.animationId = null
+              }
+
+              // 重置到初始状态
+              gameEngine.value.resetBoard()
+              gameEngine.value.state = 'READY'
+              gameEngine.value.currentPiece = null
+              gameEngine.value.nextPiece = null
+              gameEngine.value.garbageSystem.reset()
+
+              // 触发垃圾行状态更新回调，清空 UI 显示
+              if (gameEngine.value.callbacks.onGarbageUpdate) {
+                gameEngine.value.callbacks.onGarbageUpdate({
+                  outgoingQueue: [],
+                  incomingQueue: [],
+                  combo: 0,
+                  b2bLevel: 0,
+                  b2bCharge: 0
+                })
+              }
+
+              // 触发渲染更新
+              if (gameEngine.value.renderer) {
+                gameEngine.value.renderer.render(gameEngine.value, gameEngine.value.particleSystem)
+                gameEngine.value.renderer.drawNextPiece(null)
+                gameEngine.value.renderer.drawHoldPiece(null)
+              }
+            }
           }
         }
       }
@@ -306,13 +387,16 @@ export function useMultiplayer() {
   /**
    * 创建房间
    */
-  const createRoom = ({ roomName, playerName }) => {
+  const createRoom = ({ roomName, playerName, preset = 'standard' }) => {
     if (!wsClient.value || !isConnected.value) {
       errorMessage.value = '未连接到服务器'
       return
     }
 
-    wsClient.value.createRoom(roomName, playerName)
+    // 保存房间难度预设
+    roomPreset.value = preset
+
+    wsClient.value.createRoom(roomName, playerName, preset)
   }
 
   /**
@@ -337,7 +421,7 @@ export function useMultiplayer() {
 
     wsClient.value.leaveRoom()
     currentRoom.value = null
-    
+
     // 重置所有多人游戏状态
     isReady.value = false
     opponentReady.value = false
@@ -345,10 +429,47 @@ export function useMultiplayer() {
     gameResult.value = null
     errorMessage.value = ''
 
-    // 如果游戏正在进行，停止游戏
-    if (gameEngine.value && gameEngine.value.isPlaying) {
-      gameEngine.value.pause()
+    // 完全重置游戏引擎状态
+    if (gameEngine.value) {
+      // 停止动画循环
+      if (gameEngine.value.animationId) {
+        cancelAnimationFrame(gameEngine.value.animationId)
+        gameEngine.value.animationId = null
+      }
+
+      // 重置到初始状态
+      gameEngine.value.resetBoard()
+      gameEngine.value.state = 'READY'
+      gameEngine.value.currentPiece = null
+      gameEngine.value.nextPiece = null
+      gameEngine.value.garbageSystem.reset()
+
+      // 清除粒子系统
+      if (gameEngine.value.particleSystem) {
+        gameEngine.value.particleSystem.particles = []
+        gameEngine.value.particleSystem.lockEffects = []
+      }
+
+      // 触发垃圾行状态更新回调，清空 UI 显示
+      if (gameEngine.value.callbacks.onGarbageUpdate) {
+        gameEngine.value.callbacks.onGarbageUpdate({
+          outgoingQueue: [],
+          incomingQueue: [],
+          combo: 0,
+          b2bLevel: 0,
+          b2bCharge: 0
+        })
+      }
+
+      // 触发渲染更新
+      if (gameEngine.value.renderer) {
+        gameEngine.value.renderer.render(gameEngine.value, gameEngine.value.particleSystem)
+        gameEngine.value.renderer.drawNextPiece(null)
+        gameEngine.value.renderer.drawHoldPiece(null)
+      }
     }
+
+    console.log('[Multiplayer] Left room, game reset to initial state')
   }
 
   /**
@@ -578,6 +699,7 @@ export function useMultiplayer() {
     isReady,
     opponentReady,
     isGamePlaying,
+    roomPreset,  // 新增：房间难度预设
 
     // 方法
     connect,
