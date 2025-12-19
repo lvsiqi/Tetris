@@ -154,6 +154,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
 
 const props = defineProps({
   visible: Boolean,
@@ -182,7 +183,7 @@ const emit = defineEmits([
 ])
 
 // 表单数据
-const serverUrl = ref('ws://localhost:9000/tetris/game')
+const serverUrl = ref(MULTIPLAYER_CONFIG.DEFAULT_SERVER_URL)
 const playerName = ref('')
 const newRoomName = ref('')
 const activeTab = ref('list')

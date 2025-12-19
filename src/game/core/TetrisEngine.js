@@ -9,7 +9,7 @@ import {
 } from '../config/constants'
 import {
     LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, MAX_SPEED_LEVEL,
-    BOMB_PROBABILITY, MAX_FRAME_TIME, SOFT_DROP_THRESHOLD, ARR,
+    BOMB_BAG_PROBABILITY, MAX_FRAME_TIME, SOFT_DROP_THRESHOLD, ARR,
     MIN_AI_ACTION_DELAY, AI_THINK_DELAY_BASE, AI_THINK_DELAY_DECREASE
 } from '../config/config'
 import { getRenderColor } from '../utils/BlockBehavior'
@@ -587,7 +587,8 @@ export class TetrisEngine {
             rowCount: rowCount,
             spinType: spinLabel,
             isPerfectClear: this.arena.isEmpty(),
-            clearedGarbage: clearedGarbage
+            clearedGarbage: clearedGarbage,
+            hasExploded: hasExploded
         })
 
         // 将攻击加入发送槽（双槽位机制）

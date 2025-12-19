@@ -89,7 +89,37 @@ export class GarbageSystem {
      * @returns {Object} attack.breakdown - 伤害分解
      */
     calculateAttack(clearData) {
-        const { rowCount, spinType, isPerfectClear, clearedGarbage } = clearData
+        const { rowCount, spinType, isPerfectClear, clearedGarbage, hasExploded } = clearData
+
+        // 0. 炸弹消行逻辑：炸弹带来的消行和全清不产生攻击，且会重置 Combo 和 B2B
+        if (hasExploded) {
+            this.combo = 0
+            this.b2bLevel = 0
+            this.b2bCharge = 0
+            return {
+                damage: 0,
+                sent: 0,
+                cancelled: 0,
+                actionType: 'bomb-explosion',
+                holeColumn: 0,
+                breakdown: {
+                    base: 0,
+                    combo: 0,
+                    comboBonus: 0,
+                    b2bLevel: 0,
+                    b2bBonus: 0,
+                    pcBonus: 0,
+                    garbageBonus: 0,
+                    surgeBonus: 0
+                },
+                state: {
+                    combo: 0,
+                    b2bLevel: 0,
+                    b2bCharge: 0,
+                    isDifficult: false
+                }
+            }
+        }
 
         // 1. 确定动作类型
         const actionType = this._getActionType(rowCount, spinType)

@@ -31,6 +31,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   const combo = ref(0)
   const b2bLevel = ref(0)
   const b2bCharge = ref(0)
+  const lastAttackAmount = ref(0)
+  const attackTrigger = ref(0)
 
   // 1. 游戏状态管理
   const gameState = useGameState()
@@ -183,6 +185,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         b2bCharge.value = state.b2bCharge || 0
       },
       onAttack: (attack) => {
+        // 触发 UI 特效
+        lastAttackAmount.value = attack.damage
+        attackTrigger.value++
+
         // 注意：联机模式下的攻击发送由 useMultiplayer.js 中的 bindGameEngine 统一处理（带节流）
         // 这里只处理单机模式的模拟逻辑
         if (!multiplayerInstance || !multiplayerInstance.isInRoom.value) {
@@ -505,6 +511,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     combo,
     b2bLevel,
     b2bCharge,
+    lastAttackAmount,
+    attackTrigger,
 
     // 方法
     handleStartBtn,

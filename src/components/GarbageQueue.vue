@@ -50,30 +50,23 @@
       </div>
     </div>
 
-    <!-- 状态指示器（底部居中） -->
-    <div class="status-indicators" v-if="combo > 0 || b2bLevel > 0">
-      <!-- B2B 指示器 -->
-      <div class="indicator-item b2b-indicator" v-if="b2bLevel > 0">
-        <div class="indicator-bg"></div>
-        <span class="label">B2B</span>
-        <span class="value">{{ b2bLevel }}</span>
-        <div class="surge-badge" v-if="b2bCharge > 0">
-          <span class="surge-icon">⚡</span>
-        </div>
-      </div>
-
-      <!-- Combo 指示器 -->
-      <div class="indicator-item combo-indicator" v-if="combo > 0">
-        <div class="indicator-bg"></div>
-        <span class="label">Combo</span>
-        <span class="value">{{ combo }}</span>
+    <!-- 攻击特效层 -->
+    <div class="attack-effects-layer">
+      <div 
+        v-for="effect in attackEffects" 
+        :key="effect.id" 
+        class="attack-effect"
+        :style="effect.style"
+      >
+        <div class="attack-number">{{ effect.amount }}</div>
+        <div class="meteor-trail"></div>
       </div>
     </div>
   </div>
 </template>
 
 <script>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 export default {
   name: 'GarbageQueue',
@@ -92,22 +85,33 @@ export default {
     pendingAmount: {
       type: Number,
       default: 0
-    },
-    combo: {
-      type: Number,
-      default: 0
-    },
-    b2bLevel: {
-      type: Number,
-      default: 0
-    },
-    b2bCharge: {
-      type: Number,
-      default: 0
     }
   },
   setup(props) {
     const MAX_CAPACITY = 20 // 最大容量（对应游戏区高度）
+    const attackEffects = ref([])
+    let effectId = 0
+
+    // 触发攻击特效
+    const triggerAttack = (amount) => {
+      if (amount <= 0) return
+      
+      const id = effectId++
+      const effect = {
+        id,
+        amount,
+        style: {
+          top: `${Math.random() * 40 + 30}%`, // 随机高度
+        }
+      }
+      
+      attackEffects.value.push(effect)
+      
+      // 动画结束后移除
+      setTimeout(() => {
+        attackEffects.value = attackEffects.value.filter(e => e.id !== id)
+      }, 1000)
+    }
 
     // 计算接收槽总数
     const incomingTotal = computed(() => {
@@ -167,7 +171,9 @@ export default {
       outgoingTotal,
       outgoingFillStyle,
       sortedIncomingQueue,
-      getSegmentStyle
+      getSegmentStyle,
+      attackEffects,
+      triggerAttack
     }
   }
 }
@@ -182,6 +188,72 @@ export default {
   height: 100%;
   pointer-events: none;
   z-index: 100;
+}
+
+/* 攻击特效 */
+.attack-effects-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.attack-effect {
+  position: absolute;
+  left: -50px;
+  display: flex;
+  align-items: center;
+  animation: meteor-fly 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  z-index: 10;
+}
+
+.attack-number {
+  color: #fff;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  font-size: 24px;
+  text-shadow: 0 0 10px #4488ff, 0 0 20px #4488ff;
+  margin-right: 10px;
+  font-style: italic;
+}
+
+.meteor-trail {
+  width: 60px;
+  height: 4px;
+  background: linear-gradient(to right, transparent, #4488ff, #fff);
+  border-radius: 2px;
+  box-shadow: 0 0 15px #4488ff;
+  position: relative;
+}
+
+.meteor-trail::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 8px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #fff, 0 0 20px #4488ff;
+}
+
+@keyframes meteor-fly {
+  0% {
+    transform: translateX(0) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+    transform: translateX(50px) scale(1.2);
+  }
+  100% {
+    transform: translateX(350px) scale(0.8);
+    opacity: 0;
+  }
 }
 
 .queue-side {
@@ -402,70 +474,10 @@ export default {
   to { filter: brightness(1.5) saturate(1.5); }
 }
 
-/* 状态指示器 */
-.status-indicators {
-  position: absolute;
-  left: 50%;
-  bottom: -60px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 12px;
-}
-
-.indicator-item {
-  position: relative;
-  padding: 6px 15px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #fff;
-  overflow: hidden;
-  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
-}
-
-.indicator-bg {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 20, 40, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  z-index: -1;
-}
-
-.b2b-indicator .indicator-bg { border-left: 3px solid #00f2ff; }
-.combo-indicator .indicator-bg { border-left: 3px solid #00ff88; }
-
-.indicator-item .label {
-  font-size: 10px;
-  font-weight: bold;
-  letter-spacing: 1px;
-  opacity: 0.7;
-}
-
-.indicator-item .value {
-  font-size: 20px;
-  font-weight: 900;
-  font-style: italic;
-  text-shadow: 0 0 10px currentColor;
-}
-
-.b2b-indicator .value { color: #00f2ff; }
-.combo-indicator .value { color: #00ff88; }
-
-.surge-badge {
-  margin-left: 4px;
-  animation: surge-glow 1s ease-in-out infinite alternate;
-}
-
-@keyframes surge-glow {
-  from { transform: scale(1); filter: drop-shadow(0 0 2px #ffcc00); }
-  to { transform: scale(1.2); filter: drop-shadow(0 0 8px #ffcc00); }
-}
-
 /* 移动端适配 */
 @media (max-width: 768px) {
   .mine-side { left: -10px; width: 8px; }
   .opponent-side { right: -10px; width: 8px; }
-  .status-indicators { bottom: -50px; scale: 0.8; }
   .label-value { font-size: 12px; }
 }
 </style>

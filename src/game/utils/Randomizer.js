@@ -1,5 +1,5 @@
 import { SHAPES, COLS, BLOCK_TYPES } from '../config/constants'
-import { BOMB_PROBABILITY } from '../config/config'
+import { BOMB_BAG_PROBABILITY } from '../config/config'
 import { Piece } from '../models/Piece'
 
 /**
@@ -100,9 +100,8 @@ export class Randomizer {
         }
 
         // 按配置概率在这个 Bag 中插入一个炸弹
-        // 原概率是每个方块 2%，一个 Bag 7 个方块，期望 0.14 个炸弹
-        // 这里改为每个 Bag 有 BOMB_PROBABILITY * 7 的概率出现一个炸弹
-        if (Math.random() < BOMB_PROBABILITY * 7) {
+        // 每个 Bag 有 BOMB_BAG_PROBABILITY 的概率出现一个炸弹
+        if (Math.random() < BOMB_BAG_PROBABILITY) {
             // 随机位置插入炸弹
             const bombIndex = Math.floor(Math.random() * (pieces.length + 1))
             pieces.splice(bombIndex, 0, BLOCK_TYPES.BOMB)

@@ -16,13 +16,11 @@
     <div class="game-area">
       <div class="game-board">
         <GarbageQueue
+          ref="garbageQueueRef"
           :outgoingQueue="outgoingQueue"
           :incomingQueue="incomingQueue"
           :queue="garbageQueue"
           :pendingAmount="pendingGarbageAmount"
-          :combo="combo"
-          :b2bLevel="b2bLevel"
-          :b2bCharge="b2bCharge"
         />
         <canvas ref="gameCanvas" width="300" height="600"></canvas>
 
@@ -148,7 +146,7 @@
 </template>
 <script setup>
 // Vue Tetris App
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useGameLogic } from './composables/useGameLogic'
 import Leaderboard from './components/Leaderboard.vue'
 import GameOverModal from './components/GameOverModal.vue'
@@ -165,6 +163,7 @@ import { useMultiplayer } from './composables/useMultiplayer'
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
 const holdCanvas = ref(null)
+const garbageQueueRef = ref(null)
 
 // 多人游戏状态
 const multiplayer = useMultiplayer()
@@ -231,8 +230,6 @@ const getComboColor = (c) => {
   return colors[Math.min(c - 2, colors.length - 1)]
 }
 
-
-
 const {
   score, lines, level, combo, isPaused, startBtnText,
   leaderboard, showLeaderboard, toggleLeaderboard,
@@ -244,8 +241,16 @@ const {
   toggleThemeLock, cycleTheme, currentThemeName,
   inputType, toggleAI, isAIEnabled,
   previewQueue, bagEndIndex, getDrawStrategy,
-  outgoingQueue, incomingQueue, garbageQueue, pendingGarbageAmount, b2bLevel, b2bCharge
+  outgoingQueue, incomingQueue, garbageQueue, pendingGarbageAmount, b2bLevel, b2bCharge,
+  lastAttackAmount, attackTrigger
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
+
+// 监听攻击触发特效
+watch(attackTrigger, () => {
+  if (garbageQueueRef.value) {
+    garbageQueueRef.value.triggerAttack(lastAttackAmount.value)
+  }
+})
 
 // 禁止右键菜单（防止移动端长按弹出菜单）
 const preventContextMenu = (e) => {
