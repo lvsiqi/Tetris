@@ -16,6 +16,8 @@
     <div class="game-area">
       <div class="game-board">
         <GarbageQueue
+          :outgoingQueue="outgoingQueue"
+          :incomingQueue="incomingQueue"
           :queue="garbageQueue"
           :pendingAmount="pendingGarbageAmount"
           :combo="combo"
@@ -212,7 +214,7 @@ const {
   toggleThemeLock, cycleTheme, currentThemeName,
   inputType, toggleAI, isAIEnabled,
   previewQueue, bagEndIndex, getDrawStrategy,
-  garbageQueue, pendingGarbageAmount, b2bLevel, b2bCharge
+  outgoingQueue, incomingQueue, garbageQueue, pendingGarbageAmount, b2bLevel, b2bCharge
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
 
 // 禁止右键菜单（防止移动端长按弹出菜单）

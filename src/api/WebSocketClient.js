@@ -38,6 +38,7 @@ export class WebSocketClient {
             onClose: null,
             onError: null,
             onAttackReceived: null,     // 接收到攻击
+            onAttackAck: null,          // NEW: 攻击确认（ACK）
             onPlayerJoined: null,       // 玩家加入房间
             onPlayerLeft: null,         // 玩家离开房间
             onGameStart: null,          // 游戏开始
@@ -53,6 +54,9 @@ export class WebSocketClient {
         this.playerId = null
         this.roomId = null
         this.opponentId = null
+
+        // NEW: 等待 ACK 的攻击映射
+        this.pendingAttacks = new Map()
     }
 
     /**
@@ -166,6 +170,11 @@ export class WebSocketClient {
                     this.playerId = data.playerId
                     break
 
+                // NEW: 攻击确认（ACK）
+                case 'attack_ack':
+                    this.handleAttackAck(data)
+                    break
+
                 // 攻击数据
                 case 'attack':
                     this.callbacks.onAttackReceived?.(data)
@@ -268,6 +277,24 @@ export class WebSocketClient {
         }
     }
 
+    /**
+     * NEW: 处理攻击确认
+     */
+    handleAttackAck(data) {
+        const attackId = data.attackId
+        if (this.pendingAttacks.has(attackId)) {
+            const attack = this.pendingAttacks.get(attackId)
+            attack.acked = true
+            attack.serverTime = data.serverTime
+
+            // 触发回调
+            this.callbacks.onAttackAck?.(attack)
+
+            // 移除已确认的攻击（可选，根据需要保留一段时间用于调试）
+            this.pendingAttacks.delete(attackId)
+        }
+    }
+
     // ==================== 游戏相关方法 ====================
 
     /**
@@ -310,10 +337,22 @@ export class WebSocketClient {
     }
 
     /**
-     * 发送攻击
+     * 发送攻击（增强版 - 支持 ACK）
      */
     sendAttack(attack) {
+        // NEW: 生成攻击 ID
+        const attackId = `${this.playerId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+
+        // NEW: 记录待确认的攻击
+        this.pendingAttacks.set(attackId, {
+            id: attackId,
+            attack: attack,
+            sentAt: Date.now(),
+            acked: false
+        })
+
         this.send('attack', {
+            attackId: attackId,  // NEW: 添加 attackId
             fromPlayer: this.playerId,
             toPlayer: this.opponentId,
             roomId: this.roomId,
@@ -327,6 +366,14 @@ export class WebSocketClient {
                 b2bLevel: attack.state.b2bLevel
             }
         })
+
+        // NEW: 超时清理（5秒后如果还没收到 ACK，移除）
+        setTimeout(() => {
+            if (this.pendingAttacks.has(attackId)) {
+                console.warn('[WebSocket] Attack ACK timeout:', attackId)
+                this.pendingAttacks.delete(attackId)
+            }
+        }, 5000)
     }
 
     /**

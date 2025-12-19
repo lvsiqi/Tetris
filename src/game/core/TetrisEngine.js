@@ -3,6 +3,7 @@ import { ParticleSystem } from '../systems/ParticleSystem'
 import { TetrisRenderer } from '../systems/TetrisRenderer'
 import { HapticManager } from '../systems/HapticManager'
 import { GarbageSystem } from '../systems/GarbageSystem'
+import { SOLO_MODE_OPTIONS, MULTIPLAYER_MODE_OPTIONS } from '../config/garbageConfig'
 import {
     COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
 } from '../config/constants'
@@ -19,7 +20,7 @@ import { Piece } from '../models/Piece'
 import { Randomizer } from '../utils/Randomizer'
 import { Arena } from '../models/Arena'
 import { BombSystem } from '../systems/BombSystem'
-import { TetrisAI } from '../ai/TetrisAI'
+import AIWorker from '../ai/ai.worker.js?worker'
 
 export class TetrisEngine {
     constructor(canvas, nextCanvas, holdCanvas, callbacks = {}, dependencies = {}) {
@@ -35,14 +36,32 @@ export class TetrisEngine {
         this.arena = dependencies.arena || new Arena(COLS, ROWS)
         this.bombSystem = new BombSystem(this.arena, this.particleSystem, this.sound, this.renderer)
 
-        // Garbage System
-        this.garbageSystem = dependencies.garbageSystem || new GarbageSystem({
-            mode: 'multiplier',
-            enableB2BCharge: true
-        })
+        // Garbage System（根据模式选择配置）
+        const garbageMode = dependencies.garbageMode || 'solo'  // 'solo' | 'multiplayer'
+        const garbageOptions = garbageMode === 'solo' ?
+            SOLO_MODE_OPTIONS :
+            MULTIPLAYER_MODE_OPTIONS
+
+        this.garbageSystem = dependencies.garbageSystem ||
+            new GarbageSystem(garbageOptions)
+
+        // NEW: 注册垃圾行状态变化回调
+        this.garbageSystem.onStateChange = () => {
+            this.callbacks.onGarbageUpdate?.({
+                outgoingQueue: this.garbageSystem.outgoingQueue,
+                incomingQueue: this.garbageSystem.incomingQueue,
+                combo: this.garbageSystem.combo,
+                b2bLevel: this.garbageSystem.b2bLevel,
+                b2bCharge: this.garbageSystem.b2bCharge
+            })
+        }
 
         // AI System
-        this.ai = new TetrisAI()
+        this.aiWorker = new AIWorker()
+        this.isAIThinking = false
+        this.aiRequestId = 0
+        this.setupAIWorker()
+        
         this.isAutoPlay = false
         this.aiMoveDelay = 100 // AI 思考/操作延迟 (ms)
         this.aiTimer = 0
@@ -295,12 +314,16 @@ export class TetrisEngine {
                 const dynamicDelay = Math.max(0, AI_THINK_DELAY_BASE - (currentLevel - 1) * AI_THINK_DELAY_DECREASE)
 
                 if (this.aiTimer >= dynamicDelay) {
-                    this.aiTimer = 0
-                    this.performAIMove()
+                    if (this.performAIMove()) {
+                        this.aiTimer = 0
+                    }
                 }
                 // 不 return，允许方块在思考时受重力影响
             }
         }
+
+        // 更新垃圾行接收槽状态（激活延迟机制）
+        this.garbageSystem.updateIncoming(dt)
 
         // 自然重力（AI 和人类模式都执行，除了 AI 软降期间）
         this.dropCounter += dt
@@ -336,80 +359,101 @@ export class TetrisEngine {
         this.aiTimer = 0
         this.isAISoftDropping = false
         this.aiActionQueue = []
+        this.isAIThinking = false
+        this.aiRequestId = 0
+    }
+
+    setupAIWorker() {
+        this.aiWorker.onmessage = (e) => {
+            const { success, result, error, requestId } = e.data
+            
+            // 如果请求 ID 不匹配，说明是旧的请求结果，直接丢弃
+            if (requestId !== this.aiRequestId) return
+            
+            this.isAIThinking = false
+            
+            if (!success) {
+                console.error('AI Worker Error:', error)
+                return
+            }
+
+            // 确保游戏还在进行中且依然是自动播放模式
+            if (this.state !== GAME_STATES.PLAYING || !this.isAutoPlay) return
+
+            const { bestRotation, bestX, shouldHold, path } = result
+            
+            if (shouldHold && this.canHold) {
+                this.hold()
+                this.aiTimer = 0 
+                return
+            }
+
+            // 如果有路径，使用路径执行
+            if (path && path.length > 0) {
+                this.aiActionQueue = [...path]
+                // 如果路径最后没有软降到底，我们手动添加一个软降状态
+                this.aiActionQueue.push('SOFT_DROP_MODE')
+            } else {
+                // Fallback: 如果没有路径（比如 BFS 失败或超时），使用瞬移
+                // Apply Rotation
+                let rotationsNeeded = (bestRotation - this.currentPiece.rotation + 4) % 4
+                while (rotationsNeeded > 0) {
+                    this.rotate(1)
+                    rotationsNeeded--
+                }
+
+                // Apply Movement (X)
+                const dx = bestX - this.currentPiece.x
+                if (dx !== 0) {
+                    this.currentPiece.x = bestX
+                    if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
+                        this.currentPiece.x -= dx 
+                    } else {
+                        this.updateGhost()
+                    }
+                }
+                
+                this.aiActionQueue = ['SOFT_DROP_MODE']
+            }
+        }
     }
 
     performAIMove() {
-        if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) return
+        if (!this.currentPiece || this.state !== GAME_STATES.PLAYING || this.isAIThinking) return false
 
-        const { bestRotation, bestX, shouldHold, path } = this.ai.getBestMove(
-            this.board,
-            this.currentPiece,
-            this.nextPiece,
-            this.holdPiece
-        )
+        this.isAIThinking = true
+        this.aiRequestId = Date.now()
+        
+        // 辅助函数：确保数组是纯净的（非 Proxy），解决 Web Worker postMessage 的 DataCloneError
+        const deProxyMatrix = (m) => m.map(row => [...row])
 
-        if (shouldHold && this.canHold) {
-            this.hold()
-            this.aiTimer = 0 
-            return
-        }
-
-        // 如果有路径，使用路径执行
-        if (path && path.length > 0) {
-            this.aiActionQueue = [...path]
-            // 如果路径最后没有软降到底，我们手动添加一个软降状态
-            // 但通常 BFS 路径只负责到达目标状态 (x, y, rotation)
-            // 到达后，我们开启软降让它锁定
-            this.aiActionQueue.push('SOFT_DROP_MODE')
-        } else {
-            // Fallback: 如果没有路径（比如 BFS 失败或超时），使用瞬移
-            // Apply Rotation
-            let rotationsNeeded = (bestRotation - this.currentPiece.rotation + 4) % 4
-            while (rotationsNeeded > 0) {
-                this.rotate(1)
-                rotationsNeeded--
-            }
-
-            // Apply Movement (X)
-            const dx = bestX - this.currentPiece.x
-            if (dx !== 0) {
-                this.currentPiece.x = bestX
-                if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
-                    this.currentPiece.x -= dx 
-                } else {
-                    this.updateGhost()
-                }
-            }
-            this.isAISoftDropping = true
-        }
-    }
-
-    executeAIAction(action) {
-        if (!this.currentPiece) return
-
-        switch (action) {
-            case 'L':
-                this.move(-1)
-                break
-            case 'R':
-                this.move(1)
-                break
-            case 'D':
-                this.drop(true) // Soft drop one step
-                break
-            case 'CW':
-                this.rotate(1)
-                break
-            case 'CCW':
-                this.rotate(-1)
-                break
-            case '180':
-                this.rotate(2) // 180 度旋转
-                break
-            case 'SOFT_DROP_MODE':
-                this.isAISoftDropping = true
-                break
-        }
+        // 发送精简后的数据给 Worker，避免克隆整个引擎对象
+        this.aiWorker.postMessage({
+            requestId: this.aiRequestId,
+            grid: deProxyMatrix(this.board),
+            currentPiece: {
+                type: this.currentPiece.type,
+                matrix: deProxyMatrix(this.currentPiece.matrix),
+                x: this.currentPiece.x,
+                y: this.currentPiece.y,
+                rotation: this.currentPiece.rotation
+            },
+            nextPiece: this.nextPiece ? {
+                type: this.nextPiece.type,
+                matrix: deProxyMatrix(this.nextPiece.matrix),
+                x: this.nextPiece.x,
+                y: this.nextPiece.y,
+                rotation: this.nextPiece.rotation
+            } : null,
+            holdPiece: this.holdPiece ? {
+                type: this.holdPiece.type,
+                matrix: deProxyMatrix(this.holdPiece.matrix),
+                x: this.holdPiece.x,
+                y: this.holdPiece.y,
+                rotation: this.holdPiece.rotation
+            } : null
+        })
+        return true
     }
 
     drop(isUserAction = false, forceLock = false) {
@@ -514,6 +558,8 @@ export class TetrisEngine {
         this.lockDelayCounter = 0
         this.isAISoftDropping = false // 重置 AI 软降状态
         this.aiActionQueue = [] // 清空 AI 动作队列，防止对新方块执行旧指令
+        this.aiRequestId = 0 // 失效当前的 AI 请求
+        this.isAIThinking = false // 重置思考状态
         
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
             this.gameOver()
@@ -543,18 +589,25 @@ export class TetrisEngine {
             clearedGarbage: clearedGarbage
         })
 
+        // 将攻击加入发送槽（双槽位机制）
+        let attackTimestamp = null
+        if (attack.sent > 0) {
+            attackTimestamp = this.garbageSystem.addToOutgoing(attack)
+        }
+
         // 触发攻击回调（用于联机模式发送攻击）
         if (attack.sent > 0 || attack.cancelled > 0) {
             this.callbacks.onAttack?.({
                 ...attack,
-                holeColumn: Math.floor(Math.random() * COLS)
+                timestamp: attackTimestamp,
+                holeColumn: attack.holeColumn || Math.floor(Math.random() * COLS)
             })
         }
 
-        // 触发垃圾行队列更新回调（用于 UI 显示）
+        // 触发垃圾行队列更新回调（用于 UI 显示双槽位）
         this.callbacks.onGarbageUpdate?.({
-            queue: this.garbageSystem.getGarbageQueue(),
-            pendingAmount: this.garbageSystem.getPendingAmount(),
+            outgoingQueue: this.garbageSystem.outgoingQueue,
+            incomingQueue: this.garbageSystem.incomingQueue,
             combo: this.garbageSystem.combo,
             b2bLevel: this.garbageSystem.b2bLevel,
             b2bCharge: this.garbageSystem.b2bCharge
@@ -800,13 +853,14 @@ export class TetrisEngine {
             holeColumn = Math.floor(Math.random() * COLS)
         }
 
-        const success = this.garbageSystem.receiveGarbage(amount, holeColumn, fromPlayer)
+        // 使用新的 receiveAttack 方法（双槽位机制）
+        const success = this.garbageSystem.receiveAttack(amount, holeColumn, fromPlayer)
 
         if (success) {
-            // 触发垃圾行队列更新回调
+            // 触发垃圾行队列更新回调（双槽位）
             this.callbacks.onGarbageUpdate?.({
-                queue: this.garbageSystem.getGarbageQueue(),
-                pendingAmount: this.garbageSystem.getPendingAmount(),
+                outgoingQueue: this.garbageSystem.outgoingQueue,
+                incomingQueue: this.garbageSystem.incomingQueue,
                 combo: this.garbageSystem.combo,
                 b2bLevel: this.garbageSystem.b2bLevel,
                 b2bCharge: this.garbageSystem.b2bCharge
@@ -817,11 +871,12 @@ export class TetrisEngine {
     }
 
     /**
-     * 将待接收的垃圾行插入场地
+     * 将已激活的垃圾行插入场地
      * 通常在方块锁定后调用
      */
     flushGarbage() {
-        const garbageLines = this.garbageSystem.flushGarbage()
+        // 获取已激活的垃圾行（仅红色状态）
+        const garbageLines = this.garbageSystem.getActiveGarbage()
 
         if (garbageLines.length > 0) {
             const success = this.arena.insertGarbage(garbageLines)
@@ -832,16 +887,19 @@ export class TetrisEngine {
                 return false
             }
 
+            // 标记已插入的垃圾行为已处理
+            this.garbageSystem.removeInserted(garbageLines.length)
+
             // 标记需要重绘
             this.renderer.markDirty()
 
             // 播放音效
             this.sound.receive?.()
 
-            // 触发垃圾行队列更新回调
+            // 触发垃圾行队列更新回调（双槽位）
             this.callbacks.onGarbageUpdate?.({
-                queue: this.garbageSystem.getGarbageQueue(),
-                pendingAmount: this.garbageSystem.getPendingAmount(),
+                outgoingQueue: this.garbageSystem.outgoingQueue,
+                incomingQueue: this.garbageSystem.incomingQueue,
                 combo: this.garbageSystem.combo,
                 b2bLevel: this.garbageSystem.b2bLevel,
                 b2bCharge: this.garbageSystem.b2bCharge
@@ -858,8 +916,8 @@ export class TetrisEngine {
      */
     getGarbageState() {
         return {
-            queue: this.garbageSystem.getGarbageQueue(),
-            pendingAmount: this.garbageSystem.getPendingAmount(),
+            outgoingQueue: this.garbageSystem.outgoingQueue,
+            incomingQueue: this.garbageSystem.incomingQueue,
             combo: this.garbageSystem.combo,
             b2bLevel: this.garbageSystem.b2bLevel,
             b2bCharge: this.garbageSystem.b2bCharge,
@@ -873,11 +931,54 @@ export class TetrisEngine {
     resetGarbageSystem() {
         this.garbageSystem.reset()
         this.callbacks.onGarbageUpdate?.({
-            queue: [],
-            pendingAmount: 0,
+            outgoingQueue: [],
+            incomingQueue: [],
             combo: 0,
             b2bLevel: 0,
             b2bCharge: 0
         })
+    }
+
+    stop() {
+        if (this.animationId) {
+            cancelAnimationFrame(this.animationId)
+            this.animationId = null
+        }
+        this.state = GAME_STATES.READY
+    }
+
+    destroy() {
+        this.stop()
+        if (this.aiWorker) {
+            this.aiWorker.terminate()
+        }
+    }
+
+    executeAIAction(action) {
+        if (!this.currentPiece) return
+
+        switch (action) {
+            case 'L':
+                this.move(-1)
+                break
+            case 'R':
+                this.move(1)
+                break
+            case 'D':
+                this.drop(true) // Soft drop one step
+                break
+            case 'CW':
+                this.rotate(1)
+                break
+            case 'CCW':
+                this.rotate(-1)
+                break
+            case '180':
+                this.rotate(2) // 180 度旋转
+                break
+            case 'SOFT_DROP_MODE':
+                this.isAISoftDropping = true
+                break
+        }
     }
 }

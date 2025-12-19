@@ -15,7 +15,11 @@
       "Bash(find src/components -type f -name \"*.vue\" -exec wc -l {} +)",
       "Bash(tree -L 4 /Users/xmppbj/Desktop/Tetris/src)",
       "Bash(find /Users/xmppbj/Desktop/Tetris/src -type f \\( -name \"*.js\" -o -name \"*.vue\" \\) -exec wc -l {} +)",
-      "Bash(tree -L 4 /Users/xmppbj/IdeaProjects/game-server/src)"
+      "Bash(tree -L 4 /Users/xmppbj/IdeaProjects/game-server/src)",
+      "Bash(tree -L 4 /Users/xmppbj/Desktop/Tetris/src -I 'node_modules|minigame')",
+      "Bash(node -e \"\nconst config = require\\(''./src/game/config/garbageConfig.js''\\);\nconsole.log\\(''✅ 配置文件导入成功''\\);\nconsole.log\\(''导出的配置项:''\\);\nconsole.log\\(''- BASE_DAMAGE:'', Object.keys\\(config.BASE_DAMAGE\\).length, ''种动作''\\);\nconsole.log\\(''- SOLO_MODE_OPTIONS:'', Object.keys\\(config.SOLO_MODE_OPTIONS\\).length, ''个配置项''\\);\nconsole.log\\(''- MULTIPLAYER_MODE_OPTIONS:'', Object.keys\\(config.MULTIPLAYER_MODE_OPTIONS\\).length, ''个配置项''\\);\nconsole.log\\(''- CONFIG_PRESETS:'', Object.keys\\(config.CONFIG_PRESETS\\).length, ''个预设''\\);\nconsole.log\\(''- validateOptions:'', typeof config.validateOptions\\);\nconsole.log\\(''- createCustomOptions:'', typeof config.createCustomOptions\\);\n\")",
+      "Bash(npm run dev)",
+      "Bash(curl -s http://localhost:5173)"
     ]
   }
 }

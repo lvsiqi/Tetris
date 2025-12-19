@@ -5,7 +5,7 @@ import { initUser } from '../api/userScore'
 import { useGameState } from './useGameState'
 import { useLeaderboard } from './useLeaderboard'
 import { useTouchControls } from './useTouchControls'
-import { THEME_THRESHOLDS } from '../game/config/gameConfig'
+import { THEME_THRESHOLDS, MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInstance = null) {
   let engine = null
@@ -23,9 +23,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   // 当前 Bag 结束索引（用于显示分隔线）
   const bagEndIndex = ref(-1)
 
-  // 垃圾行系统状态
-  const garbageQueue = ref([])
-  const pendingGarbageAmount = ref(0)
+  // 垃圾行系统状态（双槽位）
+  const outgoingQueue = ref([])  // 新：发送槽
+  const incomingQueue = ref([])  // 新：接收槽
+  const garbageQueue = ref([])    // 旧：向后兼容
+  const pendingGarbageAmount = ref(0)  // 旧：向后兼容
   const combo = ref(0)
   const b2bLevel = ref(0)
   const b2bCharge = ref(0)
@@ -44,10 +46,25 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     initUser()
     leaderboardState.refreshLeaderboard()
 
+    // NEW: 根据是否联机选择配置
+    const garbageMode = multiplayerInstance ? 'multiplayer' : 'solo'
+
+    // AI 模式下 UI 更新节流时间 (ms)
+    let lastScoreUpdateTime = 0
+    let lastGarbageUpdateTime = 0
+    const UI_UPDATE_THROTTLE = 60 
+
     engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, {
       onScore: (stats) => {
-        // 注意：队列更新由 onQueueUpdate 统一处理，这里不再重复更新
-        // 避免同一时刻触发多次 Vue 响应式更新
+        // AI 模式下节流 UI 更新，减少 Vue 响应式压力
+        if (engine && engine.isAutoPlay) {
+          const now = Date.now()
+          // 如果没有消行且距离上次更新时间太短，则跳过
+          if (stats.roundScore === 0 && now - lastScoreUpdateTime < UI_UPDATE_THROTTLE) {
+            return 
+          }
+          lastScoreUpdateTime = now
+        }
 
         // 主题自动更新逻辑（带防抖）
         if (!isThemeLocked.value) {
@@ -142,12 +159,41 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
       },
       onGarbageUpdate: (state) => {
-        garbageQueue.value = state.queue
-        pendingGarbageAmount.value = state.pendingAmount
+        // AI 模式下节流 UI 更新
+        if (engine && engine.isAutoPlay) {
+          const now = Date.now()
+          if (now - lastGarbageUpdateTime < UI_UPDATE_THROTTLE) return
+          lastGarbageUpdateTime = now
+        }
+
+        // 新数据：双槽位
+        outgoingQueue.value = state.outgoingQueue || []
+        incomingQueue.value = state.incomingQueue || []
+
+        // 旧数据：向后兼容
+        garbageQueue.value = state.queue || state.incomingQueue || []
+        pendingGarbageAmount.value = state.pendingAmount ||
+          (state.incomingQueue ? state.incomingQueue.reduce((sum, a) => sum + a.amount, 0) : 0)
+
         combo.value = state.combo
         b2bLevel.value = state.b2bLevel
         b2bCharge.value = state.b2bCharge
+      },
+      onAttack: (attack) => {
+        // 注意：联机模式下的攻击发送由 useMultiplayer.js 中的 bindGameEngine 统一处理（带节流）
+        // 这里只处理单机模式的模拟逻辑
+        if (!multiplayerInstance || !multiplayerInstance.isInRoom.value) {
+          // 单机模式：模拟发送，2秒后自动从发送槽移除
+          setTimeout(() => {
+            if (engine && engine.garbageSystem) {
+              engine.garbageSystem.markAsSent([attack.timestamp])
+            }
+          }, 2000)
+        }
       }
+    }, {
+      // NEW: 传递 garbageMode 配置
+      garbageMode: garbageMode
     })
 
     // 绑定多人游戏
@@ -173,10 +219,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
       })
 
-      // 进入房间时自动关闭 AI
+      // 进入房间时根据配置决定是否自动关闭 AI
       watch(() => multiplayerInstance.isInRoom.value, (inRoom) => {
-        if (inRoom && isAIEnabled.value) {
-          toggleAI()
+        if (inRoom && MULTIPLAYER_CONFIG.AUTO_DISABLE_AI_IN_ROOM) {
+          // 如果 AI 开启，则强制关闭
+          if (isAIEnabled.value) {
+            toggleAI()
+          }
         }
       })
     }
@@ -231,6 +280,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   })
 
   onUnmounted(() => {
+    if (engine) {
+      engine.destroy()
+    }
     if (inputManager.value) inputManager.value.detach()
 
     // 解绑多人游戏
@@ -368,9 +420,17 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
   function toggleAI() {
     if (engine) {
-      // 多人对战禁用 AI
-      if (multiplayerInstance && multiplayerInstance.isInRoom.value) {
-        gameState.showEncouragementText('多人对战禁用 AI', 2)
+      // 多人对战禁用 AI (仅在配置开启时)
+      if (multiplayerInstance && multiplayerInstance.isInRoom.value && MULTIPLAYER_CONFIG.AUTO_DISABLE_AI_IN_ROOM) {
+        // 如果 AI 当前是开启的，允许关闭它
+        if (engine.isAutoPlay) {
+          engine.toggleAutoPlay()
+          isAIEnabled.value = engine.isAutoPlay
+          gameState.showEncouragementText('AI 托管关闭', 1)
+        } else {
+          // 如果 AI 是关闭的，且试图开启，则阻止
+          gameState.showEncouragementText('多人对战禁用 AI', 2)
+        }
         return
       }
 
@@ -431,10 +491,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     isAIEnabled,
     previewQueue,
     bagEndIndex,
-    
-    // 垃圾行状态
-    garbageQueue,
-    pendingGarbageAmount,
+
+    // 垃圾行状态（双槽位）
+    outgoingQueue,
+    incomingQueue,
+    garbageQueue,  // 旧：向后兼容
+    pendingGarbageAmount,  // 旧：向后兼容
     combo,
     b2bLevel,
     b2bCharge,

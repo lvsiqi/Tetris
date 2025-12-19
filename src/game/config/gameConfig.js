@@ -49,3 +49,15 @@ export const THEME_THRESHOLDS = [
     { score: 110000, theme: 'hologram' },  // 全息投影
     { score: 120000, theme: 'universe' }   // 浩瀚宇宙 (终极形态)
 ]
+
+// ==================== 多人游戏配置 ====================
+
+/**
+ * 多人游戏配置
+ */
+export const MULTIPLAYER_CONFIG = {
+    // 是否在联机房间中自动禁用AI
+    // true: 进入房间自动关闭AI（防止作弊）
+    // false: 允许在房间中使用AI（方便测试）
+    AUTO_DISABLE_AI_IN_ROOM: false
+}

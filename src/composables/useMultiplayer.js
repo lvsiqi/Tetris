@@ -202,12 +202,24 @@ export function useMultiplayer() {
       if (gameEngine.value && gameEngine.value.isPlaying) {
         // 注意：WebSocketClient 发送的数据结构中，attack 是嵌套在 data 里的
         const attack = data.attack || data
-        // 调用游戏引擎的接收垃圾方法
+        // NEW: 调用新的 receiveAttack 方法（支持双槽位）
         gameEngine.value.receiveGarbage(
           attack.sent,
           attack.holeColumn,
           data.fromPlayerName || data.fromPlayer
         )
+      }
+    })
+
+    // NEW: 处理攻击确认（ACK）
+    wsClient.value.on('AttackAck', (attackData) => {
+      // 攻击已确认发送，从 outgoing 队列中移除
+      if (gameEngine.value && gameEngine.value.garbageSystem) {
+        // attackData.attack 是原始攻击对象，包含 engine 生成的 timestamp
+        const timestamp = attackData.attack?.timestamp
+        if (timestamp) {
+          gameEngine.value.garbageSystem.markAsSent([timestamp])
+        }
       }
     })
 
@@ -444,6 +456,15 @@ export function useMultiplayer() {
   }
 
   /**
+   * 发送攻击信号
+   */
+  const sendAttack = (attack) => {
+    if (wsClient.value && isConnected.value && currentRoom.value) {
+      wsClient.value.sendAttack(attack)
+    }
+  }
+
+  /**
    * 设置游戏开始回调
    */
   const setOnGameStarting = (callback) => {
@@ -475,6 +496,7 @@ export function useMultiplayer() {
     refreshRoomList,
     startGame,
     sendPause,
+    sendAttack,
     bindGameEngine,
     unbindGameEngine,
     setOnGameStarting,  // 新增：设置游戏开始回调

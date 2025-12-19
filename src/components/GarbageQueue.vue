@@ -1,45 +1,52 @@
 <template>
-  <div class="garbage-queue-container" :class="{ 'has-garbage': pendingAmount > 0 }">
-    <!-- 垃圾行指示器 -->
-    <div class="garbage-bars" v-if="pendingAmount > 0">
-      <div class="garbage-label">垃圾行</div>
-      <div class="bars-wrapper">
-        <!-- 显示垃圾行条 -->
+  <div class="garbage-queue-wrapper">
+    <!-- 我的垃圾行槽（左侧，接收对手的攻击） -->
+    <div class="queue-side mine-side">
+      <div class="bars-container">
         <div
-          v-for="(bar, index) in displayBars"
-          :key="index"
-          class="garbage-bar"
-          :class="{ 'cancelled': bar.cancelled }"
-          :style="{ height: `${bar.height}px`, animationDelay: `${index * 50}ms` }"
+          v-for="(bar, index) in incomingBars"
+          :key="`mine-${index}`"
+          class="garbage-bar mine-bar"
+          :class="[`status-${bar.status}`, { 'cancelled': bar.cancelled }]"
+          :style="{ height: `${bar.height}px` }"
         >
           <span class="bar-amount" v-if="bar.amount > 1">{{ bar.amount }}</span>
         </div>
+      </div>
+      <div class="queue-label mine-label" v-if="incomingTotal > 0">我的</div>
+    </div>
 
-        <!-- 总数显示（超过10行时） -->
-        <div class="total-amount" v-if="pendingAmount > 10">
-          {{ pendingAmount }}
+    <!-- 对手的垃圾行槽（右侧，接收我的攻击） -->
+    <div class="queue-side opponent-side">
+      <div class="bars-container">
+        <div
+          v-for="(bar, index) in outgoingBars"
+          :key="`opp-${index}`"
+          class="garbage-bar opponent-bar"
+          :style="{ height: `${bar.height}px` }"
+        >
+          <span class="bar-amount" v-if="bar.amount > 1">{{ bar.amount }}</span>
         </div>
       </div>
+      <div class="queue-label opponent-label" v-if="outgoingTotal > 0">对手</div>
     </div>
 
-    <!-- B2B Charge 指示器 -->
-    <div class="b2b-charge" v-if="b2bLevel > 0">
-      <div class="b2b-info">
-        <span class="b2b-label">B2B</span>
-        <span class="b2b-level">{{ b2bLevel }}</span>
+    <!-- 状态指示器（底部居中） -->
+    <div class="status-indicators" v-if="combo > 0 || b2bLevel > 0">
+      <!-- B2B 指示器 -->
+      <div class="indicator-item b2b-indicator" v-if="b2bLevel > 0">
+        <span class="label">B2B</span>
+        <span class="value">{{ b2bLevel }}</span>
+        <div class="surge-badge" v-if="b2bCharge > 0">
+          <span class="surge-icon">⚡</span>
+        </div>
       </div>
 
-      <!-- Surge 充能指示 -->
-      <div class="surge-indicator" v-if="b2bCharge > 0">
-        <span class="surge-icon">⚡</span>
-        <span class="surge-text">Surge</span>
+      <!-- Combo 指示器 -->
+      <div class="indicator-item combo-indicator" v-if="combo > 0">
+        <span class="label">Combo</span>
+        <span class="value">{{ combo }}</span>
       </div>
-    </div>
-
-    <!-- Combo 指示器 -->
-    <div class="combo-indicator" v-if="combo > 0">
-      <span class="combo-label">Combo</span>
-      <span class="combo-value">{{ combo }}</span>
     </div>
   </div>
 </template>
@@ -50,6 +57,17 @@ import { ref, computed, watch } from 'vue'
 export default {
   name: 'GarbageQueue',
   props: {
+    // 发送槽数据（我发给对手的）
+    outgoingQueue: {
+      type: Array,
+      default: () => []
+    },
+    // 接收槽数据（对手发给我的）
+    incomingQueue: {
+      type: Array,
+      default: () => []
+    },
+    // 向后兼容
     queue: {
       type: Array,
       default: () => []
@@ -73,52 +91,80 @@ export default {
   },
   setup(props) {
     const cancelledBars = ref(new Set())
+    const MAX_BARS = 15
+    const BAR_HEIGHT_MULTIPLIER = 15 // 每行高度
 
-    // 计算显示的垃圾行条
-    const displayBars = computed(() => {
+    // 计算发送槽总数（我发给对手的）
+    const outgoingTotal = computed(() => {
+      return props.outgoingQueue.reduce((sum, a) => sum + a.amount, 0)
+    })
+
+    // 计算接收槽总数（对手发给我的）
+    const incomingTotal = computed(() => {
+      if (props.incomingQueue.length > 0) {
+        return props.incomingQueue.reduce((sum, a) => sum + a.amount, 0)
+      }
+      return props.pendingAmount
+    })
+
+    // 计算发送槽显示条（右侧）
+    const outgoingBars = computed(() => {
       const bars = []
-      const maxBars = 10 // 最多显示 10 条
+      let remaining = outgoingTotal.value
 
-      // 将队列中的垃圾行转换为显示条
-      let remaining = props.pendingAmount
-      let barIndex = 0
+      for (let i = 0; i < Math.min(props.outgoingQueue.length, MAX_BARS); i++) {
+        const attack = props.outgoingQueue[i]
+        const amount = Math.min(attack.amount, remaining)
 
-      for (const garbage of props.queue) {
-        if (barIndex >= maxBars) break
-
-        const amount = Math.min(garbage.amount, remaining)
         bars.push({
           amount: amount,
-          height: Math.min(amount * 20, 200), // 每行 20px，最高 200px
-          cancelled: cancelledBars.value.has(barIndex)
+          height: amount * BAR_HEIGHT_MULTIPLIER
         })
 
         remaining -= amount
-        barIndex++
-
         if (remaining <= 0) break
       }
 
       return bars
     })
 
-    // 监听垃圾行数量变化（用于抵消动画）
-    let previousAmount = props.pendingAmount
-    watch(() => props.pendingAmount, (newAmount) => {
-      if (newAmount < previousAmount) {
-        // 垃圾行减少，触发抵消动画
-        triggerCancelAnimation()
+    // 计算接收槽显示条（左侧）
+    const incomingBars = computed(() => {
+      const bars = []
+      let remaining = incomingTotal.value
+
+      const sourceQueue = props.incomingQueue.length > 0 ? props.incomingQueue : props.queue
+
+      for (let i = 0; i < Math.min(sourceQueue.length, MAX_BARS); i++) {
+        const attack = sourceQueue[i]
+        const amount = Math.min(attack.amount, remaining)
+
+        bars.push({
+          amount: amount,
+          height: amount * BAR_HEIGHT_MULTIPLIER,
+          status: attack.status || 'active',
+          cancelled: cancelledBars.value.has(i)
+        })
+
+        remaining -= amount
+        if (remaining <= 0) break
       }
-      previousAmount = newAmount
+
+      return bars
     })
 
-    // 触发抵消动画
-    const triggerCancelAnimation = () => {
-      // 标记最后一个条为已抵消
-      if (displayBars.value.length > 0) {
-        cancelledBars.value.add(displayBars.value.length - 1)
+    // 监听接收槽数量变化（抵消动画）
+    let previousIncoming = incomingTotal.value
+    watch(incomingTotal, (newTotal) => {
+      if (newTotal < previousIncoming) {
+        triggerCancelAnimation()
+      }
+      previousIncoming = newTotal
+    })
 
-        // 500ms 后清除标记
+    const triggerCancelAnimation = () => {
+      if (incomingBars.value.length > 0) {
+        cancelledBars.value.add(incomingBars.value.length - 1)
         setTimeout(() => {
           cancelledBars.value.clear()
         }, 500)
@@ -126,249 +172,190 @@ export default {
     }
 
     return {
-      displayBars,
-      cancelledBars
+      outgoingTotal,
+      incomingTotal,
+      outgoingBars,
+      incomingBars
     }
   }
 }
 </script>
 
 <style scoped>
-.garbage-queue-container {
-  position: fixed;
-  left: 20px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  z-index: 100;
-  pointer-events: none;
-}
-
-/* 垃圾行条容器 */
-.garbage-bars {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.garbage-label {
-  font-size: 12px;
-  font-weight: bold;
-  color: #ff4444;
-  text-shadow: 0 0 5px rgba(255, 68, 68, 0.5);
-  animation: pulse 1s ease-in-out infinite;
-}
-
-.bars-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  position: relative;
-}
-
-/* 单个垃圾行条 */
-.garbage-bar {
-  width: 30px;
-  background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
-  border-radius: 4px;
-  border: 2px solid #ff6666;
-  box-shadow:
-    0 0 10px rgba(255, 68, 68, 0.5),
-    inset 0 0 5px rgba(255, 255, 255, 0.2);
-  position: relative;
-  animation: slideIn 0.3s ease-out;
-  transition: all 0.3s ease;
-}
-
-.garbage-bar.cancelled {
-  background: linear-gradient(135deg, #ffff00 0%, #ffaa00 100%);
-  animation: flash 0.5s ease-out;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes flash {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-    box-shadow: 0 0 20px rgba(255, 255, 0, 0.8);
-  }
-}
-
-.bar-amount {
+/* 包裹容器：覆盖整个游戏区域，但允许溢出到两侧 */
+.garbage-queue-wrapper {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 100;
+}
+
+/* 单个槽位容器 */
+.queue-side {
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.mine-side {
+  left: -15px; /* 紧贴左侧边界 */
+}
+
+.opponent-side {
+  right: -15px; /* 紧贴右侧边界 */
+}
+
+/* 容器内部的条形堆叠 */
+.bars-container {
+  display: flex;
+  flex-direction: column-reverse; /* 从下往上堆叠 */
+  gap: 2px;
+  width: 100%;
+}
+
+/* 标签 */
+.queue-label {
+  position: absolute;
+  top: -25px;
   font-size: 10px;
   font-weight: bold;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
   color: white;
-  text-shadow: 0 0 3px black;
+  opacity: 0.8;
 }
 
-/* 总数显示 */
-.total-amount {
-  position: absolute;
-  top: -10px;
-  right: -25px;
-  background: rgba(255, 68, 68, 0.9);
-  color: white;
-  font-size: 14px;
-  font-weight: bold;
-  padding: 4px 8px;
-  border-radius: 12px;
-  border: 2px solid #ff6666;
-  box-shadow: 0 0 10px rgba(255, 68, 68, 0.5);
+.mine-label {
+  color: #ffaa00;
+  border: 1px solid rgba(255, 170, 0, 0.4);
 }
 
-/* B2B Charge 指示器 */
-.b2b-charge {
-  background: rgba(0, 100, 255, 0.1);
-  backdrop-filter: blur(10px);
-  border: 2px solid rgba(0, 100, 255, 0.5);
-  border-radius: 8px;
-  padding: 8px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  animation: fadeIn 0.3s ease-out;
+.opponent-label {
+  color: #ff4444;
+  border: 1px solid rgba(255, 68, 68, 0.4);
 }
 
-.b2b-info {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* 垃圾行条基础样式 */
+.garbage-bar {
+  width: 100%;
+  border-radius: 2px;
+  border: 1px solid;
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: slideUp 0.3s ease-out;
 }
 
-.b2b-label {
-  font-size: 12px;
-  font-weight: bold;
-  color: #66aaff;
+/* 我的槽（左侧）- 状态颜色 */
+.mine-bar.status-queued {
+  background: rgba(255, 255, 100, 0.6);
+  border-color: rgba(255, 255, 100, 0.8);
+  box-shadow: 0 0 5px rgba(255, 255, 100, 0.3);
 }
 
-.b2b-level {
-  font-size: 16px;
-  font-weight: bold;
-  color: #0066ff;
-  text-shadow: 0 0 5px rgba(0, 102, 255, 0.5);
+.mine-bar.status-winding {
+  background: rgba(255, 165, 0, 0.8);
+  border-color: rgba(255, 165, 0, 1);
+  box-shadow: 0 0 8px rgba(255, 165, 0, 0.5);
+  animation: pulse 0.8s ease-in-out infinite;
 }
 
-/* Surge 充能指示 */
-.surge-indicator {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: linear-gradient(135deg, #ffdd00 0%, #ff8800 100%);
-  border-radius: 6px;
-  padding: 4px 8px;
-  animation: surge-pulse 0.8s ease-in-out infinite;
+.mine-bar.status-active {
+  background: linear-gradient(to top, #ff4444, #ff6666);
+  border-color: #ff8888;
+  box-shadow: 0 0 10px rgba(255, 68, 68, 0.6);
+  animation: pulse 0.5s ease-in-out infinite;
 }
 
-.surge-icon {
-  font-size: 16px;
-  animation: rotate 2s linear infinite;
+/* 对手槽（右侧）- 统一蓝色（表示我发出的攻击） */
+.opponent-bar {
+  background: linear-gradient(to top, #4488ff, #66aaff);
+  border-color: #88ccff;
+  box-shadow: 0 0 8px rgba(68, 136, 255, 0.5);
 }
 
-.surge-text {
-  font-size: 11px;
-  font-weight: bold;
-  color: #663300;
+/* 抵消动画 */
+.garbage-bar.cancelled {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 0 15px #ffffff !important;
+  transform: scaleX(1.5);
+  opacity: 0;
 }
 
-@keyframes surge-pulse {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 10px rgba(255, 221, 0, 0.5);
-  }
-  50% {
-    transform: scale(1.05);
-    box-shadow: 0 0 20px rgba(255, 221, 0, 0.8);
-  }
-}
-
-@keyframes rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Combo 指示器 */
-.combo-indicator {
-  background: rgba(0, 255, 100, 0.1);
-  backdrop-filter: blur(10px);
-  border: 2px solid rgba(0, 255, 100, 0.5);
-  border-radius: 8px;
-  padding: 6px 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  animation: fadeIn 0.3s ease-out;
-}
-
-.combo-label {
-  font-size: 11px;
-  font-weight: bold;
-  color: #66ffaa;
-}
-
-.combo-value {
-  font-size: 14px;
-  font-weight: bold;
-  color: #00ff66;
-  text-shadow: 0 0 5px rgba(0, 255, 102, 0.5);
-}
-
-@keyframes fadeIn {
+@keyframes slideUp {
   from {
     opacity: 0;
-    transform: scale(0.8);
+    transform: translateY(20px);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0);
   }
 }
 
 @keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.6;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
 }
+
+/* 状态指示器（居中） */
+.status-indicators {
+  position: absolute;
+  left: 50%;
+  bottom: -50px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.indicator-item {
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+.b2b-indicator { border-color: rgba(102, 170, 255, 0.4); }
+.combo-indicator { border-color: rgba(102, 255, 170, 0.4); }
+
+.indicator-item .label {
+  font-size: 10px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.7;
+}
+
+.indicator-item .value {
+  font-size: 16px;
+  font-weight: 900;
+  font-style: italic;
+}
+
+.b2b-indicator .value { color: #66aaff; text-shadow: 0 0 10px rgba(102, 170, 255, 0.5); }
+.combo-indicator .value { color: #66ffaa; text-shadow: 0 0 10px rgba(102, 255, 170, 0.5); }
 
 /* 移动端适配 */
 @media (max-width: 768px) {
-  .garbage-queue-container {
-    left: 10px;
-    scale: 0.9;
-  }
-
-  .garbage-bar {
-    width: 25px;
-  }
-
-  .b2b-charge,
-  .combo-indicator {
-    padding: 6px 8px;
-  }
+  .mine-side { left: -8px; width: 6px; }
+  .opponent-side { right: -8px; width: 6px; }
+  .status-indicators { bottom: -45px; scale: 0.9; }
 }
 </style>
