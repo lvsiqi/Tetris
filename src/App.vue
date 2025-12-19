@@ -47,6 +47,11 @@
         <div v-if="isPaused" id="pause-overlay">
           <span>已暂停</span>
         </div>
+        
+        <!-- 倒计时覆盖层 -->
+        <div v-if="pauseCountdown > 0" id="countdown-overlay">
+          <span>{{ pauseCountdown }}</span>
+        </div>
       </div>
     </div>
 
@@ -83,13 +88,13 @@
           @mouseleave="handleStartRelease"
           @touchstart="handleStartPress"
           @touchend="handleStartRelease"
-          @click="handleStartBtn"
+          @click="handleStartBtnClick"
         >
           {{ startBtnText }}
         </button>
         <button id="rank-btn" @click="toggleLeaderboard">排行榜</button>
-        <button id="multiplayer-btn" @click="toggleMultiplayerLobby">多人对战</button>
-        <button id="ai-btn" @click="toggleAI" :class="{ active: isAIEnabled }">AI 托管</button>
+        <button id="multiplayer-btn" :class="{ active: multiplayer.isInRoom.value }" @click="toggleMultiplayerLobby">多人对战</button>
+        <button id="ai-btn" @click="handleAIClick" :class="{ active: isAIEnabled }">AI 托管</button>
       </div>
     </div>
 
@@ -110,6 +115,8 @@
       :show-restart-btn="showRestartBtn"
       :is-submitting="isSubmitting"
       :submit-btn-text="submitBtnText"
+      :is-multiplayer="multiplayer.isInRoom.value"
+      :result="multiplayer.gameResult.value"
       v-model:player-name="playerName"
       v-model:player-msg="playerMsg"
       @cancel="handleCancelSave"
@@ -124,14 +131,20 @@
       :connecting="multiplayer.connecting.value"
       :room-list="multiplayer.roomList.value"
       :current-room="multiplayer.currentRoom.value"
+      :is-ready="multiplayer.isReady.value"
+      :opponent-ready="multiplayer.opponentReady.value"
+      :is-game-playing="multiplayer.isGamePlaying.value"
       :error-message="multiplayer.errorMessage.value"
+      :player-name="multiplayer.playerName.value"
       @close="toggleMultiplayerLobby"
       @connect="multiplayer.connect"
       @create-room="multiplayer.createRoom"
       @join-room="multiplayer.joinRoom"
-      @leave-room="multiplayer.leaveRoom"
+      @leave-room="handleLeaveRoom"
       @refresh-rooms="multiplayer.refreshRoomList"
+      @toggle-ready="multiplayer.toggleReady"
       @start-game="multiplayer.startGame"
+      @surrender="multiplayer.surrender"
     />
 
     <!-- 移动端控制器 -->
@@ -159,6 +172,7 @@ import NextQueue from './components/NextQueue.vue'
 import MultiplayerLobby from './components/MultiplayerLobby.vue'
 import GarbageQueue from './components/GarbageQueue.vue'
 import { useMultiplayer } from './composables/useMultiplayer'
+import { MULTIPLAYER_CONFIG } from './game/config/gameConfig'
 
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
@@ -186,18 +200,33 @@ let longPressTimer = null
 const LONG_PRESS_DURATION = 800 // 长按 800ms 触发
 
 const handleStartPress = (e) => {
-  // 只有在移动端或特定需求下才启用长按
-  longPressTimer = setTimeout(() => {
-    toggleMultiplayerLobby()
-    longPressTimer = null
-  }, LONG_PRESS_DURATION)
+  // 移除长按逻辑
 }
 
 const handleStartRelease = () => {
-  if (longPressTimer) {
-    clearTimeout(longPressTimer)
-    longPressTimer = null
+  // 移除长按逻辑
+}
+
+const handleStartBtnClick = () => {
+  if (multiplayer.isInRoom.value) {
+    encouragementText.value = '多人模式下请在对战大厅操作'
+    encouragementLevel.value = 2
+    showEncouragement.value = true
+    setTimeout(() => showEncouragement.value = false, 2000)
+    return
   }
+  handleStartBtn()
+}
+
+const handleAIClick = () => {
+  if (multiplayer.isInRoom.value && MULTIPLAYER_CONFIG.AUTO_DISABLE_AI_IN_ROOM) {
+    encouragementText.value = '多人模式下禁用 AI'
+    encouragementLevel.value = 2
+    showEncouragement.value = true
+    setTimeout(() => showEncouragement.value = false, 2000)
+    return
+  }
+  toggleAI()
 }
 
 const handleHardcoreModeChange = (value) => {
@@ -230,13 +259,44 @@ const getComboColor = (c) => {
   return colors[Math.min(c - 2, colors.length - 1)]
 }
 
+const handleRestart = () => {
+  if (multiplayer.isInRoom.value) {
+    showModal.value = false
+    showMultiplayerLobby.value = true // 重新打开大厅方便准备
+    // 清除上局结果信息
+    multiplayer.errorMessage.value = ''
+    // 调用逻辑层的重置
+    logicRestart()
+    return
+  }
+  logicRestart()
+}
+
+const handleLeaveRoom = () => {
+  // 先关闭所有弹窗
+  showModal.value = false
+  showMultiplayerLobby.value = false
+  
+  multiplayer.leaveRoom()
+  resetGame()
+}
+
+const handleCancelSave = () => {
+  logicCancelSave()
+  if (multiplayer.isInRoom.value) {
+    showMultiplayerLobby.value = true
+    // 清除上局结果信息
+    multiplayer.errorMessage.value = ''
+  }
+}
+
 const {
-  score, lines, level, combo, isPaused, startBtnText,
+  score, lines, level, combo, isPaused, pauseCountdown, startBtnText,
   leaderboard, showLeaderboard, toggleLeaderboard,
   showModal, modalTitle, finalScore, showForm, showSubmitBtn, showRestartBtn,
   playerName, playerMsg, isSubmitting, submitBtnText,
   encouragementText, showEncouragement, encouragementLevel,
-  handleStartBtn, handleRestart, handleCancelSave, handleSubmit,
+  handleStartBtn, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, currentThemeName,
   inputType, toggleAI, isAIEnabled,
@@ -259,6 +319,13 @@ const preventContextMenu = (e) => {
 
 onMounted(() => {
   document.addEventListener('contextmenu', preventContextMenu)
+  
+  // 注册多人游戏结束回调
+  if (multiplayer) {
+    multiplayer.setOnGameEnd(() => {
+      showMultiplayerLobby.value = false
+    })
+  }
 })
 
 onUnmounted(() => {

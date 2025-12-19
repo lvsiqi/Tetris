@@ -33,19 +33,14 @@
         <div v-else class="lobby-main">
           <!-- 玩家信息 -->
           <div class="player-info">
-            <div class="form-group">
-              <label>玩家昵称：</label>
-              <input
-                v-model="playerName"
-                type="text"
-                placeholder="输入你的昵称"
-                maxlength="20"
-              />
+            <div class="current-player-display">
+              <span class="label">你的昵称：</span>
+              <span class="name">{{ playerName }}</span>
             </div>
           </div>
 
           <!-- Tab切换：房间列表 / 创建房间 -->
-          <div class="tabs">
+          <div v-if="!currentRoom" class="tabs">
             <button
               class="tab-btn"
               :class="{ active: activeTab === 'list' }"
@@ -63,7 +58,7 @@
           </div>
 
           <!-- 房间列表 -->
-          <div v-if="activeTab === 'list'" class="room-list-section">
+          <div v-if="!currentRoom && activeTab === 'list'" class="room-list-section">
             <div class="list-header">
               <button class="refresh-btn" @click="refreshRoomList">
                 <span>🔄</span> 刷新
@@ -91,7 +86,7 @@
           </div>
 
           <!-- 创建房间 -->
-          <div v-if="activeTab === 'create'" class="create-room-section">
+          <div v-if="!currentRoom && activeTab === 'create'" class="create-room-section">
             <div class="form-group">
               <label>房间名称：</label>
               <input
@@ -115,30 +110,67 @@
             </div>
 
             <div class="players">
+              <!-- 房主槽位 -->
               <div class="player-slot">
                 <span class="player-icon">👤</span>
-                <span class="player-name">{{ currentRoom.playerName }}</span>
+                <span class="player-name">{{ currentRoom.isOwner ? currentRoom.playerName : currentRoom.opponentName }}</span>
                 <span class="player-tag host">房主</span>
+                <span v-if="currentRoom.isOwner ? isReady : opponentReady" class="ready-tag">已准备</span>
               </div>
 
-              <div class="player-slot" :class="{ empty: !currentRoom.opponentName }">
-                <span class="player-icon">{{ currentRoom.opponentName ? '👤' : '⏳' }}</span>
-                <span class="player-name">{{ currentRoom.opponentName || '等待玩家加入...' }}</span>
+              <!-- 访客槽位 -->
+              <div class="player-slot" :class="{ empty: currentRoom.isOwner ? !currentRoom.opponentName : false }">
+                <span class="player-icon">{{ (currentRoom.isOwner ? currentRoom.opponentName : currentRoom.playerName) ? '👤' : '⏳' }}</span>
+                <span class="player-name">{{ (currentRoom.isOwner ? currentRoom.opponentName : currentRoom.playerName) || '等待玩家加入...' }}</span>
+                <span v-if="currentRoom.isOwner ? opponentReady : isReady" class="ready-tag">已准备</span>
               </div>
             </div>
 
-            <button
-              v-if="currentRoom.isOwner && currentRoom.opponentName"
-              class="primary-btn start-game-btn"
-              @click="startGame"
-            >
-              开始游戏
-            </button>
-            <div v-else-if="currentRoom.isOwner" class="waiting-message">
+            <div class="action-buttons">
+              <button
+                v-if="!currentRoom.isOwner && currentRoom.opponentName && !isGamePlaying"
+                class="primary-btn ready-btn"
+                :class="{ 'is-ready': isReady }"
+                @click="$emit('toggle-ready')"
+              >
+                {{ isReady ? '取消准备' : '准备游戏' }}
+              </button>
+
+              <button
+                v-if="currentRoom.opponentName && isGamePlaying"
+                class="primary-btn surrender-btn"
+                @click="$emit('surrender')"
+              >
+                认输
+              </button>
+
+              <button
+                v-if="currentRoom.isOwner && currentRoom.opponentName && !isGamePlaying"
+                class="primary-btn start-game-btn"
+                :disabled="!opponentReady"
+                @click="startGame"
+              >
+                开始游戏
+              </button>
+            </div>
+
+            <div v-if="isGamePlaying" class="waiting-message">
+              游戏进行中...
+            </div>
+            <div v-else-if="currentRoom.isOwner && !currentRoom.opponentName" class="waiting-message">
               等待对手加入...
             </div>
-            <div v-else class="waiting-message">
-              等待房主开始游戏...
+            <div v-else-if="currentRoom.isOwner && !opponentReady" class="waiting-message">
+              等待对手准备...
+            </div>
+            <div v-else-if="currentRoom.isOwner && opponentReady" class="waiting-message">
+              对手已准备，可以开始游戏
+            </div>
+            <div v-else-if="!currentRoom.isOwner && !isReady" class="waiting-message">
+              请点击准备按钮
+            </div>
+            <div v-else-if="!currentRoom.isOwner && isReady" class="waiting-message">
+              已准备，等待房主开始...
             </div>
           </div>
         </div>
@@ -169,7 +201,11 @@ const props = defineProps({
     default: () => []
   },
   currentRoom: Object,
-  errorMessage: String
+  isReady: Boolean,
+  opponentReady: Boolean,
+  isGamePlaying: Boolean,
+  errorMessage: String,
+  playerName: String
 })
 
 const emit = defineEmits([
@@ -179,12 +215,13 @@ const emit = defineEmits([
   'join-room',
   'leave-room',
   'refresh-rooms',
-  'start-game'
+  'toggle-ready',
+  'start-game',
+  'surrender'
 ])
 
 // 表单数据
 const serverUrl = ref(MULTIPLAYER_CONFIG.DEFAULT_SERVER_URL)
-const playerName = ref('')
 const newRoomName = ref('')
 const activeTab = ref('list')
 
@@ -203,7 +240,7 @@ const connectionStatusText = computed(() => {
 
 // 是否可以创建房间
 const canCreateRoom = computed(() => {
-  return playerName.value.trim() && newRoomName.value.trim()
+  return props.playerName && newRoomName.value.trim()
 })
 
 // 连接服务器
@@ -220,7 +257,7 @@ const createRoom = () => {
 
   emit('create-room', {
     roomName: newRoomName.value.trim(),
-    playerName: playerName.value.trim()
+    playerName: props.playerName
   })
 
   newRoomName.value = ''
@@ -228,14 +265,14 @@ const createRoom = () => {
 
 // 加入房间
 const joinRoom = (roomId) => {
-  if (!playerName.value.trim()) {
-    alert('请输入玩家昵称')
+  if (!props.playerName) {
+    alert('未连接到服务器')
     return
   }
 
   emit('join-room', {
     roomId,
-    playerName: playerName.value.trim()
+    playerName: props.playerName
   })
 }
 
@@ -646,8 +683,55 @@ watch(() => props.visible, (newVal) => {
   color: #667eea;
 }
 
+.ready-tag {
+  background: rgba(46, 213, 115, 0.2);
+  color: #2ed573;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ready-btn {
+  background: #2ed573;
+}
+
+.ready-btn:hover {
+  background: #26af5a;
+}
+
+.ready-btn.is-ready {
+  background: #ffa801;
+}
+
+.ready-btn.is-ready:hover {
+  background: #e69500;
+}
+
+.surrender-btn {
+  background: #ff4757;
+  margin-top: 10px;
+}
+
+.surrender-btn:hover {
+  background: #ff6b81;
+}
+
 .start-game-btn {
   margin-top: 10px;
+}
+
+.start-game-btn:disabled {
+  background: #4b4b4b;
+  cursor: not-allowed;
+  opacity: 0.7;
 }
 
 .waiting-message {

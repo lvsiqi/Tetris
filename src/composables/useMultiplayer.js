@@ -24,6 +24,9 @@ export function useMultiplayer() {
   // 房间列表
   const roomList = ref([])
 
+  // 玩家昵称（服务器分配）
+  const assignedPlayerName = ref('')
+
   // 当前房间信息
   const currentRoom = ref(null)
 
@@ -32,6 +35,13 @@ export function useMultiplayer() {
 
   // 游戏结果
   const gameResult = ref(null) // 'win' | 'lose' | null
+
+  // 准备状态
+  const isReady = ref(false)
+  const opponentReady = ref(false)
+  
+  // 游戏进行状态
+  const isGamePlaying = ref(false)
 
   // 外部回调
   const callbacks = {
@@ -53,10 +63,13 @@ export function useMultiplayer() {
     wsClient.value = new WebSocketClient(serverUrl)
 
     // 注册事件回调
-    wsClient.value.on('Open', () => {
+    wsClient.value.on('Open', (data) => {
       isConnected.value = true
       connecting.value = false
-      console.log('[Multiplayer] Connected to server')
+      if (data && data.playerName) {
+        assignedPlayerName.value = data.playerName
+      }
+      console.log('[Multiplayer] Connected to server as:', assignedPlayerName.value)
       // 连接成功后自动刷新房间列表
       refreshRoomList()
     })
@@ -97,6 +110,9 @@ export function useMultiplayer() {
         isOwner: false,
         opponentName: data.opponentName || null
       }
+      if (data.opponentReady !== undefined) {
+        opponentReady.value = data.opponentReady
+      }
     })
 
     // 房间列表
@@ -110,6 +126,17 @@ export function useMultiplayer() {
       console.log('[Multiplayer] Player joined:', data)
       if (currentRoom.value) {
         currentRoom.value.opponentName = data.playerName
+        opponentReady.value = false // 新玩家加入，重置对手准备状态
+      }
+    })
+
+    // 玩家准备状态更新
+    wsClient.value.on('PlayerReady', (data) => {
+      console.log('[Multiplayer] Player ready state:', data)
+      if (data.playerId === wsClient.value.playerId) {
+        isReady.value = data.isReady
+      } else {
+        opponentReady.value = data.isReady
       }
     })
 
@@ -125,6 +152,7 @@ export function useMultiplayer() {
           // 房主离开后，服务器会删除房间
           errorMessage.value = '房主已离开，房间已解散'
           currentRoom.value = null
+          isGamePlaying.value = false // 游戏强制结束
           if (gameEngine.value && gameEngine.value.isPlaying) {
             gameEngine.value.pause()
           }
@@ -132,6 +160,7 @@ export function useMultiplayer() {
         } else {
           // 我是房主，对手离开了
           currentRoom.value.opponentName = null
+          isGamePlaying.value = false // 游戏强制结束
           if (gameEngine.value && gameEngine.value.isPlaying) {
             console.log(`[Multiplayer] Opponent ${data.playerName} left`)
             gameEngine.value.pause()
@@ -144,6 +173,7 @@ export function useMultiplayer() {
     wsClient.value.on('GameStart', (data) => {
       console.log('[Multiplayer] Game starting:', data)
       gameResult.value = null // 重置结果
+      isGamePlaying.value = true // 标记游戏开始
       const countdown = data.countdown || 3
 
       // 触发外部回调（关闭大厅UI等）
@@ -152,9 +182,16 @@ export function useMultiplayer() {
       }
 
       // 3秒倒计时后开始游戏
+      if (callbacks.onGamePauseSync) {
+        callbacks.onGamePauseSync(false, countdown) // 复用暂停同步的回调来显示倒计时
+      }
+
       setTimeout(() => {
         if (gameEngine.value) {
           gameEngine.value.start()
+          if (callbacks.onGamePauseSync) {
+            callbacks.onGamePauseSync(false, 0) // 隐藏倒计时
+          }
         }
       }, countdown * 1000)
     })
@@ -162,36 +199,54 @@ export function useMultiplayer() {
     // 游戏结束
     wsClient.value.on('GameEnd', (data) => {
       console.log('[Multiplayer] Game ended:', data)
+      isGamePlaying.value = false // 标记游戏结束
 
       const isWinner = data.winnerId === wsClient.value.playerId
       gameResult.value = isWinner ? 'win' : 'lose'
 
       // 显示游戏结果
-      if (gameEngine.value && gameEngine.value.state !== 'GAMEOVER') {
+      if (gameEngine.value) {
         // 标记为远程触发的结束，避免再次发送 game_end
         gameEngine.value._remoteGameOver = true
         gameEngine.value.gameOver()
         gameEngine.value._remoteGameOver = false
       }
 
-      // 可以在这里显示结果弹窗
-      // 使用 console.log 替代 alert 避免阻塞，建议后续使用自定义 UI 组件
-      console.log(isWinner ? '游戏结束：你赢了！' : '游戏结束：你输了！')
+      // 重置准备状态
+      isReady.value = currentRoom.value?.isOwner || false
+      opponentReady.value = !currentRoom.value?.isOwner || false
+
       errorMessage.value = isWinner ? '恭喜！你赢了！' : '遗憾！你输了！'
+      
+      // 触发外部回调（关闭大厅UI等）
+      if (callbacks.onGameEnd) {
+        callbacks.onGameEnd(data)
+      }
     })
 
     // 游戏暂停/恢复
     wsClient.value.on('GamePause', (data) => {
       console.log('[Multiplayer] Game pause sync:', data)
       if (gameEngine.value && gameEngine.value.isPlaying) {
-        // 标记为远程触发的暂停，避免循环发送
-        gameEngine.value._remotePause = true
-        const isPaused = gameEngine.value.pause(data.isPaused)
-        gameEngine.value._remotePause = false
-        
-        // 触发外部回调（如果有的话，比如更新UI文字）
-        if (callbacks.onGamePauseSync) {
-          callbacks.onGamePauseSync(isPaused)
+        if (data.isPaused) {
+          // 立即暂停
+          gameEngine.value._remotePause = true
+          gameEngine.value.pause(true)
+          gameEngine.value._remotePause = false
+          if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(true)
+        } else {
+          // 恢复时增加 3 秒倒计时（主流竞技做法）
+          console.log('[Multiplayer] Resuming in 3 seconds...')
+          if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 3) // 通知 UI 显示倒计时
+          
+          setTimeout(() => {
+            if (gameEngine.value && gameEngine.value.state === 'PAUSED') {
+              gameEngine.value._remotePause = true
+              gameEngine.value.pause(false)
+              gameEngine.value._remotePause = false
+              if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 0)
+            }
+          }, 3000)
         }
       }
     })
@@ -243,6 +298,7 @@ export function useMultiplayer() {
       wsClient.value = null
     }
     isConnected.value = false
+    assignedPlayerName.value = ''
     currentRoom.value = null
     roomList.value = []
   }
@@ -281,6 +337,13 @@ export function useMultiplayer() {
 
     wsClient.value.leaveRoom()
     currentRoom.value = null
+    
+    // 重置所有多人游戏状态
+    isReady.value = false
+    opponentReady.value = false
+    isGamePlaying.value = false
+    gameResult.value = null
+    errorMessage.value = ''
 
     // 如果游戏正在进行，停止游戏
     if (gameEngine.value && gameEngine.value.isPlaying) {
@@ -297,6 +360,16 @@ export function useMultiplayer() {
     }
 
     wsClient.value.getRoomList()
+  }
+
+  /**
+   * 切换准备状态
+   */
+  const toggleReady = () => {
+    if (!wsClient.value || !isConnected.value || !currentRoom.value) return
+    // 切换准备状态时，清除上局结果
+    errorMessage.value = ''
+    wsClient.value.sendPlayerReady(!isReady.value)
   }
 
   /**
@@ -317,6 +390,13 @@ export function useMultiplayer() {
       return
     }
 
+    if (!opponentReady.value) {
+      errorMessage.value = '对手尚未准备'
+      return
+    }
+
+    // 开始游戏时，清除上局结果
+    errorMessage.value = ''
     wsClient.value.sendGameStart()
   }
 
@@ -456,6 +536,15 @@ export function useMultiplayer() {
   }
 
   /**
+   * 认输
+   */
+  const surrender = () => {
+    if (wsClient.value && isConnected.value && currentRoom.value) {
+      wsClient.value.sendSurrender()
+    }
+  }
+
+  /**
    * 发送攻击信号
    */
   const sendAttack = (attack) => {
@@ -486,6 +575,9 @@ export function useMultiplayer() {
     roomList,
     currentRoom,
     gameResult,
+    isReady,
+    opponentReady,
+    isGamePlaying,
 
     // 方法
     connect,
@@ -494,18 +586,22 @@ export function useMultiplayer() {
     joinRoom,
     leaveRoom,
     refreshRoomList,
+    toggleReady,
     startGame,
     sendPause,
+    surrender,
     sendAttack,
     bindGameEngine,
     unbindGameEngine,
     setOnGameStarting,  // 新增：设置游戏开始回调
     setOnGamePauseSync, // 新增：设置暂停同步回调
+    setOnGameEnd: (cb) => { callbacks.onGameEnd = cb }, // 新增：设置游戏结束回调
 
     // 计算属性
     isInRoom: computed(() => currentRoom.value !== null),
+    playerName: computed(() => assignedPlayerName.value || '未连接'),
     canStartGame: computed(() => {
-      return currentRoom.value?.isOwner && currentRoom.value?.opponentName
+      return currentRoom.value?.isOwner && currentRoom.value?.opponentName && opponentReady.value
     })
   }
 }

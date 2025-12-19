@@ -115,20 +115,8 @@ const handleTouchStart = (action, btnKey, event) => {
   const key = btnKey || action
   activeButtons.value[key] = true
 
-  // 特殊处理：180度旋转按钮的长按逻辑 (用于切换 AI)
-  if (action === 'rotate180') {
-    isLongPressTriggered.value = false
-    longPressTimer.value = setTimeout(() => {
-      // 长按触发 AI 切换
-      isLongPressTriggered.value = true
-      emit('toggleAI')
-      // 震动反馈
-      if (navigator.vibrate) navigator.vibrate(50)
-    }, LONG_PRESS_DURATION)
-  } else {
-    // 普通按钮直接触发动作
-    emit('startAction', action)
-  }
+  // 普通按钮直接触发动作
+  emit('startAction', action)
 }
 
 const handleTouchEnd = (btnKey, event) => {
@@ -139,12 +127,6 @@ const handleTouchEnd = (btnKey, event) => {
     activeButtons.value[btnKey] = false
   }
 
-  // 清除长按定时器
-  if (longPressTimer.value) {
-    clearTimeout(longPressTimer.value)
-    longPressTimer.value = null
-  }
-  
   let action = btnKey
   if (btnKey === 'up') action = 'rotate'
   if (btnKey === 'down') action = 'drop'
@@ -153,13 +135,6 @@ const handleTouchEnd = (btnKey, event) => {
   
   if (btnKey === 'rotate180_left' || btnKey === 'rotate180_right') {
       action = 'rotate180'
-      // 如果是 180度旋转按钮，且未触发长按，则触发普通点击
-      if (!isLongPressTriggered.value) {
-          emit('startAction', 'rotate180')
-      }
-      // 无论是否长按，都要停止动作
-      emit('stopAction', 'rotate180')
-      return
   }
   
   emit('stopAction', action)

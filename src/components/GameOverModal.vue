@@ -3,9 +3,18 @@
     <div class="modal-content">
       <span class="close-btn" @click="$emit('cancel')">×</span>
       <h2>{{ title }}</h2>
-      <p id="final-score-display">最终得分: {{ score }}</p>
       
-      <div v-if="showForm" id="high-score-form">
+      <!-- Multiplayer Result -->
+      <div v-if="isMultiplayer" class="multiplayer-result-container">
+         <p class="multiplayer-result" :class="result">
+            {{ result === 'win' ? '恭喜你赢了！' : '很遗憾你输了' }}
+         </p>
+      </div>
+
+      <!-- Score (Always Show) -->
+      <p class="final-score-display">最终得分: {{ score }}</p>
+      
+      <div v-if="showForm && !isMultiplayer" id="high-score-form">
         <p class="highlight">恭喜！你进入了前十名！</p>
         <div class="form-group">
           <label for="player-name">你的名字 (10汉字/20字符):</label>
@@ -58,7 +67,9 @@ defineProps({
   isSubmitting: Boolean,
   submitBtnText: String,
   playerName: String,
-  playerMsg: String
+  playerMsg: String,
+  isMultiplayer: Boolean,
+  result: String // 'win' | 'lose'
 })
 
 defineEmits(['cancel', 'submit', 'restart', 'update:playerName', 'update:playerMsg'])

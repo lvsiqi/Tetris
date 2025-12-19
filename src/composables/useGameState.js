@@ -9,6 +9,7 @@ export function useGameState() {
   const combo = ref(0)
   const isPaused = ref(false)
   const startBtnText = ref('开始游戏')
+  const pauseCountdown = ref(0) // 暂停/开始倒计时
 
   // 鼓励系统状态
   const encouragementText = ref('')
@@ -100,6 +101,7 @@ export function useGameState() {
   return {
     score, lines, level, combo, isPaused, startBtnText,
     encouragementText, showEncouragement, encouragementLevel, currentThemeName,
+    pauseCountdown,
     resetGameState, updateStats, showEncouragementText
   }
 }

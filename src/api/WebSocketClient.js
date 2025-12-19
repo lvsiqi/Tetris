@@ -39,6 +39,7 @@ export class WebSocketClient {
             onError: null,
             onAttackReceived: null,     // 接收到攻击
             onAttackAck: null,          // NEW: 攻击确认（ACK）
+            onPlayerReady: null,        // NEW: 玩家准备状态
             onPlayerJoined: null,       // 玩家加入房间
             onPlayerLeft: null,         // 玩家离开房间
             onGameStart: null,          // 游戏开始
@@ -168,7 +169,9 @@ export class WebSocketClient {
                 // 连接成功
                 case 'connected':
                     this.playerId = data.playerId
-                    break
+                    this.playerName = data.playerName // 保存分配的名字
+                    this.callbacks.onOpen?.(data) // 触发 Open 回调并传回数据
+                    break;
 
                 // NEW: 攻击确认（ACK）
                 case 'attack_ack':
@@ -207,6 +210,10 @@ export class WebSocketClient {
                 case 'player_left':
                     this.opponentId = null
                     this.callbacks.onPlayerLeft?.(data)
+                    break
+
+                case 'player_ready':
+                    this.callbacks.onPlayerReady?.(data)
                     break
 
                 // 游戏状态
@@ -395,6 +402,17 @@ export class WebSocketClient {
     }
 
     /**
+     * 发送玩家准备信号
+     */
+    sendPlayerReady(isReady) {
+        this.send('player_ready', {
+            roomId: this.roomId,
+            playerId: this.playerId,
+            isReady: isReady
+        })
+    }
+
+    /**
      * 发送游戏开始信号
      */
     sendGameStart() {
@@ -424,6 +442,16 @@ export class WebSocketClient {
             roomId: this.roomId,
             playerId: this.playerId,
             isPaused: isPaused
+        })
+    }
+
+    /**
+     * 发送认输信号
+     */
+    sendSurrender() {
+        this.send('surrender', {
+            roomId: this.roomId,
+            playerId: this.playerId
         })
     }
 

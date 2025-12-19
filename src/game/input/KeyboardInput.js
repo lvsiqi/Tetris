@@ -47,6 +47,11 @@ export class KeyboardInput {
     }
 
     handleKeyDown(e) {
+        // 如果焦点在输入框中，不处理游戏按键，确保能正常输入
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+            return
+        }
+
         this.inputManager.reportInputType('keyboard')
         const action = KEY_BINDINGS[e.code]
         
@@ -55,8 +60,13 @@ export class KeyboardInput {
             if (e.cancelable) e.preventDefault()
         }
         
+        // 全局快捷键（无需游戏运行即可触发）
         if (action === ACTIONS.PAUSE) {
             this.inputManager.callbacks.onPause?.()
+            return
+        }
+        if (action === ACTIONS.THEME_LOCK || action === ACTIONS.THEME_SWITCH || action === ACTIONS.TOGGLE_AI) {
+            this.inputManager.executeAction(action)
             return
         }
 

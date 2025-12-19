@@ -315,8 +315,8 @@
         filter: brightness(0.95);
     }
 
-    /* 次级按钮 (排行榜, AI) */
-    #rank-btn, #ai-btn {
+    /* 次级按钮 (排行榜, AI, 多人) */
+    #rank-btn, #ai-btn, #multiplayer-btn {
         background: rgba(255, 255, 255, 0.1);
         border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: var(--macos-radius-sm);
@@ -332,12 +332,12 @@
         backdrop-filter: blur(10px);
     }
 
-    #rank-btn:hover, #ai-btn:hover {
+    #rank-btn:hover, #ai-btn:hover, #multiplayer-btn:hover {
         background: rgba(255, 255, 255, 0.15);
         border-color: rgba(255, 255, 255, 0.2);
     }
 
-    #rank-btn:active, #ai-btn:active {
+    #rank-btn:active, #ai-btn:active, #multiplayer-btn:active {
         background: rgba(255, 255, 255, 0.08);
         transform: scale(0.98);
     }
@@ -348,6 +348,14 @@
         color: white;
         border-color: transparent;
         box-shadow: 0 0 10px rgba(0, 122, 255, 0.4);
+    }
+
+    /* 多人按钮激活状态 (变红) */
+    #multiplayer-btn.active {
+        background: var(--macos-red);
+        color: white;
+        border-color: transparent;
+        box-shadow: 0 0 10px rgba(255, 69, 58, 0.4);
     }
 
     /* ========== 排行榜面板 ========== */
@@ -601,6 +609,30 @@
         font-weight: 600;
         color: var(--macos-text);
         text-shadow: none;
+    }
+
+    /* ========== 倒计时覆盖层 ========== */
+    #countdown-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.3);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 100;
+        backdrop-filter: blur(5px);
+    }
+
+    #countdown-overlay span {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 5rem;
+        font-weight: 700;
+        color: var(--macos-accent);
+        text-shadow: 0 0 20px rgba(0, 122, 255, 0.5);
+        animation: pulse 1s infinite;
     }
 
     /* ========== Combo 显示 ========== */

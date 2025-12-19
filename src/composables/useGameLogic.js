@@ -6,6 +6,7 @@ import { useGameState } from './useGameState'
 import { useLeaderboard } from './useLeaderboard'
 import { useTouchControls } from './useTouchControls'
 import { THEME_THRESHOLDS, MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
+import { GAME_STATES } from '../game/config/constants'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInstance = null) {
   let engine = null
@@ -251,6 +252,28 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         gameState.currentThemeName.value = defaultTheme
     }
 
+    // 绑定多人游戏回调
+    if (multiplayerInstance) {
+      multiplayerInstance.setOnGamePauseSync((isPaused, countdown = 0) => {
+        // 同步暂停状态
+        gameState.isPaused.value = isPaused
+        gameState.startBtnText.value = isPaused ? '继续游戏' : '暂停游戏'
+
+        if (countdown > 0) {
+          // 显示倒计时
+          gameState.pauseCountdown.value = countdown
+          const timer = setInterval(() => {
+            gameState.pauseCountdown.value--
+            if (gameState.pauseCountdown.value <= 0) {
+              clearInterval(timer)
+            }
+          }, 1000)
+        } else {
+          gameState.pauseCountdown.value = 0
+        }
+      })
+    }
+
     // 初始化输入管理器
     inputManager.value = new InputManager(engine, {
       onPause: () => {
@@ -365,8 +388,41 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     bagEndIndex.value = engine.getBagEndIndex()
   }
 
+  function resetGame() {
+    if (engine) {
+      // 确保动画循环停止
+      if (engine.animationId) {
+        cancelAnimationFrame(engine.animationId)
+        engine.animationId = null
+      }
+      
+      engine.resetBoard()
+      engine.scoring.reset()
+      engine.state = GAME_STATES.READY
+      engine.isGameOver = false // 强制重置结束状态
+      
+      // Clear queues
+      previewQueue.value = engine.getPreviewQueue()
+      bagEndIndex.value = engine.getBagEndIndex()
+    }
+    gameState.resetGameState()
+    gameState.startBtnText.value = '开始游戏'
+    
+    // 确保输入循环运行（如果之前被暂停停止了）
+    if (inputManager.value) {
+        inputManager.value.startLoop()
+    }
+  }
+
   function handleRestart() {
     leaderboardState.showModal.value = false
+    
+    // 多人模式下，点击重新开始不应直接开始游戏
+    if (multiplayerInstance && multiplayerInstance.isInRoom.value) {
+      resetGame()
+      return
+    }
+    
     startGame()
   }
 
@@ -480,6 +536,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     level: gameState.level,
     lines: gameState.lines,
     isPaused: gameState.isPaused,
+    pauseCountdown: gameState.pauseCountdown,
     isGameOver: gameState.isGameOver,
     startBtnText: gameState.startBtnText,
     showModal: leaderboardState.showModal,
@@ -498,6 +555,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     showEncouragement: gameState.showEncouragement,
     encouragementText: gameState.encouragementText,
     encouragementLevel: gameState.encouragementLevel,
+    pauseCountdown: gameState.pauseCountdown,
     inputType,
     isAIEnabled,
     previewQueue,
@@ -517,6 +575,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 方法
     handleStartBtn,
     handleRestart,
+    resetGame,
     toggleLeaderboard: leaderboardState.toggleLeaderboard,
     handleCancelSave: leaderboardState.handleCancelSave,
     handleSubmit: leaderboardState.handleSubmit,
