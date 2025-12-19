@@ -24,9 +24,9 @@ vue-tetris-h5/
 │   │   ├── useGameState.js     # 状态管理
 │   │   ├── useLeaderboard.js   # 排行榜状态
 │   │   └── useTouchControls.js # 触摸控制封装
-│   ├── game/           # 游戏核心引擎 (独立于 Vue)
-│   │   ├── ai/         # AI 智能体 (TetrisAI)
-│   │   ├── config/     # 配置文件 (常量、参数、AI配置)
+    ├── game/           # 游戏核心引擎 (独立于 Vue)
+    │   ├── ai/         # AI 智能体 (TetrisAI, ai.worker.js)
+    │   ├── config/     # 配置文件 (常量、参数、AI配置)
 │   │   ├── core/       # 核心类 (Engine, InputManager)
 │   │   ├── input/      # 输入适配器 (Keyboard, Touch, Gamepad)
 │   │   ├── models/     # 数据模型 (Piece, Arena)
@@ -81,11 +81,14 @@ vue-tetris-h5/
 | **HapticManager** | 触觉反馈管理 |
 
 ### 性能优化
-- **分层渲染**：静态方块使用离屏 Canvas 缓存，仅变化时重绘
-- **对象池**：Grid 对象池、粒子对象池，减少 GC 压力
-- **Write-Pointer 删除**：粒子更新使用 O(n) 复杂度算法替代 splice
-- **浅比较 Watch**：NextQueue 组件避免不必要的深度监听
-- **防抖机制**：主题切换 500ms 防抖，避免频繁切换
+- **AI Web Worker 架构**：将 AI 的 BFS 路径搜索逻辑迁移至后台线程（Web Worker），彻底解决计算密集型操作导致的主线程掉帧问题。
+- **UI 更新解耦**：在 AI 高频操作模式下，对 Vue 响应式更新进行节流处理（约 16fps），避免“UI 更新风暴”导致的渲染性能瓶颈。
+- **分层渲染**：静态方块使用离屏 Canvas 缓存，仅变化时重绘。
+- **对象池**：Grid 对象池、粒子对象池，减少 GC 压力。
+- **Write-Pointer 删除**：粒子更新使用 O(n) 复杂度算法替代 splice。
+- **浅比较 Watch**：NextQueue 组件避免不必要的深度监听。
+- **防抖机制**：主题切换 500ms 防抖，避免频繁切换。
+- **数据脱敏 (De-Proxy)**：在与 Worker 通信前对 Vue Proxy 对象进行脱敏处理，确保跨线程通信的稳定性。
 
 ## 3. 渲染与主题系统
 
@@ -294,3 +297,19 @@ build: {
 - **渲染**：HTML5 Canvas 2D
 - **状态管理**：Vue Reactivity + Composables
 - **样式**：CSS3 (Flexbox, CSS Variables, backdrop-filter)
+
+## 4. 联机与垃圾行机制
+
+项目实现了深度定制的联机对战系统，核心逻辑位于 `useMultiplayer.js` 和 `GarbageSystem.js`。
+
+### 垃圾行系统 (Garbage System)
+采用类似 Tetr.io 的双槽位机制，提供极高的竞技性：
+- **左侧槽位 (Incoming)**：显示即将进入自己场地的垃圾行。
+- **右侧槽位 (Outgoing)**：显示自己发出的、即将飞向对手场地的攻击。
+- **抵消机制 (Countering)**：在垃圾行进入场地前，通过消行产生的攻击可以优先抵消接收槽中的垃圾行。
+- **延迟插入**：垃圾行仅在方块锁定且未消行时插入，给予玩家反击机会。
+
+### 联机同步
+- **WebSocket 通信**：基于自定义协议的实时状态同步。
+- **攻击确认 (ACK)**：引入攻击时间戳与确认机制，确保在高延迟网络环境下攻击显示的准确性。
+- **状态节流**：对非关键状态同步进行 1000ms 节流，对攻击发送进行 50ms 节流，平衡实时性与网络负载。
