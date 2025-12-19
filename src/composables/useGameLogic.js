@@ -138,13 +138,16 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
       },
       onGameOver: async (final) => {
-        await leaderboardState.handleGameOver(final)
-        
-        // 如果是多人对战，覆盖标题显示输赢
-        if (multiplayerInstance && multiplayerInstance.gameResult.value) {
-          const result = multiplayerInstance.gameResult.value
-          leaderboardState.modalTitle.value = result === 'win' ? '恭喜！你赢了！' : '遗憾！你输了！'
-        }
+        // 延迟显示结算弹窗，让玩家看清最后的场地状态
+        setTimeout(async () => {
+          await leaderboardState.handleGameOver(final)
+          
+          // 如果是多人对战，覆盖标题显示输赢
+          if (multiplayerInstance && multiplayerInstance.gameResult.value) {
+            const result = multiplayerInstance.gameResult.value
+            leaderboardState.modalTitle.value = result === 'win' ? '恭喜！你赢了！' : '遗憾！你输了！'
+          }
+        }, 500)
 
         gameState.startBtnText.value = '重新开始'
         gameState.isPaused.value = false
@@ -160,24 +163,24 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       },
       onGarbageUpdate: (state) => {
         // AI 模式下节流 UI 更新
-        if (engine && engine.isAutoPlay) {
+        // 注意：这里使用 engine 变量是安全的，因为回调触发时 engine 已经完成初始化
+        if (typeof engine !== 'undefined' && engine && engine.isAutoPlay) {
           const now = Date.now()
           if (now - lastGarbageUpdateTime < UI_UPDATE_THROTTLE) return
           lastGarbageUpdateTime = now
         }
 
-        // 新数据：双槽位
-        outgoingQueue.value = state.outgoingQueue || []
-        incomingQueue.value = state.incomingQueue || []
+        // 强制创建新数组引用以触发 Vue 响应式更新
+        outgoingQueue.value = state.outgoingQueue ? [...state.outgoingQueue] : []
+        incomingQueue.value = state.incomingQueue ? [...state.incomingQueue] : []
 
-        // 旧数据：向后兼容
-        garbageQueue.value = state.queue || state.incomingQueue || []
-        pendingGarbageAmount.value = state.pendingAmount ||
-          (state.incomingQueue ? state.incomingQueue.reduce((sum, a) => sum + a.amount, 0) : 0)
+        // 向后兼容旧逻辑
+        garbageQueue.value = incomingQueue.value
+        pendingGarbageAmount.value = incomingQueue.value.reduce((sum, a) => sum + a.amount, 0)
 
-        combo.value = state.combo
-        b2bLevel.value = state.b2bLevel
-        b2bCharge.value = state.b2bCharge
+        combo.value = state.combo || 0
+        b2bLevel.value = state.b2bLevel || 0
+        b2bCharge.value = state.b2bCharge || 0
       },
       onAttack: (attack) => {
         // 注意：联机模式下的攻击发送由 useMultiplayer.js 中的 bindGameEngine 统一处理（带节流）
@@ -187,6 +190,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
           setTimeout(() => {
             if (engine && engine.garbageSystem) {
               engine.garbageSystem.markAsSent([attack.timestamp])
+              // 手动触发 UI 更新
+              outgoingQueue.value = [...engine.garbageSystem.outgoingQueue]
             }
           }, 2000)
         }

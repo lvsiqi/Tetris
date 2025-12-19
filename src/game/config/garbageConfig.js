@@ -84,7 +84,7 @@ export const QUEUE_LIMITS = {
     // 接收槽（Incoming Queue）
     MAX_INCOMING: 99,         // 最大接收槽容量
     MAX_ACTIVE: 20,           // 最大激活垃圾行数（超过部分排队）
-    MAX_FLUSH_PER_LOCK: 20    // 每次锁定最多插入垃圾行数
+    MAX_FLUSH_PER_LOCK: 20     // 每次锁定最多插入垃圾行数（建议 8-10，防止瞬间暴毙）
 }
 
 // ==================== 延迟与激活配置 ====================

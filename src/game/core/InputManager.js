@@ -69,9 +69,10 @@ export class InputManager {
             case ACTIONS.HARD_DROP: this.engine.hardDrop(); break;
             case ACTIONS.HOLD: this.engine.hold(); break;
             case ACTIONS.PAUSE: this.callbacks.onPause?.(); break;
-            case ACTIONS.THEME_LOCK: this.callbacks.onThemeLock?.(); break;
-            case ACTIONS.THEME_SWITCH: this.callbacks.onThemeSwitch?.(); break;
-            case ACTIONS.TOGGLE_AI: this.callbacks.onToggleAI?.(); break;
+            case ACTIONS.THEME_LOCK: this.engine.callbacks.onThemeLock?.(); break;
+            case ACTIONS.THEME_SWITCH: this.engine.callbacks.onThemeSwitch?.(); break;
+            case ACTIONS.TOGGLE_AI: this.engine.callbacks.onToggleAI?.(); break;
+            case ACTIONS.DEBUG_GARBAGE: this.engine.receiveGarbage(4); break;
         }
     }
 

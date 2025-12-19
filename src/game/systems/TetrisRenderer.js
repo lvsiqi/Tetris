@@ -373,8 +373,8 @@ export class TetrisRenderer {
     }
 
     drawGhostPiece(game) {
-        // 如果配置为 0，则完全禁用投影
-        if (GHOST_HIDE_HEIGHT === 0) return
+        // 如果配置为 0，或者游戏已结束，则隐藏投影
+        if (GHOST_HIDE_HEIGHT === 0 || game.state === 'GAMEOVER') return
 
         // 优化：直接使用引擎计算好的 ghostY，避免重复计算
         if (game.ghostY === undefined) return // 安全检查

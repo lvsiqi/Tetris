@@ -1,40 +1,60 @@
 <template>
   <div class="garbage-queue-wrapper">
     <!-- 我的垃圾行槽（左侧，接收对手的攻击） -->
-    <div class="queue-side mine-side">
-      <div class="bars-container">
-        <div
-          v-for="(bar, index) in incomingBars"
-          :key="`mine-${index}`"
-          class="garbage-bar mine-bar"
-          :class="[`status-${bar.status}`, { 'cancelled': bar.cancelled }]"
-          :style="{ height: `${bar.height}px` }"
-        >
-          <span class="bar-amount" v-if="bar.amount > 1">{{ bar.amount }}</span>
+    <div class="queue-side mine-side" :class="{ 'danger': incomingTotal >= 12, 'warning': incomingTotal >= 6 }">
+      <div class="energy-tank">
+        <div class="tank-frame"></div>
+        <div class="tank-glass"></div>
+        
+        <!-- 接收槽分段显示 -->
+        <div class="energy-segments">
+          <div 
+            v-for="(garbage, index) in sortedIncomingQueue" 
+            :key="index"
+            class="energy-segment"
+            :class="garbage.status"
+            :style="getSegmentStyle(garbage)"
+          >
+            <div v-if="garbage.status === 'active'" class="pulse-glow"></div>
+          </div>
+        </div>
+
+        <div class="tank-markers">
+          <div v-for="i in 4" :key="i" class="marker"></div>
         </div>
       </div>
-      <div class="queue-label mine-label" v-if="incomingTotal > 0">我的</div>
+      <div class="queue-label mine-label" v-if="incomingTotal > 0">
+        <span class="label-text">INCOMING</span>
+        <span class="label-value">{{ incomingTotal }}</span>
+      </div>
     </div>
 
     <!-- 对手的垃圾行槽（右侧，接收我的攻击） -->
-    <div class="queue-side opponent-side">
-      <div class="bars-container">
-        <div
-          v-for="(bar, index) in outgoingBars"
-          :key="`opp-${index}`"
-          class="garbage-bar opponent-bar"
-          :style="{ height: `${bar.height}px` }"
+    <div class="queue-side opponent-side" :class="{ 'active': outgoingTotal > 0 }">
+      <div class="energy-tank">
+        <div class="tank-frame"></div>
+        <div class="tank-glass"></div>
+        <div 
+          class="energy-fill" 
+          :style="outgoingFillStyle"
         >
-          <span class="bar-amount" v-if="bar.amount > 1">{{ bar.amount }}</span>
+          <div class="energy-glow"></div>
+        </div>
+        <div class="tank-markers">
+          <div v-for="i in 4" :key="i" class="marker"></div>
         </div>
       </div>
-      <div class="queue-label opponent-label" v-if="outgoingTotal > 0">对手</div>
+      <div class="queue-label opponent-label" v-if="outgoingTotal > 0">
+        <span class="label-text">OUTGOING</span>
+        <span class="label-value">{{ outgoingTotal }}</span>
+      </div>
     </div>
 
     <!-- 状态指示器（底部居中） -->
     <div class="status-indicators" v-if="combo > 0 || b2bLevel > 0">
       <!-- B2B 指示器 -->
       <div class="indicator-item b2b-indicator" v-if="b2bLevel > 0">
+        <div class="indicator-bg"></div>
         <span class="label">B2B</span>
         <span class="value">{{ b2bLevel }}</span>
         <div class="surge-badge" v-if="b2bCharge > 0">
@@ -44,6 +64,7 @@
 
       <!-- Combo 指示器 -->
       <div class="indicator-item combo-indicator" v-if="combo > 0">
+        <div class="indicator-bg"></div>
         <span class="label">Combo</span>
         <span class="value">{{ combo }}</span>
       </div>
@@ -52,7 +73,7 @@
 </template>
 
 <script>
-import { ref, computed, watch } from 'vue'
+import { computed } from 'vue'
 
 export default {
   name: 'GarbageQueue',
@@ -68,10 +89,6 @@ export default {
       default: () => []
     },
     // 向后兼容
-    queue: {
-      type: Array,
-      default: () => []
-    },
     pendingAmount: {
       type: Number,
       default: 0
@@ -90,99 +107,73 @@ export default {
     }
   },
   setup(props) {
-    const cancelledBars = ref(new Set())
-    const MAX_BARS = 15
-    const BAR_HEIGHT_MULTIPLIER = 15 // 每行高度
+    const MAX_CAPACITY = 20 // 最大容量（对应游戏区高度）
 
-    // 计算发送槽总数（我发给对手的）
+    // 计算接收槽总数
+    const incomingTotal = computed(() => {
+      // 优先使用新的双槽位队列
+      if (props.incomingQueue && Array.isArray(props.incomingQueue)) {
+        return props.incomingQueue.reduce((sum, a) => sum + a.amount, 0)
+      }
+      // 向后兼容旧版本
+      return props.pendingAmount || 0
+    })
+
+    // 计算发送槽总数
     const outgoingTotal = computed(() => {
       return props.outgoingQueue.reduce((sum, a) => sum + a.amount, 0)
     })
 
-    // 计算接收槽总数（对手发给我的）
-    const incomingTotal = computed(() => {
-      if (props.incomingQueue.length > 0) {
-        return props.incomingQueue.reduce((sum, a) => sum + a.amount, 0)
-      }
-      return props.pendingAmount
+    // 排序后的接收队列（确保 active 在最下方）
+    const sortedIncomingQueue = computed(() => {
+      if (!props.incomingQueue) return []
+      // 复制一份并反转，因为 template 中是从下往上堆叠，或者我们直接用 flex-direction: column-reverse
+      // 这里我们保持原序，但在样式中处理位置，或者直接反转数组
+      return [...props.incomingQueue].reverse()
     })
 
-    // 计算发送槽显示条（右侧）
-    const outgoingBars = computed(() => {
-      const bars = []
-      let remaining = outgoingTotal.value
-
-      for (let i = 0; i < Math.min(props.outgoingQueue.length, MAX_BARS); i++) {
-        const attack = props.outgoingQueue[i]
-        const amount = Math.min(attack.amount, remaining)
-
-        bars.push({
-          amount: amount,
-          height: amount * BAR_HEIGHT_MULTIPLIER
-        })
-
-        remaining -= amount
-        if (remaining <= 0) break
+    // 获取分段样式
+    const getSegmentStyle = (garbage) => {
+      const height = (garbage.amount / MAX_CAPACITY) * 100
+      let color = '#00f2ff' // 默认青色 (Queued)
+      
+      if (garbage.status === 'active') {
+        color = '#ff0044' // 红色 (Active)
+      } else if (garbage.status === 'winding') {
+        color = '#ffaa00' // 橙黄色 (Winding) - 稍微深一点，过渡更自然
       }
 
-      return bars
-    })
-
-    // 计算接收槽显示条（左侧）
-    const incomingBars = computed(() => {
-      const bars = []
-      let remaining = incomingTotal.value
-
-      const sourceQueue = props.incomingQueue.length > 0 ? props.incomingQueue : props.queue
-
-      for (let i = 0; i < Math.min(sourceQueue.length, MAX_BARS); i++) {
-        const attack = sourceQueue[i]
-        const amount = Math.min(attack.amount, remaining)
-
-        bars.push({
-          amount: amount,
-          height: amount * BAR_HEIGHT_MULTIPLIER,
-          status: attack.status || 'active',
-          cancelled: cancelledBars.value.has(i)
-        })
-
-        remaining -= amount
-        if (remaining <= 0) break
-      }
-
-      return bars
-    })
-
-    // 监听接收槽数量变化（抵消动画）
-    let previousIncoming = incomingTotal.value
-    watch(incomingTotal, (newTotal) => {
-      if (newTotal < previousIncoming) {
-        triggerCancelAnimation()
-      }
-      previousIncoming = newTotal
-    })
-
-    const triggerCancelAnimation = () => {
-      if (incomingBars.value.length > 0) {
-        cancelledBars.value.add(incomingBars.value.length - 1)
-        setTimeout(() => {
-          cancelledBars.value.clear()
-        }, 500)
+      return {
+        height: `${height}%`,
+        '--segment-color': color,
+        background: `linear-gradient(to top, ${color}66, ${color}aa)`
       }
     }
 
+    // 对手槽位样式
+    const outgoingFillStyle = computed(() => {
+      const percentage = Math.min((outgoingTotal.value / MAX_CAPACITY) * 100, 100)
+      const color = '#4488ff' // 发送槽统一使用蓝色
+      return {
+        height: `${percentage}%`,
+        color: color,
+        background: `linear-gradient(to top, ${color}88, ${color})`,
+        boxShadow: `0 0 15px ${color}88, inset 0 0 10px ${color}`
+      }
+    })
+
     return {
-      outgoingTotal,
       incomingTotal,
-      outgoingBars,
-      incomingBars
+      outgoingTotal,
+      outgoingFillStyle,
+      sortedIncomingQueue,
+      getSegmentStyle
     }
   }
 }
 </script>
 
 <style scoped>
-/* 包裹容器：覆盖整个游戏区域，但允许溢出到两侧 */
 .garbage-queue-wrapper {
   position: absolute;
   top: 0;
@@ -193,169 +184,289 @@ export default {
   z-index: 100;
 }
 
-/* 单个槽位容器 */
 .queue-side {
   position: absolute;
   bottom: 0;
-  width: 10px;
+  width: 12px;
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
+  transition: all 0.3s ease;
 }
 
 .mine-side {
-  left: -15px; /* 紧贴左侧边界 */
+  left: -18px;
 }
 
 .opponent-side {
-  right: -15px; /* 紧贴右侧边界 */
+  right: -18px;
 }
 
-/* 容器内部的条形堆叠 */
-.bars-container {
+/* 能量槽容器 */
+.energy-tank {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 20, 40, 0.4);
+  border: 1px solid rgba(0, 242, 255, 0.2);
+  overflow: hidden;
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+/* 机甲风格外框 */
+.tank-frame {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid rgba(0, 242, 255, 0.3);
+  pointer-events: none;
+}
+
+.tank-frame::before,
+.tank-frame::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border: 1px solid #00f2ff;
+}
+
+.mine-side .tank-frame::before { top: 0; left: 0; border-right: none; border-bottom: none; }
+.mine-side .tank-frame::after { bottom: 0; left: 0; border-right: none; border-top: none; }
+.opponent-side .tank-frame::before { top: 0; right: 0; border-left: none; border-bottom: none; }
+.opponent-side .tank-frame::after { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+/* 玻璃质感 */
+.tank-glass {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0) 50%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  pointer-events: none;
+}
+
+/* 能量填充 */
+.energy-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  transition: height 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), background 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 接收槽分段容器 */
+.energy-segments {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column-reverse; /* 从下往上堆叠 */
-  gap: 2px;
-  width: 100%;
+  justify-content: flex-start;
 }
 
-/* 标签 */
+.energy-segment {
+  width: 100%;
+  position: relative;
+  transition: height 0.3s ease, background 0.5s ease, box-shadow 0.5s ease;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  box-sizing: border-box;
+}
+
+/* 不同状态的样式 */
+.energy-segment.active {
+  z-index: 3;
+  animation: active-glow-pulse 1.5s ease-in-out infinite;
+}
+
+.energy-segment.winding {
+  opacity: 0.9;
+}
+
+.energy-segment.queued {
+  opacity: 0.6;
+}
+
+/* 呼吸发光动画 */
+.pulse-glow {
+  position: absolute;
+  inset: 0;
+  background: var(--segment-color);
+  opacity: 0;
+  animation: pulse-opacity 1.5s ease-in-out infinite;
+  filter: blur(4px);
+}
+
+@keyframes active-glow-pulse {
+  0% { box-shadow: 0 0 8px var(--segment-color), inset 0 0 4px var(--segment-color); }
+  50% { box-shadow: 0 0 20px var(--segment-color), inset 0 0 10px var(--segment-color); }
+  100% { box-shadow: 0 0 8px var(--segment-color), inset 0 0 4px var(--segment-color); }
+}
+
+@keyframes pulse-opacity {
+  0% { opacity: 0.1; }
+  50% { opacity: 0.4; }
+  100% { opacity: 0.1; }
+}
+
+/* 能量顶部发光 */
+.energy-glow {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: #fff;
+  box-shadow: 0 0 15px #fff, 0 0 30px currentColor;
+  z-index: 2;
+}
+
+/* 能量内部扫描线效果 */
+.energy-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.1) 0px,
+    rgba(0, 0, 0, 0.1) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  animation: scanline 2s linear infinite;
+}
+
+@keyframes scanline {
+  from { background-position: 0 0; }
+  to { background-position: 0 100px; }
+}
+
+/* 刻度线 */
+.tank-markers {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  padding: 10% 0;
+  pointer-events: none;
+}
+
+.marker {
+  width: 100%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* 标签样式 */
 .queue-label {
   position: absolute;
-  top: -25px;
-  font-size: 10px;
-  font-weight: bold;
-  white-space: nowrap;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  color: white;
+  top: -35px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: 'Orbitron', sans-serif; /* 假设有科幻字体，没有则回退 */
+  text-shadow: 0 0 5px currentColor;
+}
+
+.label-text {
+  font-size: 8px;
+  letter-spacing: 1px;
   opacity: 0.8;
 }
 
-.mine-label {
-  color: #ffaa00;
-  border: 1px solid rgba(255, 170, 0, 0.4);
+.label-value {
+  font-size: 14px;
+  font-weight: 900;
 }
 
-.opponent-label {
-  color: #ff4444;
-  border: 1px solid rgba(255, 68, 68, 0.4);
+.mine-label { color: #00f2ff; }
+.opponent-label { color: #4488ff; }
+
+/* 危险状态动画 */
+.mine-side.danger .energy-fill {
+  animation: danger-pulse 0.5s ease-in-out infinite alternate;
 }
 
-/* 垃圾行条基础样式 */
-.garbage-bar {
-  width: 100%;
-  border-radius: 2px;
-  border: 1px solid;
-  position: relative;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  animation: slideUp 0.3s ease-out;
+@keyframes danger-pulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.5) saturate(1.5); }
 }
 
-/* 我的槽（左侧）- 状态颜色 */
-.mine-bar.status-queued {
-  background: rgba(255, 255, 100, 0.6);
-  border-color: rgba(255, 255, 100, 0.8);
-  box-shadow: 0 0 5px rgba(255, 255, 100, 0.3);
-}
-
-.mine-bar.status-winding {
-  background: rgba(255, 165, 0, 0.8);
-  border-color: rgba(255, 165, 0, 1);
-  box-shadow: 0 0 8px rgba(255, 165, 0, 0.5);
-  animation: pulse 0.8s ease-in-out infinite;
-}
-
-.mine-bar.status-active {
-  background: linear-gradient(to top, #ff4444, #ff6666);
-  border-color: #ff8888;
-  box-shadow: 0 0 10px rgba(255, 68, 68, 0.6);
-  animation: pulse 0.5s ease-in-out infinite;
-}
-
-/* 对手槽（右侧）- 统一蓝色（表示我发出的攻击） */
-.opponent-bar {
-  background: linear-gradient(to top, #4488ff, #66aaff);
-  border-color: #88ccff;
-  box-shadow: 0 0 8px rgba(68, 136, 255, 0.5);
-}
-
-/* 抵消动画 */
-.garbage-bar.cancelled {
-  background: #ffffff !important;
-  border-color: #ffffff !important;
-  box-shadow: 0 0 15px #ffffff !important;
-  transform: scaleX(1.5);
-  opacity: 0;
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
-}
-
-/* 状态指示器（居中） */
+/* 状态指示器 */
 .status-indicators {
   position: absolute;
   left: 50%;
-  bottom: -50px;
+  bottom: -60px;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
-  white-space: nowrap;
+  gap: 12px;
 }
 
 .indicator-item {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
-  padding: 4px 10px;
+  position: relative;
+  padding: 6px 15px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+  gap: 8px;
+  color: #fff;
+  overflow: hidden;
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
 }
 
-.b2b-indicator { border-color: rgba(102, 170, 255, 0.4); }
-.combo-indicator { border-color: rgba(102, 255, 170, 0.4); }
+.indicator-bg {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 20, 40, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  z-index: -1;
+}
+
+.b2b-indicator .indicator-bg { border-left: 3px solid #00f2ff; }
+.combo-indicator .indicator-bg { border-left: 3px solid #00ff88; }
 
 .indicator-item .label {
   font-size: 10px;
   font-weight: bold;
-  text-transform: uppercase;
   letter-spacing: 1px;
   opacity: 0.7;
 }
 
 .indicator-item .value {
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 900;
   font-style: italic;
+  text-shadow: 0 0 10px currentColor;
 }
 
-.b2b-indicator .value { color: #66aaff; text-shadow: 0 0 10px rgba(102, 170, 255, 0.5); }
-.combo-indicator .value { color: #66ffaa; text-shadow: 0 0 10px rgba(102, 255, 170, 0.5); }
+.b2b-indicator .value { color: #00f2ff; }
+.combo-indicator .value { color: #00ff88; }
+
+.surge-badge {
+  margin-left: 4px;
+  animation: surge-glow 1s ease-in-out infinite alternate;
+}
+
+@keyframes surge-glow {
+  from { transform: scale(1); filter: drop-shadow(0 0 2px #ffcc00); }
+  to { transform: scale(1.2); filter: drop-shadow(0 0 8px #ffcc00); }
+}
 
 /* 移动端适配 */
 @media (max-width: 768px) {
-  .mine-side { left: -8px; width: 6px; }
-  .opponent-side { right: -8px; width: 6px; }
-  .status-indicators { bottom: -45px; scale: 0.9; }
+  .mine-side { left: -10px; width: 8px; }
+  .opponent-side { right: -10px; width: 8px; }
+  .status-indicators { bottom: -50px; scale: 0.8; }
+  .label-value { font-size: 12px; }
 }
 </style>
+

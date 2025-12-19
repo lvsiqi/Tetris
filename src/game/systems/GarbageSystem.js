@@ -462,20 +462,24 @@ export class GarbageSystem {
      */
     getActiveGarbage() {
         const active = this.incomingQueue.filter(g => g.status === 'active')
-
-        // 限制每次插入数量
-        const limited = active.slice(0, this.options.maxActive)
-
-        // 生成垃圾行数据
         const garbageLines = []
-        for (const garbage of limited) {
-            const linesToFlush = Math.min(garbage.amount, this.options.maxFlushPerLock)
-            for (let i = 0; i < linesToFlush; i++) {
+        let totalFlushed = 0
+
+        for (const garbage of active) {
+            if (totalFlushed >= this.options.maxFlushPerLock) break
+
+            const canFlush = Math.min(
+                garbage.amount, 
+                this.options.maxFlushPerLock - totalFlushed
+            )
+
+            for (let i = 0; i < canFlush; i++) {
                 garbageLines.push({
                     holeColumn: garbage.holeColumn,
                     fromPlayer: garbage.fromPlayer
                 })
             }
+            totalFlushed += canFlush
         }
 
         return garbageLines

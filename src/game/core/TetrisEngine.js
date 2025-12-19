@@ -535,7 +535,8 @@ export class TetrisEngine {
         // 在生成新方块前，插入待接收的垃圾行
         // 规则：只有在没有消行的情况下才插入垃圾行（延迟插入机制）
         if (rowCount === 0) {
-            this.flushGarbage()
+            const success = this.flushGarbage()
+            if (!success) return // 如果垃圾行导致溢出结束游戏，不再生成新方块
         }
 
         this.spawnNextPiece()
@@ -835,6 +836,11 @@ export class TetrisEngine {
         
         this.state = GAME_STATES.GAMEOVER
         this.sound.gameOver()
+        
+        // 确保最后一次渲染，让玩家看到是怎么死的
+        this.renderer.markDirty()
+        this.renderer.render(this, this.particleSystem)
+        
         cancelAnimationFrame(this.animationId)
         this.callbacks.onGameOver(this.scoring.score)
     }
@@ -879,7 +885,16 @@ export class TetrisEngine {
         const garbageLines = this.garbageSystem.getActiveGarbage()
 
         if (garbageLines.length > 0) {
+            const lineCount = garbageLines.length
             const success = this.arena.insertGarbage(garbageLines)
+
+            // 如果当前有正在操作的方块，且垃圾行插入成功（或部分成功导致溢出）
+            // 我们需要将当前方块也向上移动，否则它会被“埋”在垃圾行里
+            if (this.currentPiece) {
+                this.currentPiece.y -= lineCount
+                // 🔑 修复：同步更新幽灵方块位置，避免留下“灰色痕迹”
+                this.updateGhost()
+            }
 
             if (!success) {
                 // 垃圾行插入失败，场地溢出

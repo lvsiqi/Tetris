@@ -126,13 +126,14 @@ export class Arena {
         if (!garbageLines || garbageLines.length === 0) return true
 
         const lineCount = garbageLines.length
+        let overflow = false
 
         // 检查是否会溢出（顶部行是否为空）
         for (let i = 0; i < lineCount; i++) {
             const row = this.matrix[i]
             if (row.some(cell => cell !== 0)) {
-                // 顶部有方块，插入会导致溢出
-                return false
+                overflow = true
+                break
             }
         }
 
@@ -149,8 +150,10 @@ export class Arena {
             newMatrix.push(row)
         })
 
+        // 3. 更新矩阵
         this.matrix = newMatrix
-        return true
+
+        return !overflow
     }
 
     // 处理炸弹爆炸清除

@@ -78,7 +78,17 @@
       <GameControls :input-type="inputType" />
 
       <div class="btn-group">
-        <button id="start-btn" @click="handleStartBtn">{{ startBtnText }}</button>
+        <button 
+          id="start-btn" 
+          @mousedown="handleStartPress"
+          @mouseup="handleStartRelease"
+          @mouseleave="handleStartRelease"
+          @touchstart="handleStartPress"
+          @touchend="handleStartRelease"
+          @click="handleStartBtn"
+        >
+          {{ startBtnText }}
+        </button>
         <button id="rank-btn" @click="toggleLeaderboard">排行榜</button>
         <button id="multiplayer-btn" @click="toggleMultiplayerLobby">多人对战</button>
         <button id="ai-btn" @click="toggleAI" :class="{ active: isAIEnabled }">AI 托管</button>
@@ -171,6 +181,26 @@ multiplayer.setOnGameStarting(() => {
 
 // 移动端硬核模式状态
 const isHardcoreMode = ref(false)
+
+// 长按逻辑
+let longPressTimer = null
+const LONG_PRESS_DURATION = 800 // 长按 800ms 触发
+
+const handleStartPress = (e) => {
+  // 只有在移动端或特定需求下才启用长按
+  longPressTimer = setTimeout(() => {
+    toggleMultiplayerLobby()
+    longPressTimer = null
+  }, LONG_PRESS_DURATION)
+}
+
+const handleStartRelease = () => {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer)
+    longPressTimer = null
+  }
+}
+
 const handleHardcoreModeChange = (value) => {
   isHardcoreMode.value = value
   // 显示模式切换提示
