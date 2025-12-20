@@ -320,14 +320,17 @@ export function useMultiplayer() {
           console.log('[Multiplayer] Resuming in 3 seconds...')
           if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 3) // 通知 UI 显示倒计时
           
-          setTimeout(() => {
-            if (gameEngine.value && gameEngine.value.state === 'PAUSED') {
+          const resumeTimeout = setTimeout(() => {
+            // 🔑 修复：在倒计时结束时，检查连接状态和房间状态，防止意外恢复
+            if (isConnected.value && currentRoom.value && gameEngine.value && gameEngine.value.state === 'PAUSED') {
               gameEngine.value._remotePause = true
               gameEngine.value.pause(false)
               gameEngine.value._remotePause = false
               if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 0)
             }
           }, 3000)
+
+          // 如果在倒计时期间组件卸载或断开连接，这个 timeout 应该被清理（虽然这里没存引用，但逻辑上应该检查状态）
         }
       }
     })
@@ -338,10 +341,15 @@ export function useMultiplayer() {
       if (gameEngine.value && gameEngine.value.isPlaying) {
         // 注意：WebSocketClient 发送的数据结构中，attack 是嵌套在 data 里的
         const attack = data.attack || data
+        
+        // 优先使用 structure (如果存在)，否则回退到 holeColumn
+        // structure 包含了坦克释放时的多段攻击详情
+        const targetHole = attack.structure || attack.holeColumn
+
         // NEW: 调用新的 receiveAttack 方法（支持双槽位）
         gameEngine.value.receiveGarbage(
           attack.sent,
-          attack.holeColumn,
+          targetHole,
           data.fromPlayerName || data.fromPlayer
         )
       }
@@ -349,13 +357,13 @@ export function useMultiplayer() {
 
     // NEW: 处理攻击确认（ACK）
     wsClient.value.on('AttackAck', (attackData) => {
-      // 攻击已确认发送，从 outgoing 队列中移除
+      // 攻击已确认发送
+      // 注意：在坦克机制下，GarbageSystem 在发送时已经清空了队列
+      // 这里的 ACK 主要用于统计或调试，或者在未来支持“重发”机制
+      console.log('[Multiplayer] Attack acknowledged by server:', attackData.id)
+      
       if (gameEngine.value && gameEngine.value.garbageSystem) {
-        // attackData.attack 是原始攻击对象，包含 engine 生成的 timestamp
-        const timestamp = attackData.attack?.timestamp
-        if (timestamp) {
-          gameEngine.value.garbageSystem.markAsSent([timestamp])
-        }
+        // 如果未来需要根据 ACK 状态做 UI 反馈，可以在这里处理
       }
     })
 
@@ -541,45 +549,21 @@ export function useMultiplayer() {
     originalCallbacks.onScore = engine.callbacks.onScore
     originalCallbacks.gameOver = engine.gameOver
 
-    // 包装攻击事件（带节流，避免连消时高频发送）
-    let lastAttackSend = 0
-    const ATTACK_THROTTLE = 50 // 50ms 节流
-    let pendingAttack = null
-
+    // 包装攻击事件
+    // 优化：移除旧的节流逻辑，完全依赖 GarbageSystem 的坦克机制
     engine.callbacks.onAttack = (attack) => {
       if (originalCallbacks.onAttack) originalCallbacks.onAttack(attack)
       
-      if (wsClient.value && isConnected.value && currentRoom.value) {
-        const now = Date.now()
-        // 累积攻击伤害（连消时合并发送）
-        if (pendingAttack) {
-          pendingAttack.sent += attack.sent
-          pendingAttack.damage += attack.damage
-          pendingAttack.cancelled += attack.cancelled
-          // 更新状态为最新的攻击状态（Combo/B2B）
-          pendingAttack.state = attack.state
-          pendingAttack.actionType = attack.actionType
-          // 保持第一个攻击的洞口，或者根据需要更新
-        } else {
-          pendingAttack = { ...attack }
-        }
+      // 视觉攻击不发送到网络
+      if (attack.isVisualOnly) return
 
-        // 节流发送
-        if (now - lastAttackSend >= ATTACK_THROTTLE) {
-          wsClient.value.sendAttack(pendingAttack)
-          pendingAttack = null
-          lastAttackSend = now
-        } else if (!pendingAttack._scheduled) {
-          // 延迟发送剩余的攻击
-          pendingAttack._scheduled = true
-          setTimeout(() => {
-            if (pendingAttack && wsClient.value && isConnected.value) {
-              wsClient.value.sendAttack(pendingAttack)
-              pendingAttack = null
-              lastAttackSend = Date.now()
-            }
-          }, ATTACK_THROTTLE)
-        }
+      // 🔑 关键修改：仅当坦克释放时才发送网络攻击
+      // 普通的攻击产生事件仅用于本地视觉反馈
+      if (!attack.isTankRelease) return
+      
+      if (wsClient.value && isConnected.value && currentRoom.value) {
+        // 直接发送攻击包（GarbageSystem 已经合并好了）
+        wsClient.value.sendAttack(attack)
       }
     }
 

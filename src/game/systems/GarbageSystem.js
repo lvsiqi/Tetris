@@ -3,7 +3,8 @@ import {
     COMBO_CONFIG,
     BONUS,
     DIFFICULT_CLEARS,
-    DEFAULT_OPTIONS
+    DEFAULT_OPTIONS,
+    VISUAL_CONFIG
 } from '../config/garbageConfig'
 
 /**
@@ -41,6 +42,11 @@ export class GarbageSystem {
     reset() {
         // 发送槽：我即将发送给对手的攻击
         this.outgoingQueue = []
+        this.outgoingTotal = 0 // 缓存发送槽总量
+
+        // 坦克计时器 (TETR.IO 风格)
+        this.tankTimer = 0
+        this.isTanking = false
 
         // 接收槽：对手发送给我的攻击（按时间排序）
         this.incomingQueue = []
@@ -183,6 +189,16 @@ export class GarbageSystem {
         const cancelled = this.cancelGarbage(finalDamage)
         const sent = finalDamage - cancelled
 
+        // 10.5 重置坦克计时器 (TETR.IO 风格)
+        if (rowCount > 0) {
+            // 进攻性坦克：延迟发送攻击
+            this.tankTimer = this.options.tankDelay
+            this.isTanking = true
+
+            // 防御性坦克：推迟接收槽垃圾行的激活时间
+            this._resetIncomingTimers()
+        }
+
         // 11. 更新状态（Combo 和 B2B）
         this._updateState(rowCount, isDifficult, actionType)
 
@@ -236,37 +252,33 @@ export class GarbageSystem {
 
         const now = Date.now()
 
-        // 检查是否可以与最后一个攻击合并（连消时）
-        const lastOutgoing = this.outgoingQueue[this.outgoingQueue.length - 1]
+        // 移除旧的 OUTGOING_MERGE_WINDOW 逻辑
+        // 现在完全依赖 Tank 机制 (tankTimer) 来控制攻击发送
+        // 所有的攻击都会先进入队列，直到 Tank 计时器结束时统一合并发送
+        
+        // 新增攻击
+        this.outgoingQueue.push({
+            amount: attack.sent,
+            damage: attack.damage,
+            holeColumn: attack.holeColumn,
+            actionType: attack.actionType,
+            state: { ...attack.state },
+            timestamp: now,
+            status: 'pending'  // 'pending' = 等待发送
+        })
 
-        if (lastOutgoing &&
-            lastOutgoing.status === 'pending' &&
-            (now - lastOutgoing.timestamp) < this.options.outgoingMergeWindow) {
-            // 合并攻击（连消累积）
-            lastOutgoing.amount += attack.sent
-            lastOutgoing.damage += attack.damage
-            lastOutgoing.timestamp = now
-            lastOutgoing.combo = attack.state.combo
-            lastOutgoing.b2bLevel = attack.state.b2bLevel
-            // 保持第一个攻击的洞口（或更新为最新的）
-            // lastOutgoing.holeColumn = attack.holeColumn
-        } else {
-            // 新增攻击
-            this.outgoingQueue.push({
-                amount: attack.sent,
-                damage: attack.damage,
-                holeColumn: attack.holeColumn,
-                actionType: attack.actionType,
-                combo: attack.state.combo,
-                b2bLevel: attack.state.b2bLevel,
-                timestamp: now,
-                status: 'pending'  // 'pending' = 等待发送
-            })
-        }
+        // 更新缓存总量
+        this.outgoingTotal += attack.sent
 
         // 限制发送槽容量
-        while (this._getOutgoingTotal() > this.options.maxOutgoing) {
-            this.outgoingQueue.shift()  // 移除最旧的
+        while (this.outgoingTotal > this.options.maxOutgoing) {
+            const removed = this.outgoingQueue.shift()
+            if (removed) this.outgoingTotal -= removed.amount
+        }
+
+        // 触发状态变化回调
+        if (this.onStateChange) {
+            this.onStateChange()
         }
 
         return now
@@ -298,13 +310,14 @@ export class GarbageSystem {
      */
     clearOutgoing() {
         this.outgoingQueue = []
+        this.outgoingTotal = 0
     }
 
     /**
      * 获取发送槽总量
      */
     _getOutgoingTotal() {
-        return this.outgoingQueue.reduce((sum, a) => sum + a.amount, 0)
+        return this.outgoingTotal
     }
 
     // ==================== 接收槽管理 ====================
@@ -319,19 +332,51 @@ export class GarbageSystem {
     receiveAttack(amount, holeColumn, fromPlayer = null) {
         if (amount <= 0) return false
 
+        let remainingIncoming = amount
+
+        // 🔑 修复：TETR.IO 风格 - 接收攻击时，优先从自己的坦克槽 (Outgoing) 中抵消
+        if (this.outgoingTotal > 0) {
+            // 遍历发送槽（从最新的开始，即 LIFO）
+            for (let i = this.outgoingQueue.length - 1; i >= 0; i--) {
+                const outgoing = this.outgoingQueue[i]
+                
+                if (remainingIncoming >= outgoing.amount) {
+                    // 垃圾行更多，完全抵消这条攻击
+                    remainingIncoming -= outgoing.amount
+                    this.stats.totalCancelled += outgoing.amount
+                    this.outgoingTotal -= outgoing.amount
+                    this.outgoingQueue.splice(i, 1)
+                } else {
+                    // 攻击更多，部分抵消
+                    outgoing.amount -= remainingIncoming
+                    this.stats.totalCancelled += remainingIncoming
+                    this.outgoingTotal -= remainingIncoming
+                    remainingIncoming = 0
+                }
+                
+                if (remainingIncoming <= 0) break
+            }
+        }
+
+        // 如果抵消后还有剩余垃圾，才进入接收槽
+        if (remainingIncoming <= 0) {
+            if (this.onStateChange) this.onStateChange()
+            return true
+        }
+
         // 检查队列容量
         const currentTotal = this.getPendingAmount()
-        if (currentTotal + amount > this.options.maxIncoming) {
+        if (currentTotal + remainingIncoming > this.options.maxIncoming) {
             // 超出容量，截断
-            amount = this.options.maxIncoming - currentTotal
-            if (amount <= 0) return false
+            remainingIncoming = this.options.maxIncoming - currentTotal
+            if (remainingIncoming <= 0) return false
         }
 
         const now = Date.now()
 
         // 添加到接收槽
         this.incomingQueue.push({
-            amount: amount,
+            amount: remainingIncoming,
             holeColumn: holeColumn,
             fromPlayer: fromPlayer,
             receivedAt: now,
@@ -340,83 +385,190 @@ export class GarbageSystem {
             windupChunk: null  // Windup 分块索引
         })
 
-        this.stats.totalReceived += amount
+        this.stats.totalReceived += remainingIncoming
+
+        // 触发状态变化回调
+        if (this.onStateChange) {
+            this.onStateChange()
+        }
 
         return true
     }
 
     /**
      * 抵消垃圾行（LIFO 策略）
-     * @param {number} attackDamage - 攻击伤害
+     * 支持从当前攻击抵消，以及从坦克槽 (Outgoing) 抵消
+     * @param {number} attackDamage - 当前消行产生的攻击伤害
      * @returns {number} 实际抵消的垃圾行数
      */
     cancelGarbage(attackDamage) {
-        let remaining = attackDamage
+        let remainingAttack = attackDamage
+        let totalCancelled = 0
+
+        // 1. 首先使用当前消行产生的攻击力进行抵消
+        totalCancelled += this._cancelFromAmount(remainingAttack)
+        
+        // 2. 如果左侧接收槽还有垃圾，且右侧坦克槽 (Outgoing) 还有存货，进行“坦克抵消”
+        if (this.getPendingAmount() > 0 && this.outgoingTotal > 0) {
+            // 遍历发送槽（从最新的开始，即 LIFO）
+            for (let i = this.outgoingQueue.length - 1; i >= 0; i--) {
+                const outgoing = this.outgoingQueue[i]
+                const cancelledByTank = this._cancelFromAmount(outgoing.amount)
+                
+                if (cancelledByTank > 0) {
+                    outgoing.amount -= cancelledByTank
+                    totalCancelled += cancelledByTank
+                    this.outgoingTotal -= cancelledByTank
+                    
+                    // 如果该条攻击被扣完了，移除它
+                    if (outgoing.amount <= 0) {
+                        this.outgoingQueue.splice(i, 1)
+                    }
+                }
+                
+                // 如果左侧已经清空，停止抵消
+                if (this.getPendingAmount() <= 0) break
+            }
+        }
+
+        return totalCancelled
+    }
+
+    /**
+     * 内部方法：使用指定数值抵消接收槽
+     * @private
+     */
+    _cancelFromAmount(amount) {
+        let remaining = amount
         let cancelled = 0
 
-        // 优先抵消已激活的垃圾行（红色）
-        if (this.options.allowActiveCancel) {
-            for (let i = this.incomingQueue.length - 1; i >= 0; i--) {
-                if (remaining <= 0) break
+        // 定义抵消优先级顺序
+        const priorities = []
+        if (this.options.allowActiveCancel) priorities.push('active')
+        if (this.options.allowWindingCancel) priorities.push('winding')
+        if (this.options.allowQueuedCancel) priorities.push('queued')
 
-                const garbage = this.incomingQueue[i]
-                if (garbage.status !== 'active') continue
+        const isFIFO = this.options.cancelStrategy === 'FIFO'
 
-                if (remaining >= garbage.amount) {
-                    // 完全抵消
-                    remaining -= garbage.amount
-                    cancelled += garbage.amount
-                    this.incomingQueue.splice(i, 1)
-                } else {
-                    // 部分抵消
-                    garbage.amount -= remaining
-                    cancelled += remaining
-                    remaining = 0
+        // 按照优先级顺序抵消
+        for (const status of priorities) {
+            if (remaining <= 0) break
+
+            if (isFIFO) {
+                // FIFO (先进先出) - 从数组头部开始（抵消最早进入的）
+                for (let i = 0; i < this.incomingQueue.length; i++) {
+                    if (remaining <= 0) break
+                    const garbage = this.incomingQueue[i]
+                    
+                    if (garbage.status !== status) continue
+
+                    if (remaining >= garbage.amount) {
+                        remaining -= garbage.amount
+                        cancelled += garbage.amount
+                        this.incomingQueue.splice(i, 1)
+                        i-- // 调整索引
+                    } else {
+                        garbage.amount -= remaining
+                        cancelled += remaining
+                        remaining = 0
+                    }
                 }
-            }
-        }
+            } else {
+                // LIFO (后进先出) - 从数组末尾开始（抵消最新进入的）
+                for (let i = this.incomingQueue.length - 1; i >= 0; i--) {
+                    if (remaining <= 0) break
+                    const garbage = this.incomingQueue[i]
+                    
+                    if (garbage.status !== status) continue
 
-        // 如果还有剩余，抵消即将激活的垃圾行（橙色）
-        if (remaining > 0 && this.options.allowWindingCancel) {
-            for (let i = this.incomingQueue.length - 1; i >= 0; i--) {
-                if (remaining <= 0) break
-
-                const garbage = this.incomingQueue[i]
-                if (garbage.status !== 'winding') continue
-
-                if (remaining >= garbage.amount) {
-                    remaining -= garbage.amount
-                    cancelled += garbage.amount
-                    this.incomingQueue.splice(i, 1)
-                } else {
-                    garbage.amount -= remaining
-                    cancelled += remaining
-                    remaining = 0
-                }
-            }
-        }
-
-        // 如果还有剩余，抵消排队中的垃圾行（黄色）
-        if (remaining > 0 && this.options.allowQueuedCancel) {
-            for (let i = this.incomingQueue.length - 1; i >= 0; i--) {
-                if (remaining <= 0) break
-
-                const garbage = this.incomingQueue[i]
-                if (garbage.status !== 'queued') continue
-
-                if (remaining >= garbage.amount) {
-                    remaining -= garbage.amount
-                    cancelled += garbage.amount
-                    this.incomingQueue.splice(i, 1)
-                } else {
-                    garbage.amount -= remaining
-                    cancelled += remaining
-                    remaining = 0
+                    if (remaining >= garbage.amount) {
+                        remaining -= garbage.amount
+                        cancelled += garbage.amount
+                        this.incomingQueue.splice(i, 1)
+                    } else {
+                        garbage.amount -= remaining
+                        cancelled += remaining
+                        remaining = 0
+                    }
                 }
             }
         }
 
         return cancelled
+    }
+
+    /**
+     * 全局更新逻辑（每帧调用）
+     * 处理坦克计时器和接收槽状态
+     * @param {number} deltaTime - 时间增量 (ms)
+     * @param {Function} onAttackCallback - 坦克到期时的攻击回调
+     */
+    update(deltaTime, onAttackCallback) {
+        // 1. 更新坦克计时器 (TETR.IO 风格)
+        if (this.isTanking && this.outgoingQueue.length > 0) {
+            this.tankTimer -= deltaTime
+            
+            if (this.tankTimer <= 0) {
+                this.tankTimer = 0
+                this.isTanking = false
+                
+                // 坦克到期，发送所有累积的攻击
+                const totalAmount = this.outgoingTotal
+                if (totalAmount > 0) {
+                    // 合并所有 pending 的攻击为一个大的攻击包发送
+                    const lastAttack = this.outgoingQueue[this.outgoingQueue.length - 1]
+                    
+                    // 提取所有攻击的结构（行数和洞口），用于接收端生成“杂乱”的垃圾行
+                    const structure = this.outgoingQueue.map(a => ({
+                        amount: a.amount,
+                        holeColumn: a.holeColumn
+                    }))
+
+                    const combinedAttack = {
+                        ...lastAttack,
+                        sent: totalAmount,
+                        damage: this.outgoingQueue.reduce((sum, a) => sum + a.damage, 0),
+                        amount: totalAmount,
+                        isTankRelease: true,
+                        structure: structure // 附带结构信息
+                    }
+                    
+                    // 🔑 修复：先清空队列，再执行回调，确保 UI 看到的是清空后的状态
+                    this.outgoingQueue = []
+                    this.outgoingTotal = 0
+                    
+                    if (onAttackCallback) {
+                        onAttackCallback(combinedAttack)
+                    }
+
+                    // 触发状态变化回调
+                    if (this.onStateChange) {
+                        this.onStateChange()
+                    }
+                }
+            }
+        }
+
+        // 2. 更新接收槽状态
+        this.updateIncoming(deltaTime)
+    }
+
+    /**
+     * 获取发送槽的颜色（根据攻击量动态变化）
+     */
+    getOutgoingColor() {
+        const total = this._getOutgoingTotal()
+        const configs = VISUAL_CONFIG.OUTGOING_COLORS
+        
+        let activeConfig = configs[0]
+        for (const config of configs) {
+            if (total >= config.threshold) {
+                activeConfig = config
+            } else {
+                break
+            }
+        }
+        return activeConfig.color
     }
 
     /**
@@ -545,43 +697,6 @@ export class GarbageSystem {
         return this.incomingQueue.reduce((sum, g) => sum + g.amount, 0)
     }
 
-    /**
-     * 获取垃圾行队列（用于 UI 显示）
-     */
-    getGarbageQueue() {
-        return this.incomingQueue.map(g => ({
-            amount: g.amount,
-            holeColumn: g.holeColumn,
-            fromPlayer: g.fromPlayer,
-            status: g.status
-        }))
-    }
-
-    // ==================== 兼容旧接口（保持向后兼容）====================
-
-    /**
-     * 兼容旧的 receiveGarbage 接口
-     * @deprecated 使用 receiveAttack 代替
-     */
-    receiveGarbage(amount, holeColumn, fromPlayer = null) {
-        return this.receiveAttack(amount, holeColumn, fromPlayer)
-    }
-
-    /**
-     * 兼容旧的 flushGarbage 接口
-     * @deprecated 使用 getActiveGarbage + removeInserted 代替
-     */
-    flushGarbage() {
-        const garbageLines = this.getActiveGarbage()
-
-        if (garbageLines.length > 0) {
-            // 清空队列（旧逻辑）
-            this.removeInserted(garbageLines.length)
-        }
-
-        return garbageLines
-    }
-
     // ==================== 内部辅助方法 ====================
 
     /**
@@ -631,6 +746,32 @@ export class GarbageSystem {
             this.b2bLevel = 0
             this.b2bCharge = 0
             this.lastClearWasDifficult = false
+        }
+    }
+
+    /**
+     * 重置接收槽中所有垃圾行的激活计时器（防御性坦克）
+     * @private
+     */
+    _resetIncomingTimers() {
+        if (this.incomingQueue.length === 0) return
+
+        const now = Date.now()
+        for (const garbage of this.incomingQueue) {
+            // 1. 重新计算激活时间：从现在开始重新计时
+            garbage.activateAt = now + this.options.activationDelay
+            
+            // 2. 强制退回到最初始的“排队中”状态（黄色）
+            garbage.status = 'queued'
+            
+            // 3. 🔑 关键：重置 Windup 分块索引
+            // 这样 updateIncoming 中的 _processWindup 才会重新为它们分配分块时间
+            garbage.windupChunk = null
+        }
+
+        // 4. 立即触发状态变化回调，通知 Vue 更新 UI
+        if (this.onStateChange) {
+            this.onStateChange()
         }
     }
 

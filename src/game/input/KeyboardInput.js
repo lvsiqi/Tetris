@@ -19,7 +19,8 @@ const KEY_BINDINGS = {
     'Enter': ACTIONS.PAUSE,
     'Escape': ACTIONS.PAUSE,
     'KeyU': ACTIONS.TOGGLE_AI,
-    'KeyG': ACTIONS.DEBUG_GARBAGE
+    'KeyG': ACTIONS.DEBUG_GARBAGE,
+    'KeyH': ACTIONS.DEBUG_ATTACK
 }
 
 export class KeyboardInput {

@@ -23,6 +23,7 @@ export class WebSocketClient {
             reconnectInterval: 3000,    // 重连间隔（ms）
             reconnectAttempts: 5,       // 最大重连次数
             heartbeatInterval: 30000,   // 心跳间隔（ms）
+            connectionTimeout: 10000,   // NEW: 连接超时（ms）
             ...options
         }
 
@@ -30,6 +31,7 @@ export class WebSocketClient {
         this.isConnected = false
         this.reconnectCount = 0
         this.heartbeatTimer = null
+        this.connectionTimeoutTimer = null // NEW: 连接超时计时器
         this.messageQueue = [] // 离线消息队列
 
         // 回调函数
@@ -71,6 +73,20 @@ export class WebSocketClient {
 
         console.log('[WebSocket] Connecting to', this.url)
 
+        // 清除之前的超时计时器
+        if (this.connectionTimeoutTimer) {
+            clearTimeout(this.connectionTimeoutTimer)
+        }
+
+        // 设置连接超时计时器
+        this.connectionTimeoutTimer = setTimeout(() => {
+            if (this.ws && this.ws.readyState !== WebSocket.OPEN) {
+                console.error('[WebSocket] Connection timeout')
+                this.ws.close()
+                this.callbacks.onError?.(new Error('连接超时，请检查网络或服务器状态'))
+            }
+        }, this.options.connectionTimeout)
+
         try {
             this.ws = new WebSocket(this.url)
 
@@ -78,6 +94,12 @@ export class WebSocketClient {
                 console.log('[WebSocket] Connected')
                 this.isConnected = true
                 this.reconnectCount = 0
+
+                // 清除超时计时器
+                if (this.connectionTimeoutTimer) {
+                    clearTimeout(this.connectionTimeoutTimer)
+                    this.connectionTimeoutTimer = null
+                }
 
                 // 启动心跳
                 this.startHeartbeat()
@@ -95,6 +117,10 @@ export class WebSocketClient {
 
             this.ws.onerror = (error) => {
                 console.error('[WebSocket] Error:', error)
+                if (this.connectionTimeoutTimer) {
+                    clearTimeout(this.connectionTimeoutTimer)
+                    this.connectionTimeoutTimer = null
+                }
                 this.callbacks.onError?.(error)
             }
 
@@ -102,6 +128,11 @@ export class WebSocketClient {
                 console.log('[WebSocket] Disconnected', event.code, event.reason)
                 this.isConnected = false
                 this.stopHeartbeat()
+
+                if (this.connectionTimeoutTimer) {
+                    clearTimeout(this.connectionTimeoutTimer)
+                    this.connectionTimeoutTimer = null
+                }
 
                 // 触发回调
                 this.callbacks.onClose?.(event)
@@ -125,12 +156,22 @@ export class WebSocketClient {
      * 断开连接
      */
     disconnect() {
+        if (this.connectionTimeoutTimer) {
+            clearTimeout(this.connectionTimeoutTimer)
+            this.connectionTimeoutTimer = null
+        }
         if (this.ws) {
             this.ws.close()
             this.ws = null
         }
         this.stopHeartbeat()
         this.isConnected = false
+
+        // NEW: 断开连接时清理待确认攻击
+        if (this.pendingAttacks.size > 0) {
+            console.warn(`[WebSocket] Clearing ${this.pendingAttacks.size} pending attacks on disconnect`)
+            this.pendingAttacks.clear()
+        }
     }
 
     /**
@@ -359,20 +400,15 @@ export class WebSocketClient {
             acked: false
         })
 
+        // 使用统一的格式化方法
+        const networkAttack = this._formatAttackForNetwork(attack)
+
         this.send('attack', {
-            attackId: attackId,  // NEW: 添加 attackId
+            attackId: attackId,
             fromPlayer: this.playerId,
             toPlayer: this.opponentId,
             roomId: this.roomId,
-            attack: {
-                damage: attack.damage,
-                sent: attack.sent,
-                cancelled: attack.cancelled,
-                actionType: attack.actionType,
-                holeColumn: attack.holeColumn,
-                combo: attack.state.combo,
-                b2bLevel: attack.state.b2bLevel
-            }
+            attack: networkAttack
         })
 
         // NEW: 超时清理（5秒后如果还没收到 ACK，移除）
@@ -382,6 +418,35 @@ export class WebSocketClient {
                 this.pendingAttacks.delete(attackId)
             }
         }, 5000)
+    }
+
+    /**
+     * 统一格式化攻击数据（防御性编程）
+     * @private
+     */
+    _formatAttackForNetwork(attack) {
+        const {
+            damage = 0,
+            sent = 0,
+            cancelled = 0,
+            actionType = 'normal',
+            holeColumn = 0,
+            structure = null, // 提取 structure
+            state = { combo: 0, b2bLevel: 0, b2bCharge: 0 }
+        } = attack
+
+        return {
+            damage,
+            sent,
+            cancelled,
+            actionType,
+            holeColumn,
+            structure, // 传递 structure
+            // 现在直接从 state 读取，结构非常清晰
+            combo: state.combo,
+            b2bLevel: state.b2bLevel,
+            b2bCharge: state.b2bCharge
+        }
     }
 
     /**

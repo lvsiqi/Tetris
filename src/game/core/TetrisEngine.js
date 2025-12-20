@@ -57,13 +57,7 @@ export class TetrisEngine {
 
         // NEW: 注册垃圾行状态变化回调
         this.garbageSystem.onStateChange = () => {
-            this.callbacks.onGarbageUpdate?.({
-                outgoingQueue: this.garbageSystem.outgoingQueue,
-                incomingQueue: this.garbageSystem.incomingQueue,
-                combo: this.garbageSystem.combo,
-                b2bLevel: this.garbageSystem.b2bLevel,
-                b2bCharge: this.garbageSystem.b2bCharge
-            })
+            this.triggerGarbageUpdate()
         }
 
         // AI System
@@ -141,6 +135,7 @@ export class TetrisEngine {
         this.resetBoard()
         this.particleSystem.clear()
         this.scoring.reset()
+        this.resetGarbageSystem() // 确保垃圾行系统重置
 
         // Fix: Use the speed from the scoring system (which uses LEVEL_SPEEDS)
         // instead of the hardcoded DEFAULT_DROP_INTERVAL
@@ -332,8 +327,17 @@ export class TetrisEngine {
             }
         }
 
-        // 更新垃圾行接收槽状态（激活延迟机制）
-        this.garbageSystem.updateIncoming(dt)
+        // 更新垃圾行系统（TETR.IO 风格坦克计时器 + 接收槽）
+        this.garbageSystem.update(dt, (combinedAttack) => {
+            // 坦克到期，触发攻击回调（用于联机模式发送攻击）
+            this.callbacks.onAttack?.({
+                ...combinedAttack,
+                holeColumn: combinedAttack.holeColumn || Math.floor(Math.random() * COLS)
+            })
+            
+            // 触发垃圾行队列更新回调（UI 更新）
+            this.triggerGarbageUpdate()
+        })
 
         // 自然重力（AI 和人类模式都执行，除了 AI 软降期间）
         this.dropCounter += dt
@@ -371,6 +375,22 @@ export class TetrisEngine {
         this.aiActionQueue = []
         this.isAIThinking = false
         this.aiRequestId = 0
+    }
+
+    /**
+     * 统一触发垃圾行更新回调
+     */
+    triggerGarbageUpdate() {
+        if (!this.garbageSystem) return
+        
+        this.callbacks.onGarbageUpdate?.({
+            outgoingQueue: this.garbageSystem.outgoingQueue,
+            incomingQueue: this.garbageSystem.incomingQueue,
+            combo: this.garbageSystem.combo,
+            b2bLevel: this.garbageSystem.b2bLevel,
+            b2bCharge: this.garbageSystem.b2bCharge,
+            outgoingColor: this.garbageSystem.getOutgoingColor()
+        })
     }
 
     setupAIWorker() {
@@ -605,25 +625,27 @@ export class TetrisEngine {
         let attackTimestamp = null
         if (attack.sent > 0) {
             attackTimestamp = this.garbageSystem.addToOutgoing(attack)
+            
+            // 重置坦克计时器 (TETR.IO 风格：每次消行重置 500ms)
+            this.garbageSystem.tankTimer = this.garbageSystem.options.tankDelay
+            this.garbageSystem.isTanking = true
         }
 
-        // 触发攻击回调（用于联机模式发送攻击）
+        // 触发攻击回调
+        // 修改：立即触发攻击回调用于显示特效（TETR.IO 风格：攻击产生即显示）
+        // 网络发送将由 garbageSystem.update 在坦克计时器到期时触发（isTankRelease: true）
         if (attack.sent > 0 || attack.cancelled > 0) {
             this.callbacks.onAttack?.({
                 ...attack,
+                // 此时仅用于视觉反馈，不用于网络发送
+                isTankRelease: false, 
                 timestamp: attackTimestamp,
                 holeColumn: attack.holeColumn || Math.floor(Math.random() * COLS)
             })
         }
 
         // 触发垃圾行队列更新回调（用于 UI 显示双槽位）
-        this.callbacks.onGarbageUpdate?.({
-            outgoingQueue: this.garbageSystem.outgoingQueue,
-            incomingQueue: this.garbageSystem.incomingQueue,
-            combo: this.garbageSystem.combo,
-            b2bLevel: this.garbageSystem.b2bLevel,
-            b2bCharge: this.garbageSystem.b2bCharge
-        })
+        this.triggerGarbageUpdate()
 
         const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
 
@@ -861,10 +883,24 @@ export class TetrisEngine {
     /**
      * 接收垃圾行（从对手攻击）
      * @param {number} amount - 垃圾行数量
-     * @param {number} holeColumn - 洞口列（0-9）
+     * @param {number|Array} holeColumn - 洞口列（0-9）或 结构数组
      * @param {string} fromPlayer - 发送玩家ID
      */
     receiveGarbage(amount, holeColumn, fromPlayer = null) {
+        // 如果 holeColumn 是数组（结构化攻击），则需要拆分处理
+        if (Array.isArray(holeColumn)) {
+            const structure = holeColumn
+            let success = true
+            
+            // 遍历结构数组，逐个添加
+            for (const part of structure) {
+                // 递归调用自身处理每一部分
+                const partSuccess = this.receiveGarbage(part.amount, part.holeColumn, fromPlayer)
+                if (!partSuccess) success = false
+            }
+            return success
+        }
+
         // 随机洞口（如果未指定）
         if (holeColumn === undefined || holeColumn === null) {
             holeColumn = Math.floor(Math.random() * COLS)
@@ -875,16 +911,71 @@ export class TetrisEngine {
 
         if (success) {
             // 触发垃圾行队列更新回调（双槽位）
-            this.callbacks.onGarbageUpdate?.({
-                outgoingQueue: this.garbageSystem.outgoingQueue,
-                incomingQueue: this.garbageSystem.incomingQueue,
-                combo: this.garbageSystem.combo,
-                b2bLevel: this.garbageSystem.b2bLevel,
-                b2bCharge: this.garbageSystem.b2bCharge
-            })
+            this.triggerGarbageUpdate()
         }
 
         return success
+    }
+
+    /**
+     * 调试方法：手动增加攻击力（测试坦克机制）
+     * @param {number} amount - 攻击行数
+     */
+    debugAttack(amount) {
+        if (!this.garbageSystem) return
+
+        // 1. 先尝试抵消左侧垃圾 (TETR.IO 风格：攻击产生时先抵消)
+        const cancelled = this.garbageSystem.cancelGarbage(amount)
+        const sent = amount - cancelled
+
+        // 触发抵消回调（用于音效/特效）
+        if (cancelled > 0) {
+            this.callbacks.onAttack?.({
+                damage: amount,
+                sent: 0,
+                cancelled: cancelled,
+                actionType: 'debug-cancel',
+                holeColumn: Math.floor(Math.random() * COLS),
+                isTankRelease: false // 明确标记非坦克释放
+            })
+        }
+
+        if (sent <= 0) {
+            // 全部抵消了，更新 UI 即可
+            this.triggerGarbageUpdate()
+            return
+        }
+
+        // 2. 剩余部分进入坦克
+        const mockAttack = {
+            damage: sent,
+            sent: sent,
+            cancelled: cancelled,
+            actionType: 'debug',
+            holeColumn: Math.floor(Math.random() * COLS),
+            state: {
+                combo: this.garbageSystem.combo,
+                b2bLevel: this.garbageSystem.b2bLevel,
+                b2bCharge: this.garbageSystem.b2bCharge
+            },
+            timestamp: Date.now()
+        }
+
+        // 加入发送槽
+        this.garbageSystem.addToOutgoing(mockAttack)
+
+        // 触发坦克计时器（TETR.IO 风格）
+        this.garbageSystem.tankTimer = this.garbageSystem.options.tankDelay
+        this.garbageSystem.isTanking = true
+
+        // 3. 立即触发一次 UI 更新，确保颜色和高度变化
+        this.triggerGarbageUpdate()
+
+        // 4. 立即触发攻击回调用于显示特效（与 arenaSweep 保持一致）
+        this.callbacks.onAttack?.({
+            ...mockAttack,
+            isTankRelease: false // 明确标记非坦克释放，用于触发 UI 特效
+        })
     }
 
     /**
@@ -923,13 +1014,7 @@ export class TetrisEngine {
             this.sound.receive?.()
 
             // 触发垃圾行队列更新回调（双槽位）
-            this.callbacks.onGarbageUpdate?.({
-                outgoingQueue: this.garbageSystem.outgoingQueue,
-                incomingQueue: this.garbageSystem.incomingQueue,
-                combo: this.garbageSystem.combo,
-                b2bLevel: this.garbageSystem.b2bLevel,
-                b2bCharge: this.garbageSystem.b2bCharge
-            })
+            this.triggerGarbageUpdate()
 
             return true
         }
@@ -956,13 +1041,7 @@ export class TetrisEngine {
      */
     resetGarbageSystem() {
         this.garbageSystem.reset()
-        this.callbacks.onGarbageUpdate?.({
-            outgoingQueue: [],
-            incomingQueue: [],
-            combo: 0,
-            b2bLevel: 0,
-            b2bCharge: 0
-        })
+        this.triggerGarbageUpdate()
     }
 
     stop() {

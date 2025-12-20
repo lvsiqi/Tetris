@@ -88,12 +88,23 @@ export const BONUS = {
 export const QUEUE_LIMITS = {
     // 发送槽（Outgoing Queue）
     MAX_OUTGOING: 100,        // 最大发送槽容量
-    OUTGOING_MERGE_WINDOW: 300,  // 连消合并窗口（ms）
+    TANK_DELAY: 800,          // TETR.IO 风格坦克延迟（ms），每次消行重置
 
     // 接收槽（Incoming Queue）
     MAX_INCOMING: 99,         // 最大接收槽容量
     MAX_ACTIVE: 20,           // 最大激活垃圾行数（超过部分排队）
     MAX_FLUSH_PER_LOCK: 20     // 每次锁定最多插入垃圾行数（建议 8-10，防止瞬间暴毙）
+}
+
+// ==================== 视觉反馈配置 ====================
+export const VISUAL_CONFIG = {
+    // 攻击槽颜色阈值（根据行数变色）
+    OUTGOING_COLORS: [
+        { threshold: 0, color: '#00f2ff', label: 'safe' },      // 青色 (0-3行)
+        { threshold: 4, color: '#ffcc00', label: 'warning' },   // 黄色 (4-7行)
+        { threshold: 8, color: '#ff6600', label: 'danger' },    // 橙色 (8-11行)
+        { threshold: 12, color: '#ff0033', label: 'critical' }  // 红色 (12行以上)
+    ]
 }
 
 // ==================== 延迟与激活配置 ====================
@@ -114,7 +125,7 @@ export const DELAY_CONFIG = {
 // ==================== 抵消策略配置 ====================
 export const CANCEL_CONFIG = {
     // 抵消策略
-    STRATEGY: 'LIFO',             // 'LIFO' (后进先出) | 'FIFO' (先进先出)
+    STRATEGY: 'FIFO',             // 'LIFO' (后进先出) | 'FIFO' (先进先出)
 
     // 抵消范围
     ALLOW_ACTIVE_CANCEL: true,    // 允许抵消已激活的垃圾行（红色）
@@ -180,7 +191,7 @@ function createBaseOptions() {
 
         // 队列限制
         maxOutgoing: QUEUE_LIMITS.MAX_OUTGOING,
-        outgoingMergeWindow: QUEUE_LIMITS.OUTGOING_MERGE_WINDOW,
+        tankDelay: QUEUE_LIMITS.TANK_DELAY,
         maxIncoming: QUEUE_LIMITS.MAX_INCOMING,
         maxActive: QUEUE_LIMITS.MAX_ACTIVE,
         maxFlushPerLock: QUEUE_LIMITS.MAX_FLUSH_PER_LOCK,

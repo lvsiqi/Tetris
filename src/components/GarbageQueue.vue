@@ -30,7 +30,7 @@
     </div>
 
     <!-- 对手的垃圾行槽（右侧，接收我的攻击） -->
-    <div class="queue-side opponent-side" :class="{ 'active': outgoingTotal > 0 }">
+    <div class="queue-side opponent-side" :class="{ 'active': outgoingTotal > 0 }" :style="{ color: outgoingColor }">
       <div class="energy-tank">
         <div class="tank-frame"></div>
         <div class="tank-glass"></div>
@@ -81,10 +81,10 @@ export default {
       type: Array,
       default: () => []
     },
-    // 向后兼容
-    pendingAmount: {
-      type: Number,
-      default: 0
+    // 发送槽颜色（TETR.IO 风格）
+    outgoingColor: {
+      type: String,
+      default: '#00f2ff'
     }
   },
   setup(props) {
@@ -115,12 +115,8 @@ export default {
 
     // 计算接收槽总数
     const incomingTotal = computed(() => {
-      // 优先使用新的双槽位队列
-      if (props.incomingQueue && Array.isArray(props.incomingQueue)) {
-        return props.incomingQueue.reduce((sum, a) => sum + a.amount, 0)
-      }
-      // 向后兼容旧版本
-      return props.pendingAmount || 0
+      if (!props.incomingQueue) return 0
+      return props.incomingQueue.reduce((sum, a) => sum + a.amount, 0)
     })
 
     // 计算发送槽总数
@@ -157,10 +153,9 @@ export default {
     // 对手槽位样式
     const outgoingFillStyle = computed(() => {
       const percentage = Math.min((outgoingTotal.value / MAX_CAPACITY) * 100, 100)
-      const color = '#4488ff' // 发送槽统一使用蓝色
+      const color = props.outgoingColor // 使用传入的动态颜色
       return {
         height: `${percentage}%`,
-        color: color,
         background: `linear-gradient(to top, ${color}88, ${color})`,
         boxShadow: `0 0 15px ${color}88, inset 0 0 10px ${color}`
       }
@@ -462,7 +457,7 @@ export default {
 }
 
 .mine-label { color: #00f2ff; }
-.opponent-label { color: #4488ff; }
+.opponent-label { color: currentColor; }
 
 /* 危险状态动画 */
 .mine-side.danger .energy-fill {

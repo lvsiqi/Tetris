@@ -28,11 +28,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   // 垃圾行系统状态（双槽位）
   const outgoingQueue = ref([])  // 新：发送槽
   const incomingQueue = ref([])  // 新：接收槽
-  const garbageQueue = ref([])    // 旧：向后兼容
-  const pendingGarbageAmount = ref(0)  // 旧：向后兼容
   const combo = ref(0)
   const b2bLevel = ref(0)
   const b2bCharge = ref(0)
+  const outgoingColor = ref('#00f2ff') // 新增：发送槽颜色
   const lastAttackAmount = ref(0)
   const attackTrigger = ref(0)
 
@@ -185,31 +184,29 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         outgoingQueue.value = state.outgoingQueue ? [...state.outgoingQueue] : []
         incomingQueue.value = state.incomingQueue ? [...state.incomingQueue] : []
 
-        // 向后兼容旧逻辑
-        garbageQueue.value = incomingQueue.value
-        pendingGarbageAmount.value = incomingQueue.value.reduce((sum, a) => sum + a.amount, 0)
-
         combo.value = state.combo || 0
         b2bLevel.value = state.b2bLevel || 0
         b2bCharge.value = state.b2bCharge || 0
+        if (state.outgoingColor) {
+          outgoingColor.value = state.outgoingColor
+        }
       },
       onAttack: (attack) => {
-        // 触发 UI 特效
+        // 1. 坦克释放事件：仅用于清空 UI 队列（单机模式）
+        // 联机模式下，网络发送由 useMultiplayer 处理
+        if (attack.isTankRelease) {
+          // 坦克释放时，GarbageSystem 已经清空了队列
+          // 我们只需要确保 UI 同步更新即可（onGarbageUpdate 会处理，这里无需额外操作）
+          // 但为了保险起见，如果单机模式下 onGarbageUpdate 没及时触发，这里可以强制刷新
+          if (!multiplayerInstance || !multiplayerInstance.isInRoom.value) {
+             outgoingQueue.value = []
+          }
+          return
+        }
+
+        // 2. 攻击产生事件：触发 UI 特效
         lastAttackAmount.value = attack.damage
         attackTrigger.value++
-
-        // 注意：联机模式下的攻击发送由 useMultiplayer.js 中的 bindGameEngine 统一处理（带节流）
-        // 这里只处理单机模式的模拟逻辑
-        if (!multiplayerInstance || !multiplayerInstance.isInRoom.value) {
-          // 单机模式：模拟发送，2秒后自动从发送槽移除
-          setTimeout(() => {
-            if (engine && engine.garbageSystem) {
-              engine.garbageSystem.markAsSent([attack.timestamp])
-              // 手动触发 UI 更新
-              outgoingQueue.value = [...engine.garbageSystem.outgoingQueue]
-            }
-          }, 2000)
-        }
       }
     }, {
       // NEW: 传递自定义垃圾行配置
@@ -316,6 +313,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       onThemeLock: toggleThemeLock,
       onThemeSwitch: cycleTheme,
       onToggleAI: toggleAI,
+      onDebugGarbage: () => testGarbage(4),
+      onDebugAttack: () => testAttack(4),
       onInputTypeChange: (type) => {
         inputType.value = type
       }
@@ -529,6 +528,17 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   }
 
   /**
+   * 测试攻击（开发用）
+   */
+  function testAttack(lines = 4) {
+    // 允许在联机模式下使用（只要游戏正在进行）
+    if (engine && engine.isPlaying) {
+      engine.debugAttack(lines)
+      gameState.showEncouragementText(`产生${lines}行攻击`, 2)
+    }
+  }
+
+  /**
    * 获取当前主题的绘制策略函数
    * 供 NextQueue 等外部组件使用，保持主题一致性
    */
@@ -574,8 +584,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 垃圾行状态（双槽位）
     outgoingQueue,
     incomingQueue,
-    garbageQueue,  // 旧：向后兼容
-    pendingGarbageAmount,  // 旧：向后兼容
+    outgoingColor,
     combo,
     b2bLevel,
     b2bCharge,

@@ -19,8 +19,7 @@
           ref="garbageQueueRef"
           :outgoingQueue="outgoingQueue"
           :incomingQueue="incomingQueue"
-          :queue="garbageQueue"
-          :pendingAmount="pendingGarbageAmount"
+          :outgoingColor="outgoingColor"
         />
         <canvas ref="gameCanvas" width="300" height="600"></canvas>
 
@@ -301,7 +300,7 @@ const {
   toggleThemeLock, cycleTheme, currentThemeName,
   inputType, toggleAI, isAIEnabled,
   previewQueue, bagEndIndex, getDrawStrategy,
-  outgoingQueue, incomingQueue, garbageQueue, pendingGarbageAmount, b2bLevel, b2bCharge,
+  outgoingQueue, incomingQueue, outgoingColor, b2bLevel, b2bCharge,
   lastAttackAmount, attackTrigger
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
 

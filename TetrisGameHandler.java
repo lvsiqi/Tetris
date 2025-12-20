@@ -503,6 +503,9 @@ public class TetrisGameHandler extends TextWebSocketHandler {
         playerState.setB2bLevel(state.get("b2bLevel").asInt());
         playerState.setPendingGarbage(state.get("pendingGarbage").asInt());
 
+        // 新增：如果客户端传了坦克槽高度，也可以记录（可选）
+        // if (state.has("tankAmount")) { ... }
+
         // 转发给对手
         broadcastToRoom(room, "player_state", ImmutableMap.of(
                 "playerId", playerId,
@@ -513,7 +516,8 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                         "level", playerState.getLevel(),
                         "combo", playerState.getCombo(),
                         "b2bLevel", playerState.getB2bLevel(),
-                        "pendingGarbage", playerState.getPendingGarbage()
+                        "pendingGarbage", playerState.getPendingGarbage(),
+                        "b2bCharge", state.has("b2bCharge") ? state.get("b2bCharge").asInt() : 0
                 )
         ), playerId);
     }
@@ -587,6 +591,19 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                 attackData.put("actionType", attack.get("actionType").asText());
                 attackData.put("combo", attack.get("combo").asInt());
                 attackData.put("b2bLevel", attack.get("b2bLevel").asInt());
+                
+                // 新增：转发 B2B 充能状态（Surge）
+                if (attack.has("b2bCharge")) {
+                    attackData.put("b2bCharge", attack.get("b2bCharge").asInt());
+                }
+                
+                // 🔑 关键修复：转发 structure 字段
+                // 如果客户端传了 structure（复杂攻击结构），必须原样转发给接收方
+                // 否则接收方只能收到单一的 holeColumn，导致所有垃圾行洞口一致
+                if (attack.has("structure")) {
+                    attackData.put("structure", objectMapper.convertValue(attack.get("structure"), List.class));
+                }
+
                 attackData.put("holeColumn", finalHoleColumn);
 
                 sendMessage(to.getSession(), "attack", ImmutableMap.of(

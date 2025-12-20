@@ -96,5 +96,6 @@ export const ACTIONS = {
     THEME_LOCK: 'themeLock',
     THEME_SWITCH: 'themeSwitch',
     TOGGLE_AI: 'toggleAI',
-    DEBUG_GARBAGE: 'debugGarbage'
+    DEBUG_GARBAGE: 'debugGarbage',
+    DEBUG_ATTACK: 'debugAttack'
 }
