@@ -289,6 +289,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 初始化输入管理器
     inputManager.value = new InputManager(engine, {
       onPause: () => {
+        // 多人模式下禁止手动暂停/继续
+        if (multiplayerInstance && multiplayerInstance.isInRoom.value) {
+          gameState.showEncouragementText('多人模式下请在对战大厅操作', 2)
+          return
+        }
+        
         if (engine.isGameOver) {
             startGame()
             return
