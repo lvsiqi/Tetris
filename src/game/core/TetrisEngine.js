@@ -612,17 +612,21 @@ export class TetrisEngine {
             this.renderer.markDirty()
         }
 
+        // 记录消行前的 combo，用于计算攻击伤害
+        // 因为当前消行的伤害加成取决于之前的连击数（TETR.IO 标准：第1次消行是 Combo 0）
+        const preClearCombo = this.scoring.combo
+
         // 先计算分数，更新 combo（由 ScoringSystem 统一管理）
         const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
 
-        // 再计算攻击伤害，使用 ScoringSystem 的 combo
+        // 再计算攻击伤害，使用消行前的 combo
         const attack = this.garbageSystem.calculateAttack({
             rowCount: rowCount,
             spinType: spinLabel,
             isPerfectClear: this.arena.isEmpty(),
             clearedGarbage: clearedGarbage,
             hasExploded: hasExploded
-        }, this.scoring.combo)
+        }, preClearCombo)
 
         // 将攻击加入发送槽（双槽位机制）
         let attackTimestamp = null

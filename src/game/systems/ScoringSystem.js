@@ -69,7 +69,8 @@ export class ScoringSystem {
         }
 
         // Combo Bonus
-        if (this.combo > 1 && rowCount > 0) {
+        // 从第二次连续消行（Combo 1）开始奖励
+        if (this.combo > 0 && rowCount > 0) {
             roundScore += SCORING.COMBO_MULTIPLIER * this.combo * scoreMultiplier
         }
 
