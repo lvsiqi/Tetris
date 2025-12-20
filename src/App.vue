@@ -146,6 +146,15 @@
       @surrender="multiplayer.surrender"
     />
 
+    <!-- NEW: 对手棋盘小窗 -->
+    <OpponentBoard
+      v-if="multiplayer.isInRoom.value && multiplayer.isGamePlaying.value"
+      :visible="true"
+      :opponent-snapshot="multiplayer.opponentBoardSnapshot.value"
+      :opponent-name="multiplayer.currentRoom.value?.opponentName"
+      :scale="0.4"
+    />
+
     <!-- 移动端控制器 -->
     <MobileControls
       @start-action="startMobileAction"
@@ -170,6 +179,7 @@ import SeasonBackground from './components/SeasonBackground.vue'
 import NextQueue from './components/NextQueue.vue'
 import MultiplayerLobby from './components/MultiplayerLobby.vue'
 import GarbageQueue from './components/GarbageQueue.vue'
+import OpponentBoard from './components/OpponentBoard.vue'
 import { useMultiplayer } from './composables/useMultiplayer'
 import { MULTIPLAYER_CONFIG } from './game/config/gameConfig'
 

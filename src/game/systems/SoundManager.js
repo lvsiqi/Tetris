@@ -194,26 +194,73 @@ export class SoundManager {
         const now = this.ctx.currentTime
         // 播放一个大调三和弦 (C Major: C4, E4, G4, C5)
         const notes = [523.25, 659.25, 783.99, 1046.50]
-        
+
         notes.forEach((freq, i) => {
             const osc = this.ctx.createOscillator()
             const gain = this.ctx.createGain()
-            
+
             osc.type = 'sine'
             osc.frequency.value = freq
-            
+
             // 依次播放，形成琶音
             const startTime = now + i * 0.1
-            
+
             gain.gain.setValueAtTime(0, startTime)
             gain.gain.linearRampToValueAtTime(0.1, startTime + 0.05)
             gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.8)
-            
+
             osc.connect(gain)
             gain.connect(this.ctx.destination)
-            
+
             osc.start(startTime)
             osc.stop(startTime + 0.8)
         })
+    }
+
+    /**
+     * 垃圾行突出音效（TETR.IO 风格）
+     * 播放威胁性的"警报"音效，提醒玩家垃圾行已插入
+     */
+    receive() {
+        if (!this.enabled) return
+        // 防止高频触发时音效堆叠
+        if (!this.canPlay('receive', 100)) return
+
+        this.init()
+        if (this.ctx.state === 'suspended') this.ctx.resume()
+
+        const now = this.ctx.currentTime
+
+        // 第一段：低频警报音（模拟威胁来袭）
+        const osc1 = this.ctx.createOscillator()
+        const gain1 = this.ctx.createGain()
+        osc1.type = 'sawtooth' // 锯齿波产生刺耳的警告感
+        osc1.frequency.setValueAtTime(180, now)
+        osc1.frequency.exponentialRampToValueAtTime(120, now + 0.15)
+
+        gain1.gain.setValueAtTime(0, now)
+        gain1.gain.linearRampToValueAtTime(0.12, now + 0.02)
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.15)
+
+        osc1.connect(gain1)
+        gain1.connect(this.ctx.destination)
+        osc1.start(now)
+        osc1.stop(now + 0.15)
+
+        // 第二段：高频刺耳音（强调危险）
+        const osc2 = this.ctx.createOscillator()
+        const gain2 = this.ctx.createGain()
+        osc2.type = 'square' // 方波增加紧张感
+        osc2.frequency.setValueAtTime(800, now + 0.08)
+        osc2.frequency.exponentialRampToValueAtTime(400, now + 0.2)
+
+        gain2.gain.setValueAtTime(0, now + 0.08)
+        gain2.gain.linearRampToValueAtTime(0.08, now + 0.1)
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.2)
+
+        osc2.connect(gain2)
+        gain2.connect(this.ctx.destination)
+        osc2.start(now + 0.08)
+        osc2.stop(now + 0.2)
     }
 }

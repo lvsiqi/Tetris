@@ -112,6 +112,9 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                 case "attack":
                     handleAttack(session, data);
                     break;
+                case "board_snapshot":
+                    handleBoardSnapshot(session, data);
+                    break;
                 default:
                     logger.warn("未知消息类型: {}", type);
                     sendError(session, "INVALID_MESSAGE", "未知消息类型: " + type);
@@ -617,6 +620,38 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                 logger.error("转发攻击失败", e);
             }
         }, networkDelay, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * NEW: 处理棋盘快照（转发给对手）
+     */
+    private void handleBoardSnapshot(WebSocketSession session, JsonNode data) throws IOException {
+        String playerId = data.get("playerId").asText();
+        String roomId = data.get("roomId").asText();
+        JsonNode snapshot = data.get("snapshot");
+
+        Room room = roomManager.getRoom(roomId);
+        if (room == null) {
+            return;
+        }
+
+        Player player = room.getPlayer(playerId);
+        if (player == null) {
+            return;
+        }
+
+        // 获取对手
+        Player opponent = room.getOpponent(playerId);
+        if (opponent == null || opponent.getSession() == null) {
+            return;
+        }
+
+        // 转发快照给对手（不需要延迟，快照不影响游戏平衡）
+        sendMessage(opponent.getSession(), "board_snapshot", ImmutableMap.of(
+                "playerId", playerId,
+                "playerName", player.getPlayerName(),
+                "snapshot", objectMapper.convertValue(snapshot, Map.class)
+        ));
     }
 
     /**

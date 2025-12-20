@@ -181,4 +181,12 @@ export class Arena {
 
         return explodedCells
     }
+
+    /**
+     * NEW: 导出棋盘矩阵的深拷贝（用于网络同步）
+     * @returns {Array} 深拷贝的矩阵数据
+     */
+    exportMatrix() {
+        return this.matrix.map(row => [...row])
+    }
 }

@@ -14,15 +14,18 @@ vue-tetris-h5/
 │   │   ├── GameControls.vue    # 游戏操作说明
 │   │   ├── GameOverModal.vue   # 游戏结束弹窗
 │   │   ├── GameStats.vue       # 游戏状态面板
+│   │   ├── GarbageQueue.vue    # 垃圾行双槽位显示 (TETR.IO风格)
 │   │   ├── Leaderboard.vue     # 排行榜
 │   │   ├── MobileControls.vue  # 移动端控制器
 │   │   ├── NextQueue.vue       # 下一方块队列 (桌面/移动硬核模式)
+│   │   ├── OpponentBoard.vue   # 对手棋盘显示 (联机模式)
 │   │   ├── SeasonBackground.vue# 四季动态背景 (桌面端)
 │   │   └── ThemeSwitcher.vue   # 主题切换器
 │   ├── composables/    # Vue 组合式函数 (游戏逻辑与UI的桥梁)
 │   │   ├── useGameLogic.js     # 核心游戏逻辑绑定
 │   │   ├── useGameState.js     # 状态管理
 │   │   ├── useLeaderboard.js   # 排行榜状态
+│   │   ├── useMultiplayer.js   # 联机对战逻辑
 │   │   └── useTouchControls.js # 触摸控制封装
     ├── game/           # 游戏核心引擎 (独立于 Vue)
     │   ├── ai/         # AI 智能体 (TetrisAI, ai.worker.js)
@@ -240,6 +243,8 @@ vue-tetris-h5/
 | **ThemeSwitcher** | 主题切换（滚轮/滑动交互） |
 | **Leaderboard** | 排行榜展示 |
 | **GameOverModal** | 游戏结束弹窗（分数提交、重开） |
+| **GarbageQueue** | 垃圾行双槽位显示（TETR.IO 风格机甲 UI） |
+| **OpponentBoard** | 对手棋盘实时显示（联机模式，定时快照同步） |
 
 ## 9. 开发运行
 
@@ -275,6 +280,7 @@ ARR = 25                  // 自动重复速率
 BOMB_BAG_PROBABILITY = 0.15   // 每个 Bag 出现炸弹的概率
 GHOST_ALPHA = 0.35        // 幽灵方块透明度
 DEFAULT_SERVER_URL = 'ws://...' // 默认 WebSocket 服务器地址
+BOARD_SNAPSHOT_THROTTLE = 1000  // 对手棋盘快照同步间隔（毫秒）
 ```
 
 ### AI 配置
@@ -340,6 +346,32 @@ build: {
 - **状态节流**：非关键状态 100-1000ms 节流，减少网络负载
 - **断线重连**：自动重连 + 心跳保活
 - **房间管理**：创建/加入/离开房间，支持准备状态和 3 秒倒计时
+
+### 对手棋盘显示（TETR.IO 风格）
+在联机对战中，实时显示对手的游戏状态，采用定时同步机制以平衡性能与体验：
+
+#### 显示内容
+- **棋盘快照**：对手的已锁定方块、当前方块、幽灵方块、Hold 方块
+- **游戏状态**：分数、等级、消除行数、Combo 状态
+- **垃圾行槽位**：
+  - **左侧接收槽**（红色）：对手接收的垃圾行数量
+  - **右侧发送槽**（动态颜色）：对手发送的攻击量，颜色随强度变化（青色 → 黄色 → 橙色 → 红色）
+
+#### 同步机制
+- **定时快照**：每隔 1 秒（`BOARD_SNAPSHOT_THROTTLE`）自动发送棋盘快照，不依赖游戏事件
+- **生命周期管理**：
+  - 游戏开始时启动定时器
+  - 游戏结束/离开房间/断开连接时自动清理定时器
+- **性能优化**：
+  - Canvas 2D 缩放渲染（40% 原尺寸）
+  - 深拷贝矩阵数据避免引用污染
+  - 服务器自动转发快照，无需修改后端
+
+#### 视觉设计
+- **紧凑布局**：右上角固定位置，macOS 毛玻璃效果
+- **芯片式 UI**：分数、等级、Combo 信息使用芯片标签，防止文本溢出
+- **迷你槽位**：6px 宽度的垃圾行指示器，带数值和颜色渐变
+- **响应式缩放**：移动端自动缩小至 70%，适配小屏幕
 
 ## 13. 项目特色
 

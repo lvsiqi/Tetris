@@ -11,6 +11,7 @@
 
 import { ref, computed, onUnmounted } from 'vue'
 import { WebSocketClient } from '../api/WebSocketClient'
+import { MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
 
 export function useMultiplayer() {
   // 🔑 优化：提取重复的引擎重置逻辑
@@ -94,6 +95,57 @@ export function useMultiplayer() {
 
   // 🔑 修复：暂停恢复倒计时的 timeout 引用
   const resumeTimeoutRef = ref(null)
+
+  // NEW: 对手棋盘快照
+  const opponentBoardSnapshot = ref(null)
+
+  // 🔧 快照定时器管理（外部作用域，方便各处调用）
+  let snapshotIntervalId = null
+  const SNAPSHOT_INTERVAL = MULTIPLAYER_CONFIG.BOARD_SNAPSHOT_THROTTLE
+
+  const startSnapshotTimer = () => {
+    if (snapshotIntervalId) {
+      clearInterval(snapshotIntervalId)
+    }
+    snapshotIntervalId = setInterval(() => {
+      if (!gameEngine.value || !wsClient.value || !isConnected.value ||
+          !currentRoom.value || gameEngine.value.state !== 'PLAYING') {
+        return
+      }
+
+      const snapshot = {
+        matrix: gameEngine.value.arena.exportMatrix(),
+        currentPiece: gameEngine.value.currentPiece ? {
+          shape: gameEngine.value.currentPiece.shape,
+          x: gameEngine.value.currentPiece.x,
+          y: gameEngine.value.currentPiece.y,
+          type: gameEngine.value.currentPiece.type
+        } : null,
+        ghostY: gameEngine.value.ghostY,
+        holdPiece: gameEngine.value.holdPiece ? {
+          shape: gameEngine.value.holdPiece.shape,
+          type: gameEngine.value.holdPiece.type
+        } : null,
+        score: gameEngine.value.scoring.score,
+        lines: gameEngine.value.scoring.lines,
+        level: gameEngine.value.scoring.level,
+        combo: gameEngine.value.scoring.combo,
+        incomingGarbage: gameEngine.value.garbageSystem.getPendingAmount() || 0,
+        outgoingGarbage: gameEngine.value.garbageSystem.outgoingQueue.reduce((sum, a) => sum + a.amount, 0) || 0
+      }
+
+      wsClient.value.sendBoardSnapshot(snapshot)
+    }, SNAPSHOT_INTERVAL)
+    console.log(`[Multiplayer] Snapshot timer started: ${SNAPSHOT_INTERVAL}ms`)
+  }
+
+  const stopSnapshotTimer = () => {
+    if (snapshotIntervalId) {
+      clearInterval(snapshotIntervalId)
+      snapshotIntervalId = null
+      console.log('[Multiplayer] Snapshot timer stopped')
+    }
+  }
 
   // 外部回调
   const callbacks = {
@@ -206,6 +258,9 @@ export function useMultiplayer() {
           currentRoom.value = null
           isGamePlaying.value = false // 游戏强制结束
 
+          // 🔧 停止快照定时器
+          stopSnapshotTimer()
+
           // 完全重置游戏引擎状态
           if (gameEngine.value) {
             // 停止动画循环
@@ -249,6 +304,9 @@ export function useMultiplayer() {
           currentRoom.value.opponentName = null
           isGamePlaying.value = false // 游戏强制结束
 
+          // 🔧 停止快照定时器
+          stopSnapshotTimer()
+
           // 对手离开，我方胜利
           if (gameEngine.value && gameEngine.value.state === 'PLAYING') {
             gameResult.value = 'win'
@@ -290,6 +348,8 @@ export function useMultiplayer() {
           if (callbacks.onGamePauseSync) {
             callbacks.onGamePauseSync(false, 0) // 隐藏倒计时
           }
+          // 🔧 启动快照定时器
+          startSnapshotTimer()
         }
       }, countdown * 1000)
     })
@@ -298,6 +358,9 @@ export function useMultiplayer() {
     wsClient.value.on('GameEnd', (data) => {
       console.log('[Multiplayer] Game ended:', data)
       isGamePlaying.value = false // 标记游戏结束
+
+      // 🔧 停止快照定时器
+      stopSnapshotTimer()
 
       const isWinner = data.winnerId === wsClient.value.playerId
       gameResult.value = isWinner ? 'win' : 'lose'
@@ -315,7 +378,7 @@ export function useMultiplayer() {
       opponentReady.value = !currentRoom.value?.isOwner || false
 
       errorMessage.value = isWinner ? '恭喜！你赢了！' : '遗憾！你输了！'
-      
+
       // 触发外部回调（关闭大厅UI等）
       if (callbacks.onGameEnd) {
         callbacks.onGameEnd(data)
@@ -398,6 +461,14 @@ export function useMultiplayer() {
       // 例如显示对手的分数、等级等
     })
 
+    // NEW: 接收对手棋盘快照
+    wsClient.value.on('BoardSnapshot', (data) => {
+      // 只接收对手的快照，不接收自己的
+      if (data.playerId !== wsClient.value.playerId) {
+        opponentBoardSnapshot.value = data.snapshot
+      }
+    })
+
     // 建立连接
     wsClient.value.connect()
   }
@@ -411,7 +482,10 @@ export function useMultiplayer() {
       clearTimeout(resumeTimeoutRef.value)
       resumeTimeoutRef.value = null
     }
-    
+
+    // 🔧 停止快照定时器
+    stopSnapshotTimer()
+
     if (wsClient.value) {
       wsClient.value.disconnect()
       wsClient.value = null
@@ -462,6 +536,9 @@ export function useMultiplayer() {
       clearTimeout(resumeTimeoutRef.value)
       resumeTimeoutRef.value = null
     }
+
+    // 🔧 停止快照定时器
+    stopSnapshotTimer()
 
     wsClient.value.leaveRoom()
     currentRoom.value = null
@@ -532,6 +609,7 @@ export function useMultiplayer() {
   const originalCallbacks = {
     onAttack: null,
     onScore: null,
+    onPieceLock: null,  // 🔧 新增：备份方块锁定回调
     gameOver: null
   }
 
@@ -546,6 +624,7 @@ export function useMultiplayer() {
     // 备份原始回调
     originalCallbacks.onAttack = engine.callbacks.onAttack
     originalCallbacks.onScore = engine.callbacks.onScore
+    originalCallbacks.onPieceLock = engine.callbacks.onPieceLock  // 🔧 备份
     originalCallbacks.gameOver = engine.gameOver
 
     // 包装攻击事件
@@ -572,7 +651,7 @@ export function useMultiplayer() {
 
     engine.callbacks.onScore = (state) => {
       if (originalCallbacks.onScore) originalCallbacks.onScore(state)
-      
+
       const now = Date.now()
       if (now - lastStateSync > SYNC_THROTTLE && wsClient.value && isConnected.value && currentRoom.value) {
         // 发送游戏状态给对手
@@ -585,6 +664,60 @@ export function useMultiplayer() {
           pendingGarbage: engine.garbageSystem.getPendingAmount()
         })
         lastStateSync = now
+      }
+    }
+
+    // NEW: 定时发送棋盘快照（从配置读取更新间隔）
+    const SNAPSHOT_THROTTLE = MULTIPLAYER_CONFIG.BOARD_SNAPSHOT_THROTTLE  // 从配置读取（1000ms）
+    let snapshotIntervalId = null
+
+    const sendBoardSnapshot = () => {
+      // 只在游戏进行中且连接有效时发送
+      if (!wsClient.value || !isConnected.value || !currentRoom.value || engine.state !== 'PLAYING') {
+        return
+      }
+
+      // 提取棋盘快照数据
+      const snapshot = {
+        matrix: engine.arena.exportMatrix(),  // 深拷贝棋盘数据
+        currentPiece: engine.currentPiece ? {
+          shape: engine.currentPiece.shape,
+          x: engine.currentPiece.x,
+          y: engine.currentPiece.y,
+          type: engine.currentPiece.type
+        } : null,
+        ghostY: engine.ghostY,
+        holdPiece: engine.holdPiece ? {
+          shape: engine.holdPiece.shape,
+          type: engine.holdPiece.type
+        } : null,
+        score: engine.scoring.score,
+        lines: engine.scoring.lines,
+        level: engine.scoring.level,
+        combo: engine.scoring.combo,
+        // 🔧 垃圾行槽位数据
+        incomingGarbage: engine.garbageSystem.getPendingAmount() || 0,
+        outgoingGarbage: engine.garbageSystem.outgoingQueue.reduce((sum, a) => sum + a.amount, 0) || 0
+      }
+
+      wsClient.value.sendBoardSnapshot(snapshot)
+    }
+
+    // 🔧 修复：使用定时器按配置间隔自动发送快照
+    // 在游戏开始回调中启动定时器
+    const startSnapshotTimer = () => {
+      if (snapshotIntervalId) {
+        clearInterval(snapshotIntervalId)
+      }
+      snapshotIntervalId = setInterval(sendBoardSnapshot, SNAPSHOT_THROTTLE)
+      console.log(`[Multiplayer] Snapshot timer started: ${SNAPSHOT_THROTTLE}ms interval`)
+    }
+
+    const stopSnapshotTimer = () => {
+      if (snapshotIntervalId) {
+        clearInterval(snapshotIntervalId)
+        snapshotIntervalId = null
+        console.log('[Multiplayer] Snapshot timer stopped')
       }
     }
 
@@ -608,6 +741,9 @@ export function useMultiplayer() {
    * 解绑游戏引擎
    */
   const unbindGameEngine = () => {
+    // 🔧 停止快照定时器
+    stopSnapshotTimer()
+
     if (gameEngine.value) {
       // 恢复原始回调
       if (originalCallbacks.onAttack !== undefined) {
@@ -619,13 +755,15 @@ export function useMultiplayer() {
       if (originalCallbacks.gameOver) {
         gameEngine.value.gameOver = originalCallbacks.gameOver
       }
-      
+
       gameEngine.value = null
     }
   }
 
   // 组件卸载时清理
   onUnmounted(() => {
+    // 🔧 停止快照定时器
+    stopSnapshotTimer()
     disconnect()
     unbindGameEngine()
   })
@@ -683,6 +821,7 @@ export function useMultiplayer() {
     opponentReady,
     isGamePlaying,
     roomPreset,  // 新增：房间难度预设
+    opponentBoardSnapshot,  // NEW: 对手棋盘快照
 
     // 方法
     connect,

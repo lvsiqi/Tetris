@@ -570,6 +570,9 @@ export class TetrisEngine {
         }
 
         this.spawnNextPiece()
+
+        // 🔧 新增：触发方块锁定回调（用于联机快照同步）
+        this.callbacks.onPieceLock?.()
     }
     
     spawnNextPiece() {

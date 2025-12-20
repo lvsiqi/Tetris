@@ -50,7 +50,8 @@ export class WebSocketClient {
             onRoomCreated: null,        // 房间创建成功
             onRoomJoined: null,         // 加入房间成功
             onRoomList: null,           // 房间列表
-            onPlayerState: null         // 玩家状态更新
+            onPlayerState: null,        // 玩家状态更新
+            onBoardSnapshot: null       // NEW: 对手棋盘快照
         }
 
         // 当前状态
@@ -202,7 +203,7 @@ export class WebSocketClient {
             const { type, data } = message
 
             // 仅在调试模式下打印日志（高频消息不打印）
-            if (type !== 'attack' && type !== 'player_state' && type !== 'pong') {
+            if (type !== 'attack' && type !== 'player_state' && type !== 'pong' && type !== 'board_snapshot') {
                 console.log('[WebSocket] Received:', type, data)
             }
 
@@ -272,6 +273,11 @@ export class WebSocketClient {
 
                 case 'player_state':
                     this.callbacks.onPlayerState?.(data)
+                    break
+
+                // NEW: 棋盘快照
+                case 'board_snapshot':
+                    this.callbacks.onBoardSnapshot?.(data)
                     break
 
                 // 心跳响应
@@ -518,6 +524,28 @@ export class WebSocketClient {
         this.send('surrender', {
             roomId: this.roomId,
             playerId: this.playerId
+        })
+    }
+
+    /**
+     * NEW: 发送棋盘快照（3-5秒节流同步）
+     */
+    sendBoardSnapshot(snapshot) {
+        this.send('board_snapshot', {
+            playerId: this.playerId,
+            roomId: this.roomId,
+            snapshot: {
+                matrix: snapshot.matrix,
+                currentPiece: snapshot.currentPiece,
+                ghostY: snapshot.ghostY,
+                holdPiece: snapshot.holdPiece,
+                score: snapshot.score,
+                lines: snapshot.lines,
+                level: snapshot.level,
+                combo: snapshot.combo,
+                incomingGarbage: snapshot.incomingGarbage || 0,
+                outgoingGarbage: snapshot.outgoingGarbage || 0
+            }
         })
     }
 
