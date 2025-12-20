@@ -580,7 +580,7 @@ export function useMultiplayer() {
           score: state.score,
           lines: state.lines,
           level: state.level,
-          combo: engine.garbageSystem.combo,
+          combo: engine.scoring.combo,  // 修复：使用 ScoringSystem 的 combo
           b2bLevel: engine.garbageSystem.b2bLevel,
           pendingGarbage: engine.garbageSystem.getPendingAmount()
         })

@@ -75,7 +75,8 @@ vue-tetris-h5/
 | **InputManager** | 统一管理键盘、手柄、触摸输入 |
 | **TetrisRenderer** | Canvas 2D 渲染，支持分层渲染和主题切换 |
 | **ParticleSystem** | 粒子特效系统（对象池优化） |
-| **ScoringSystem** | 评分逻辑（T-Spin、B2B、Combo） |
+| **ScoringSystem** | 评分逻辑（T-Spin、B2B、**Combo**） - Combo 状态由该系统统一管理 |
+| **GarbageSystem** | 垃圾行攻击系统（双槽位、坦克机制、B2B 充能） - 计算攻击时使用 ScoringSystem 的 Combo |
 | **BombSystem** | 炸弹爆炸逻辑与特效协调 |
 | **SoundManager** | 音效管理 |
 | **HapticManager** | 触觉反馈管理 |

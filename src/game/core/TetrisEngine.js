@@ -966,7 +966,7 @@ export class TetrisEngine {
             actionType: 'debug',
             holeColumn: Math.floor(Math.random() * COLS),
             state: {
-                combo: this.garbageSystem.combo,
+                combo: this.scoring.combo,  // 修复：使用 ScoringSystem 的 combo
                 b2bLevel: this.garbageSystem.b2bLevel,
                 b2bCharge: this.garbageSystem.b2bCharge
             },
@@ -1041,7 +1041,7 @@ export class TetrisEngine {
         return {
             outgoingQueue: this.garbageSystem.outgoingQueue,
             incomingQueue: this.garbageSystem.incomingQueue,
-            combo: this.garbageSystem.combo,
+            combo: this.scoring.combo,  // 修复：使用 ScoringSystem 的 combo
             b2bLevel: this.garbageSystem.b2bLevel,
             b2bCharge: this.garbageSystem.b2bCharge,
             stats: this.garbageSystem.getStats()

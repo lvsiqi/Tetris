@@ -525,7 +525,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
    * 测试垃圾行（开发用）
    */
   function testGarbage(lines = 5) {
-    if (!MULTIPLAYER_CONFIG.ENABLE_GARBAGE_ATTACK) return
+    if (!MULTIPLAYER_CONFIG.ENABLE_DEBUG_GARBAGE_KEYS) return
     
     if (engine && engine.isPlaying) {
       const randomHole = Math.floor(Math.random() * 10)
@@ -538,7 +538,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
    * 测试攻击（开发用）
    */
   function testAttack(lines = 4) {
-    if (!MULTIPLAYER_CONFIG.ENABLE_GARBAGE_ATTACK) return
+    if (!MULTIPLAYER_CONFIG.ENABLE_DEBUG_GARBAGE_KEYS) return
     
     // 允许在联机模式下使用（只要游戏正在进行）
     if (engine && engine.isPlaying) {
