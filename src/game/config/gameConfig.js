@@ -57,10 +57,15 @@ export const THEME_THRESHOLDS = [
  */
 export const MULTIPLAYER_CONFIG = {
     // 默认服务器地址
-    DEFAULT_SERVER_URL: 'ws://39.106.156.91:9000/tetris/game',
+    DEFAULT_SERVER_URL: 'ws://localhost:9000/tetris/game',
 
     // 是否在联机房间中自动禁用AI
     // true: 进入房间自动关闭AI（防止作弊）
     // false: 允许在房间中使用AI（方便测试）
-    AUTO_DISABLE_AI_IN_ROOM: false
+    AUTO_DISABLE_AI_IN_ROOM: false,
+
+    // 是否启用垃圾行攻击（G/H键）
+    // true: 允许通过G/H键发送和接收垃圾行
+    // false: 禁用垃圾行攻击功能
+    ENABLE_GARBAGE_ATTACK: true
 }

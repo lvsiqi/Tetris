@@ -1,4 +1,5 @@
 import { SCORING, MAX_SPEED_LEVEL, LEVEL_SPEEDS } from '../config/config'
+import { calculateCombo } from '../utils/ComboCalculator'
 
 export class ScoringSystem {
     constructor() {
@@ -78,13 +79,8 @@ export class ScoringSystem {
             roundScore += SCORING.PERFECT_CLEAR * scoreMultiplier
         }
 
-        // Update State
-        if (rowCount > 0) {
-            this.combo += rowCount
-        } else if (!spinType) {
-            // Only reset combo if no lines cleared AND no spin (T-Spin Zero maintains combo)
-            this.combo = 0
-        }
+        // Update Combo (由 ScoringSystem 统一管理)
+        this.combo = calculateCombo(this.combo, rowCount, spinType)
 
         this.score += roundScore
         this.lines += rowCount

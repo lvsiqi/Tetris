@@ -628,14 +628,19 @@ public class TetrisGameHandler extends TextWebSocketHandler {
 
         Player player = playerManager.getPlayerBySession(session);
         if (player != null) {
+            logger.info("玩家 {} ({}) 断开连接", player.getPlayerName(), player.getPlayerId());
+            
             // 离开房间
             if (player.getRoomId() != null) {
                 Room room = roomManager.getRoom(player.getRoomId());
                 if (room != null) {
+                    logger.info("玩家 {} 从房间 {} 中断开", player.getPlayerName(), room.getRoomName());
+                    
                     // 如果游戏正在进行，断开者判负
                     if (room.getStatus() == RoomStatus.PLAYING) {
                         Player opponent = room.getOpponent(player.getPlayerId());
                         if (opponent != null) {
+                            logger.info("游戏中断开，玩家 {} 判负，玩家 {} 获胜", player.getPlayerName(), opponent.getPlayerName());
                             broadcastToRoom(room, "game_end", ImmutableMap.of(
                                     "roomId", room.getRoomId(),
                                     "winnerId", opponent.getPlayerId(),
@@ -650,7 +655,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
 
                     room.removePlayer(player.getPlayerId());
 
-                    // 广播
+                    // 广播玩家离开
                     broadcastToRoom(room, "player_left", ImmutableMap.of(
                             "playerId", player.getPlayerId(),
                             "playerName", player.getPlayerName(),
@@ -659,6 +664,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
 
                     // 删除空房间
                     if (room.isEmpty()) {
+                        logger.info("房间 {} 因断开连接而变空，删除房间", room.getRoomName());
                         roomManager.removeRoom(player.getRoomId());
                     }
                 }

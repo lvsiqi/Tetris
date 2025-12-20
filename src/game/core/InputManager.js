@@ -1,5 +1,6 @@
 import { DAS, ARR } from '../config/config'
 import { ACTIONS } from '../config/constants'
+import { MULTIPLAYER_CONFIG } from '../config/gameConfig'
 import { KeyboardInput } from '../input/KeyboardInput'
 import { TouchInput } from '../input/TouchInput'
 import { GamepadInput } from '../input/GamepadInput'
@@ -72,8 +73,16 @@ export class InputManager {
             case ACTIONS.THEME_LOCK: this.callbacks.onThemeLock?.(); break;
             case ACTIONS.THEME_SWITCH: this.callbacks.onThemeSwitch?.(); break;
             case ACTIONS.TOGGLE_AI: this.callbacks.onToggleAI?.(); break;
-            case ACTIONS.DEBUG_GARBAGE: this.callbacks.onDebugGarbage?.(); break;
-            case ACTIONS.DEBUG_ATTACK: this.callbacks.onDebugAttack?.(); break;
+            case ACTIONS.DEBUG_GARBAGE: 
+                if (MULTIPLAYER_CONFIG.ENABLE_GARBAGE_ATTACK) {
+                    this.callbacks.onDebugGarbage?.();
+                }
+                break;
+            case ACTIONS.DEBUG_ATTACK: 
+                if (MULTIPLAYER_CONFIG.ENABLE_GARBAGE_ATTACK) {
+                    this.callbacks.onDebugAttack?.();
+                }
+                break;
         }
     }
 

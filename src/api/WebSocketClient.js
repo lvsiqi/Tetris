@@ -22,7 +22,7 @@ export class WebSocketClient {
         this.options = {
             reconnectInterval: 3000,    // 重连间隔（ms）
             reconnectAttempts: 5,       // 最大重连次数
-            heartbeatInterval: 30000,   // 心跳间隔（ms）
+            heartbeatInterval: 10000,   // 心跳间隔（ms）- 缩短以更快检测断线
             connectionTimeout: 10000,   // NEW: 连接超时（ms）
             ...options
         }

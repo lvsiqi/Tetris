@@ -28,7 +28,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   // 垃圾行系统状态（双槽位）
   const outgoingQueue = ref([])  // 新：发送槽
   const incomingQueue = ref([])  // 新：接收槽
-  const combo = ref(0)
   const b2bLevel = ref(0)
   const b2bCharge = ref(0)
   const outgoingColor = ref('#00f2ff') // 新增：发送槽颜色
@@ -152,10 +151,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         setTimeout(async () => {
           await leaderboardState.handleGameOver(final)
 
-          // 如果是多人对战且还在房间内，覆盖标题显示输赢
+          // 如果是多人对战且还在房间内，覆盖标题显示输赢，并隐藏保存记录按钮
           if (multiplayerInstance && multiplayerInstance.isInRoom.value && multiplayerInstance.gameResult.value) {
             const result = multiplayerInstance.gameResult.value
             leaderboardState.modalTitle.value = result === 'win' ? '恭喜！你赢了！' : '遗憾！你输了！'
+            // 多人模式不允许保存到排行榜
+            leaderboardState.showSubmitBtn.value = false
+            leaderboardState.showForm.value = false
+            leaderboardState.showRestartBtn.value = true
           }
         }, 500)
 
@@ -184,7 +187,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         outgoingQueue.value = state.outgoingQueue ? [...state.outgoingQueue] : []
         incomingQueue.value = state.incomingQueue ? [...state.incomingQueue] : []
 
-        combo.value = state.combo || 0
+        // 使用 gameState 的 updateCombo 方法（统一管理 combo 及其自动消失逻辑）
+        gameState.updateCombo(state.combo || 0)
+        
         b2bLevel.value = state.b2bLevel || 0
         b2bCharge.value = state.b2bCharge || 0
         if (state.outgoingColor) {
@@ -520,6 +525,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
    * 测试垃圾行（开发用）
    */
   function testGarbage(lines = 5) {
+    if (!MULTIPLAYER_CONFIG.ENABLE_GARBAGE_ATTACK) return
+    
     if (engine && engine.isPlaying) {
       const randomHole = Math.floor(Math.random() * 10)
       engine.receiveGarbage(lines, randomHole, 'Test')
@@ -531,6 +538,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
    * 测试攻击（开发用）
    */
   function testAttack(lines = 4) {
+    if (!MULTIPLAYER_CONFIG.ENABLE_GARBAGE_ATTACK) return
+    
     // 允许在联机模式下使用（只要游戏正在进行）
     if (engine && engine.isPlaying) {
       engine.debugAttack(lines)
@@ -585,7 +594,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     outgoingQueue,
     incomingQueue,
     outgoingColor,
-    combo,
+    combo: gameState.combo,  // 使用 gameState 的 combo（统一管理）
     b2bLevel,
     b2bCharge,
     lastAttackAmount,

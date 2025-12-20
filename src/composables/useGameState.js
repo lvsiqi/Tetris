@@ -51,21 +51,6 @@ export function useGameState() {
     }
     
     checkMilestones(score.value, callbacks)
-
-    if (stats.combo !== undefined) {
-      combo.value = stats.combo
-      
-      if (comboTimeout) {
-        clearTimeout(comboTimeout)
-        comboTimeout = null
-      }
-
-      if (stats.combo > 0) {
-        comboTimeout = setTimeout(() => {
-          combo.value = 0
-        }, 2000)
-      }
-    }
   }
 
   function checkMilestones(currentScore, callbacks = {}) {
@@ -98,10 +83,25 @@ export function useGameState() {
     }, 3000)
   }
 
+  function updateCombo(newCombo) {
+    combo.value = newCombo
+    
+    if (comboTimeout) {
+      clearTimeout(comboTimeout)
+      comboTimeout = null
+    }
+
+    if (newCombo > 0) {
+      comboTimeout = setTimeout(() => {
+        combo.value = 0
+      }, 2000)
+    }
+  }
+
   return {
     score, lines, level, combo, isPaused, startBtnText,
     encouragementText, showEncouragement, encouragementLevel, currentThemeName,
     pauseCountdown,
-    resetGameState, updateStats, showEncouragementText
+    resetGameState, updateStats, showEncouragementText, updateCombo
   }
 }

@@ -55,9 +55,6 @@ export class GarbageSystem {
         // 接收槽：对手发送给我的攻击（按时间排序）
         this.incomingQueue = []
 
-        // Combo 计数器（连续消行次数）
-        this.combo = 0
-
         // B2B 状态
         this.b2bLevel = 0              // B2B 等级
         this.b2bCharge = 0             // Surge 充能状态 (0: 未充能, 1: 已充能)
@@ -89,6 +86,7 @@ export class GarbageSystem {
      * @param {string|null} clearData.spinType - 旋转类型 ('t-spin', 't-spin-mini', 'i-spin', etc.)
      * @param {boolean} clearData.isPerfectClear - 是否全清
      * @param {boolean} clearData.clearedGarbage - 是否消除了垃圾行
+     * @param {number} combo - 当前 combo 值（由 ScoringSystem 管理）
      *
      * @returns {Object} attack - 攻击详情
      * @returns {number} attack.damage - 总伤害（整数）
@@ -98,12 +96,11 @@ export class GarbageSystem {
      * @returns {number} attack.holeColumn - 洞口列（由发送方决定）
      * @returns {Object} attack.breakdown - 伤害分解
      */
-    calculateAttack(clearData) {
+    calculateAttack(clearData, combo) {
         const { rowCount, spinType, isPerfectClear, clearedGarbage, hasExploded } = clearData
 
-        // 0. 炸弹消行逻辑：炸弹带来的消行和全清不产生攻击，且会重置 Combo 和 B2B
+        // 0. 炸弹消行逻辑：炸弹带来的消行和全清不产生攻击，且会重置 B2B
         if (hasExploded) {
-            this.combo = 0
             this.b2bLevel = 0
             this.b2bCharge = 0
             return {
@@ -140,17 +137,17 @@ export class GarbageSystem {
         // 3. 判断是否 Difficult Clear
         const isDifficult = DIFFICULT_CLEARS.includes(actionType)
 
-        // 4. Combo 加成
+        // 4. Combo 加成（使用传入的 combo 值）
         let comboBonus = 0
         let comboMultiplier = 1.0
 
         if (this.options.mode === 'multiplier') {
             // Multiplier 模式: damage = base × (1 + 0.25 × combo)
-            comboMultiplier = 1 + COMBO_CONFIG.MULTIPLIER * this.combo
+            comboMultiplier = 1 + COMBO_CONFIG.MULTIPLIER * combo
             comboBonus = baseDamage * (comboMultiplier - 1)
         } else {
             // Classic 模式: damage = base + (0.5 × combo)
-            comboBonus = COMBO_CONFIG.CLASSIC * this.combo
+            comboBonus = COMBO_CONFIG.CLASSIC * combo
         }
 
         let totalDamage = baseDamage * comboMultiplier
@@ -212,7 +209,7 @@ export class GarbageSystem {
         // 13. 更新统计
         this.stats.totalSent += sent
         this.stats.totalCancelled += cancelled
-        this.stats.maxCombo = Math.max(this.stats.maxCombo, this.combo)
+        this.stats.maxCombo = Math.max(this.stats.maxCombo, combo)
         this.stats.maxB2B = Math.max(this.stats.maxB2B, this.b2bLevel)
 
         if (actionType === 'tetris') this.stats.tetrisCount++
@@ -227,7 +224,7 @@ export class GarbageSystem {
             holeColumn: holeColumn,
             breakdown: {
                 base: baseDamage,
-                combo: this.combo,
+                combo: combo,
                 comboBonus: Math.floor(comboBonus),
                 b2bLevel: this.b2bLevel,
                 b2bBonus: b2bBonus,
@@ -236,7 +233,7 @@ export class GarbageSystem {
                 surgeBonus: surgeBonus
             },
             state: {
-                combo: this.combo,
+                combo: combo,
                 b2bLevel: this.b2bLevel,
                 b2bCharge: this.b2bCharge,
                 isDifficult: isDifficult
@@ -739,21 +736,11 @@ export class GarbageSystem {
     }
 
     /**
-     * 更新状态（Combo 和 B2B）
+     * 更新状态（B2B）
+     * 注意：Combo 由 ScoringSystem 统一管理
      * @private
      */
     _updateState(rowCount, isDifficult, actionType) {
-        // 更新 Combo
-        if (rowCount > 0) {
-            this.combo++
-        } else if (actionType.startsWith('t-spin-0') || actionType.startsWith('t-spin-mini-0')) {
-            // T-Spin Zero 保持 Combo
-            this.combo++
-        } else {
-            // 未消行且非特殊情况，重置 Combo
-            this.combo = 0
-        }
-
         // 更新 B2B
         if (isDifficult) {
             this.b2bLevel++
@@ -830,12 +817,12 @@ export class GarbageSystem {
 
     /**
      * 导出状态（用于网络同步）
+     * 注意：combo 由 ScoringSystem 管理，不在此导出
      */
     exportState() {
         return {
             outgoingQueue: this.outgoingQueue.map(a => ({ ...a })),
             incomingQueue: this.incomingQueue.map(a => ({ ...a })),
-            combo: this.combo,
             b2bLevel: this.b2bLevel,
             b2bCharge: this.b2bCharge,
             lastHoleColumn: this.lastHoleColumn,
@@ -845,11 +832,11 @@ export class GarbageSystem {
 
     /**
      * 导入状态（用于网络同步）
+     * 注意：combo 由 ScoringSystem 管理，不在此导入
      */
     importState(state) {
         this.outgoingQueue = state.outgoingQueue || []
         this.incomingQueue = state.incomingQueue || []
-        this.combo = state.combo || 0
         this.b2bLevel = state.b2bLevel || 0
         this.b2bCharge = state.b2bCharge || 0
         this.lastHoleColumn = state.lastHoleColumn || null
@@ -858,12 +845,13 @@ export class GarbageSystem {
 
     /**
      * 获取当前 Combo 乘数
+     * @param {number} combo - combo 值（来自 ScoringSystem）
      */
-    getComboMultiplier() {
+    getComboMultiplier(combo) {
         if (this.options.mode === 'multiplier') {
-            return 1 + COMBO_CONFIG.MULTIPLIER * this.combo
+            return 1 + COMBO_CONFIG.MULTIPLIER * combo
         } else {
-            return 1 + COMBO_CONFIG.CLASSIC * this.combo
+            return 1 + COMBO_CONFIG.CLASSIC * combo
         }
     }
 

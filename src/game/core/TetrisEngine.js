@@ -149,7 +149,7 @@ export class TetrisEngine {
 
         this.randomizer = new Randomizer()
         this.callbacks.onScore({
-            score: 0, lines: 0, level: 1, combo: 0,
+            score: 0, lines: 0, level: 1, combo: this.scoring.combo,
             theme: this.renderer.currentTheme
         })
 
@@ -386,7 +386,7 @@ export class TetrisEngine {
         this.callbacks.onGarbageUpdate?.({
             outgoingQueue: this.garbageSystem.outgoingQueue,
             incomingQueue: this.garbageSystem.incomingQueue,
-            combo: this.garbageSystem.combo,
+            combo: this.scoring.combo,  // 使用 ScoringSystem 的 combo
             b2bLevel: this.garbageSystem.b2bLevel,
             b2bCharge: this.garbageSystem.b2bCharge,
             outgoingColor: this.garbageSystem.getOutgoingColor()
@@ -612,14 +612,17 @@ export class TetrisEngine {
             this.renderer.markDirty()
         }
 
-        // 计算攻击伤害（Garbage System）
+        // 先计算分数，更新 combo（由 ScoringSystem 统一管理）
+        const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
+
+        // 再计算攻击伤害，使用 ScoringSystem 的 combo
         const attack = this.garbageSystem.calculateAttack({
             rowCount: rowCount,
             spinType: spinLabel,
             isPerfectClear: this.arena.isEmpty(),
             clearedGarbage: clearedGarbage,
             hasExploded: hasExploded
-        })
+        }, this.scoring.combo)
 
         // 将攻击加入发送槽（双槽位机制）
         let attackTimestamp = null
@@ -643,8 +646,6 @@ export class TetrisEngine {
 
         // 触发垃圾行队列更新回调（用于 UI 显示双槽位）
         this.triggerGarbageUpdate()
-
-        const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
 
         // 智能预加载：根据当前分数预加载下一个即将解锁的主题
         this.renderer.preloadByScore(result.score)
