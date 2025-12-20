@@ -13,6 +13,52 @@ import { ref, computed, onUnmounted } from 'vue'
 import { WebSocketClient } from '../api/WebSocketClient'
 
 export function useMultiplayer() {
+  // 🔑 优化：提取重复的引擎重置逻辑
+  /**
+   * 重置游戏引擎到初始状态
+   * @param {Object} engine - 游戏引擎实例
+   */
+  const resetGameEngine = (engine) => {
+    if (!engine) return
+    
+    // 停止动画循环
+    if (engine.animationId) {
+      cancelAnimationFrame(engine.animationId)
+      engine.animationId = null
+    }
+
+    // 重置到初始状态
+    engine.resetBoard()
+    engine.state = 'READY'
+    engine.currentPiece = null
+    engine.nextPiece = null
+    engine.garbageSystem.reset()
+
+    // 清除粒子系统（如果存在）
+    if (engine.particleSystem) {
+      engine.particleSystem.particles = []
+      engine.particleSystem.lockEffects = []
+    }
+
+    // 触发垃圾行状态更新回调，清空 UI 显示
+    if (engine.callbacks.onGarbageUpdate) {
+      engine.callbacks.onGarbageUpdate({
+        outgoingQueue: [],
+        incomingQueue: [],
+        combo: 0,
+        b2bLevel: 0,
+        b2bCharge: 0
+      })
+    }
+
+    // 触发渲染更新
+    if (engine.renderer) {
+      engine.renderer.render(engine, engine.particleSystem)
+      engine.renderer.drawNextPiece(null)
+      engine.renderer.drawHoldPiece(null)
+    }
+  }
+
   // WebSocket客户端实例
   const wsClient = ref(null)
 
@@ -45,6 +91,9 @@ export function useMultiplayer() {
 
   // 房间配置（难度预设）
   const roomPreset = ref('standard') // 默认标准模式
+
+  // 🔑 修复：暂停恢复倒计时的 timeout 引用
+  const resumeTimeoutRef = ref(null)
 
   // 外部回调
   const callbacks = {
@@ -211,40 +260,8 @@ export function useMultiplayer() {
           } else {
             // 如果游戏尚未开始，只是重置状态
             gameResult.value = null
-
-            // 完全重置游戏引擎状态
-            if (gameEngine.value) {
-              // 停止动画循环
-              if (gameEngine.value.animationId) {
-                cancelAnimationFrame(gameEngine.value.animationId)
-                gameEngine.value.animationId = null
-              }
-
-              // 重置到初始状态
-              gameEngine.value.resetBoard()
-              gameEngine.value.state = 'READY'
-              gameEngine.value.currentPiece = null
-              gameEngine.value.nextPiece = null
-              gameEngine.value.garbageSystem.reset()
-
-              // 触发垃圾行状态更新回调，清空 UI 显示
-              if (gameEngine.value.callbacks.onGarbageUpdate) {
-                gameEngine.value.callbacks.onGarbageUpdate({
-                  outgoingQueue: [],
-                  incomingQueue: [],
-                  combo: 0,
-                  b2bLevel: 0,
-                  b2bCharge: 0
-                })
-              }
-
-              // 触发渲染更新
-              if (gameEngine.value.renderer) {
-                gameEngine.value.renderer.render(gameEngine.value, gameEngine.value.particleSystem)
-                gameEngine.value.renderer.drawNextPiece(null)
-                gameEngine.value.renderer.drawHoldPiece(null)
-              }
-            }
+            // 🔑 优化：使用提取的重置函数
+            resetGameEngine(gameEngine.value)
           }
         }
       }
@@ -310,6 +327,12 @@ export function useMultiplayer() {
       console.log('[Multiplayer] Game pause sync:', data)
       if (gameEngine.value && gameEngine.value.isPlaying) {
         if (data.isPaused) {
+          // 🔑 修复：暂停时清理可能存在的恢复倒计时
+          if (resumeTimeoutRef.value) {
+            clearTimeout(resumeTimeoutRef.value)
+            resumeTimeoutRef.value = null
+          }
+          
           // 立即暂停
           gameEngine.value._remotePause = true
           gameEngine.value.pause(true)
@@ -320,7 +343,10 @@ export function useMultiplayer() {
           console.log('[Multiplayer] Resuming in 3 seconds...')
           if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 3) // 通知 UI 显示倒计时
           
-          const resumeTimeout = setTimeout(() => {
+          // 🔑 修复：存储 timeout 引用以便清理
+          resumeTimeoutRef.value = setTimeout(() => {
+            resumeTimeoutRef.value = null
+            
             // 🔑 修复：在倒计时结束时，检查连接状态和房间状态，防止意外恢复
             if (isConnected.value && currentRoom.value && gameEngine.value && gameEngine.value.state === 'PAUSED') {
               gameEngine.value._remotePause = true
@@ -329,8 +355,6 @@ export function useMultiplayer() {
               if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 0)
             }
           }, 3000)
-
-          // 如果在倒计时期间组件卸载或断开连接，这个 timeout 应该被清理（虽然这里没存引用，但逻辑上应该检查状态）
         }
       }
     })
@@ -382,6 +406,12 @@ export function useMultiplayer() {
    * 断开连接
    */
   const disconnect = () => {
+    // 🔑 修复：断开连接时清理恢复倒计时
+    if (resumeTimeoutRef.value) {
+      clearTimeout(resumeTimeoutRef.value)
+      resumeTimeoutRef.value = null
+    }
+    
     if (wsClient.value) {
       wsClient.value.disconnect()
       wsClient.value = null
@@ -427,6 +457,12 @@ export function useMultiplayer() {
       return
     }
 
+    // 🔑 修复：离开房间时清理恢复倒计时
+    if (resumeTimeoutRef.value) {
+      clearTimeout(resumeTimeoutRef.value)
+      resumeTimeoutRef.value = null
+    }
+
     wsClient.value.leaveRoom()
     currentRoom.value = null
 
@@ -437,45 +473,8 @@ export function useMultiplayer() {
     gameResult.value = null
     errorMessage.value = ''
 
-    // 完全重置游戏引擎状态
-    if (gameEngine.value) {
-      // 停止动画循环
-      if (gameEngine.value.animationId) {
-        cancelAnimationFrame(gameEngine.value.animationId)
-        gameEngine.value.animationId = null
-      }
-
-      // 重置到初始状态
-      gameEngine.value.resetBoard()
-      gameEngine.value.state = 'READY'
-      gameEngine.value.currentPiece = null
-      gameEngine.value.nextPiece = null
-      gameEngine.value.garbageSystem.reset()
-
-      // 清除粒子系统
-      if (gameEngine.value.particleSystem) {
-        gameEngine.value.particleSystem.particles = []
-        gameEngine.value.particleSystem.lockEffects = []
-      }
-
-      // 触发垃圾行状态更新回调，清空 UI 显示
-      if (gameEngine.value.callbacks.onGarbageUpdate) {
-        gameEngine.value.callbacks.onGarbageUpdate({
-          outgoingQueue: [],
-          incomingQueue: [],
-          combo: 0,
-          b2bLevel: 0,
-          b2bCharge: 0
-        })
-      }
-
-      // 触发渲染更新
-      if (gameEngine.value.renderer) {
-        gameEngine.value.renderer.render(gameEngine.value, gameEngine.value.particleSystem)
-        gameEngine.value.renderer.drawNextPiece(null)
-        gameEngine.value.renderer.drawHoldPiece(null)
-      }
-    }
+    // 🔑 优化：使用提取的重置函数
+    resetGameEngine(gameEngine.value)
 
     console.log('[Multiplayer] Left room, game reset to initial state')
   }

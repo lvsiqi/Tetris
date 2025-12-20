@@ -625,10 +625,7 @@ export class TetrisEngine {
         let attackTimestamp = null
         if (attack.sent > 0) {
             attackTimestamp = this.garbageSystem.addToOutgoing(attack)
-            
-            // 重置坦克计时器 (TETR.IO 风格：每次消行重置 500ms)
-            this.garbageSystem.tankTimer = this.garbageSystem.options.tankDelay
-            this.garbageSystem.isTanking = true
+            // 注意：坦克计时器已在 calculateAttack 中重置，无需重复设置
         }
 
         // 触发攻击回调
@@ -892,12 +889,23 @@ export class TetrisEngine {
             const structure = holeColumn
             let success = true
             
+            // 🔑 修复：批量处理时暂时禁用状态变化回调，避免多次触发
+            const originalCallback = this.garbageSystem.onStateChange
+            this.garbageSystem.onStateChange = null
+            
             // 遍历结构数组，逐个添加
             for (const part of structure) {
                 // 递归调用自身处理每一部分
                 const partSuccess = this.receiveGarbage(part.amount, part.holeColumn, fromPlayer)
                 if (!partSuccess) success = false
             }
+            
+            // 🔑 修复：恢复回调并统一触发一次更新
+            this.garbageSystem.onStateChange = originalCallback
+            if (success) {
+                this.triggerGarbageUpdate()
+            }
+            
             return success
         }
 
@@ -911,7 +919,10 @@ export class TetrisEngine {
 
         if (success) {
             // 触发垃圾行队列更新回调（双槽位）
-            this.triggerGarbageUpdate()
+            // 注意：如果是批量处理的一部分，回调已被禁用
+            if (this.garbageSystem.onStateChange) {
+                this.triggerGarbageUpdate()
+            }
         }
 
         return success
@@ -983,18 +994,19 @@ export class TetrisEngine {
      * 通常在方块锁定后调用
      */
     flushGarbage() {
-        // 获取已激活的垃圾行（仅红色状态）
-        const garbageLines = this.garbageSystem.getActiveGarbage()
+        // 🔑 修复：getActiveGarbage(true) 现在会自动移除垃圾行，避免时间窗口问题
+        const garbageLines = this.garbageSystem.getActiveGarbage(true)
 
         if (garbageLines.length > 0) {
             const lineCount = garbageLines.length
             const success = this.arena.insertGarbage(garbageLines)
 
             // 如果当前有正在操作的方块，且垃圾行插入成功（或部分成功导致溢出）
-            // 我们需要将当前方块也向上移动，否则它会被“埋”在垃圾行里
+            // 我们需要将当前方块也向上移动，否则它会被"埋"在垃圾行里
             if (this.currentPiece) {
-                this.currentPiece.y -= lineCount
-                // 🔑 修复：同步更新幽灵方块位置，避免留下“灰色痕迹”
+                // 🔑 修复：添加边界检查，防止方块移到负数区域
+                this.currentPiece.y = Math.max(0, this.currentPiece.y - lineCount)
+                // 🔑 修复：同步更新幽灵方块位置，避免留下"灰色痕迹"
                 this.updateGhost()
             }
 
@@ -1004,8 +1016,7 @@ export class TetrisEngine {
                 return false
             }
 
-            // 标记已插入的垃圾行为已处理
-            this.garbageSystem.removeInserted(garbageLines.length)
+            // 注意：已经不需要调用 removeInserted 了，getActiveGarbage(true) 已经完成移除
 
             // 标记需要重绘
             this.renderer.markDirty()

@@ -32,6 +32,10 @@ export class GarbageSystem {
         // NEW: 回调函数
         this.onStateChange = null  // 状态变化回调
 
+        // 🔑 优化：节流相关属性，避免高频回调
+        this._lastStateChangeTime = 0
+        this._stateChangeThrottle = 100  // 100ms 节流
+
         // 状态管理
         this.reset()
     }
@@ -313,13 +317,6 @@ export class GarbageSystem {
         this.outgoingTotal = 0
     }
 
-    /**
-     * 获取发送槽总量
-     */
-    _getOutgoingTotal() {
-        return this.outgoingTotal
-    }
-
     // ==================== 接收槽管理 ====================
 
     /**
@@ -557,7 +554,7 @@ export class GarbageSystem {
      * 获取发送槽的颜色（根据攻击量动态变化）
      */
     getOutgoingColor() {
-        const total = this._getOutgoingTotal()
+        const total = this.outgoingTotal  // 直接访问属性
         const configs = VISUAL_CONFIG.OUTGOING_COLORS
         
         let activeConfig = configs[0]
@@ -602,9 +599,13 @@ export class GarbageSystem {
         // Windup 分块处理（大量垃圾行时分批激活）
         this._processWindup(now)
 
-        // NEW: 如果状态改变，触发回调
+        // 🔑 优化：节流回调，最多每 100ms 触发一次
         if (stateChanged && this.onStateChange) {
-            this.onStateChange()
+            const timeSinceLastCall = now - this._lastStateChangeTime
+            if (timeSinceLastCall >= this._stateChangeThrottle) {
+                this._lastStateChangeTime = now
+                this.onStateChange()
+            }
         }
     }
 
@@ -640,38 +641,63 @@ export class GarbageSystem {
 
     /**
      * 获取已激活的垃圾行（用于插入场地）
+     * 🔑 修复：将获取和移除操作合并为原子操作，避免时间窗口导致的状态不一致
+     *
+     * @param {boolean} removeFromQueue - 是否同时从队列中移除（默认true）
      * @returns {Array} 垃圾行数据 [{holeColumn, fromPlayer}]
      */
-    getActiveGarbage() {
-        const active = this.incomingQueue.filter(g => g.status === 'active')
+    getActiveGarbage(removeFromQueue = true) {
         const garbageLines = []
         let totalFlushed = 0
 
-        for (const garbage of active) {
-            if (totalFlushed >= this.options.maxFlushPerLock) break
+        // 从前往后遍历（因为后面可能会splice删除）
+        for (let i = 0; i < this.incomingQueue.length && totalFlushed < this.options.maxFlushPerLock; i++) {
+            const garbage = this.incomingQueue[i]
 
+            // 只处理已激活的垃圾行
+            if (garbage.status !== 'active') continue
+
+            // 计算本次可以插入多少行
             const canFlush = Math.min(
-                garbage.amount, 
+                garbage.amount,
                 this.options.maxFlushPerLock - totalFlushed
             )
 
-            for (let i = 0; i < canFlush; i++) {
+            // 生成垃圾行数据
+            for (let j = 0; j < canFlush; j++) {
                 garbageLines.push({
                     holeColumn: garbage.holeColumn,
                     fromPlayer: garbage.fromPlayer
                 })
             }
             totalFlushed += canFlush
+
+            // 🔑 关键修复：如果需要移除，立即从队列中扣除或删除
+            if (removeFromQueue) {
+                if (canFlush >= garbage.amount) {
+                    // 完全消耗，直接删除
+                    this.incomingQueue.splice(i, 1)
+                    i--  // 调整索引，因为删除了元素
+                } else {
+                    // 部分消耗，减少数量
+                    garbage.amount -= canFlush
+                }
+            }
         }
 
         return garbageLines
     }
 
     /**
+     * @deprecated 该方法已废弃，逻辑已合并到 getActiveGarbage 中
      * 移除已插入的垃圾行
      * @param {number} count - 已插入的数量
      */
     removeInserted(count) {
+        // 兼容性保留：防止旧代码调用出错
+        // 实际上 getActiveGarbage(true) 已经完成了移除操作
+        console.warn('[GarbageSystem] removeInserted is deprecated, use getActiveGarbage(true) instead')
+
         let remaining = count
 
         for (let i = 0; i < this.incomingQueue.length && remaining > 0; i++) {
