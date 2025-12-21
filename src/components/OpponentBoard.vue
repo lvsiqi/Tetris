@@ -3,22 +3,30 @@
     class="opponent-board-container"
     v-if="visible && opponentSnapshot"
     :style="containerStyle"
-    :class="{ 'is-dragging': isDragging }"
-    @mousedown="startDrag"
-    @touchstart="startDrag"
+    :class="{ 'is-dragging': isDragging, 'is-minimized': isMinimized }"
+    @mousedown="onPointerDown"
+    @touchstart="onPointerDown"
   >
-    <!-- 头部信息 -->
-    <div class="board-header">
-      <div class="opponent-info">
-        <span class="opponent-name">{{ opponentName || '对手' }}</span>
-        <span class="opponent-score">{{ formatScore(opponentSnapshot.score) }}</span>
-      </div>
-      <div class="opponent-stats">
-        <span class="stat-chip">LV.{{ opponentSnapshot.level }}</span>
-        <span class="stat-chip">{{ opponentSnapshot.lines }}</span>
-        <span v-if="opponentSnapshot.combo > 0" class="stat-chip combo">×{{ opponentSnapshot.combo }}</span>
-      </div>
+    <!-- 最小化状态：小圆点 -->
+    <div v-if="isMinimized" class="minimized-dot">
+      <div class="dot-inner"></div>
+      <div class="dot-pulse"></div>
     </div>
+
+    <!-- 完整视图 -->
+    <template v-if="!isMinimized">
+      <!-- 头部信息 -->
+      <div class="board-header">
+        <div class="opponent-info">
+          <span class="opponent-name">{{ opponentName || '对手' }}</span>
+          <span class="opponent-score">{{ formatScore(opponentSnapshot.score) }}</span>
+        </div>
+        <div class="opponent-stats">
+          <span class="stat-chip">LV.{{ opponentSnapshot.level }}</span>
+          <span class="stat-chip">{{ opponentSnapshot.lines }}</span>
+          <span v-if="opponentSnapshot.combo > 0" class="stat-chip combo">×{{ opponentSnapshot.combo }}</span>
+        </div>
+      </div>
 
     <!-- 棋盘区域（带槽位） -->
     <div class="board-game-area">
@@ -70,6 +78,7 @@
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
@@ -106,8 +115,12 @@ export default {
     const canvasWidth = computed(() => COLS * scaledBlockSize.value)
     const canvasHeight = computed(() => ROWS * scaledBlockSize.value)
 
+    // ========== 最小化功能 ==========
+    const isMinimized = ref(false)
+
     // ========== 拖拽功能 ==========
     const isDragging = ref(false)
+    const hasDragged = ref(false)  // 标记是否发生了实际拖拽（用于区分点击和拖拽）
     // 使用 translate 偏移量而不是绝对位置，避免 transform scale 导致的坐标问题
     const dragTranslate = ref({ x: 0, y: 0 })
     const dragStartMouse = ref({ x: 0, y: 0 })
@@ -145,10 +158,12 @@ export default {
       return {}
     })
 
-    // 开始拖拽
-    const startDrag = (e) => {
+    // 统一的指针按下事件处理
+    const onPointerDown = (e) => {
       e.preventDefault()
       e.stopPropagation()
+
+      hasDragged.value = false  // 重置拖拽标记
 
       const clientX = e.touches ? e.touches[0].clientX : e.clientX
       const clientY = e.touches ? e.touches[0].clientY : e.clientY
@@ -177,14 +192,14 @@ export default {
       isDragging.value = true
 
       // 添加全局事件监听
-      document.addEventListener('mousemove', onDrag)
-      document.addEventListener('mouseup', stopDrag)
-      document.addEventListener('touchmove', onDrag, { passive: false })
-      document.addEventListener('touchend', stopDrag)
+      document.addEventListener('mousemove', onPointerMove)
+      document.addEventListener('mouseup', onPointerUp)
+      document.addEventListener('touchmove', onPointerMove, { passive: false })
+      document.addEventListener('touchend', onPointerUp)
     }
 
-    // 拖拽中
-    const onDrag = (e) => {
+    // 指针移动事件
+    const onPointerMove = (e) => {
       if (!isDragging.value) return
       e.preventDefault()
 
@@ -195,6 +210,11 @@ export default {
       const deltaX = clientX - dragStartMouse.value.x
       const deltaY = clientY - dragStartMouse.value.y
 
+      // 如果移动距离超过阈值（8px），标记为已拖拽
+      if (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8) {
+        hasDragged.value = true
+      }
+
       // 新的偏移量 = 开始时的偏移 + 移动距离
       let newX = dragStartTranslate.value.x + deltaX
       let newY = dragStartTranslate.value.y + deltaY
@@ -204,13 +224,9 @@ export default {
         const { left: initLeft, top: initTop, width: cw, height: ch } = initialRect.value
 
         // 计算元素实际位置（初始位置 + 偏移）后的边界
-        // 左边界：initLeft + newX >= 0
         const minX = -initLeft
-        // 右边界：initLeft + newX + cw <= window.innerWidth
         const maxX = window.innerWidth - cw - initLeft
-        // 上边界：initTop + newY >= 0
         const minY = -initTop
-        // 下边界：initTop + newY + ch <= window.innerHeight
         const maxY = window.innerHeight - ch - initTop
 
         newX = Math.max(minX, Math.min(newX, maxX))
@@ -220,15 +236,22 @@ export default {
       dragTranslate.value = { x: newX, y: newY }
     }
 
-    // 停止拖拽
-    const stopDrag = () => {
+    // 指针松开事件
+    const onPointerUp = () => {
+      // 如果没有发生拖拽，说明是点击，切换最小化状态
+      if (!hasDragged.value) {
+        isMinimized.value = !isMinimized.value
+        // 最小化/展开后重置 initialRect，因为尺寸会变化
+        initialRect.value = null
+      }
+
       isDragging.value = false
 
       // 移除全局事件监听
-      document.removeEventListener('mousemove', onDrag)
-      document.removeEventListener('mouseup', stopDrag)
-      document.removeEventListener('touchmove', onDrag)
-      document.removeEventListener('touchend', stopDrag)
+      document.removeEventListener('mousemove', onPointerMove)
+      document.removeEventListener('mouseup', onPointerUp)
+      document.removeEventListener('touchmove', onPointerMove)
+      document.removeEventListener('touchend', onPointerUp)
     }
 
     /**
@@ -452,10 +475,10 @@ export default {
 
     // 组件卸载时清理事件监听
     onUnmounted(() => {
-      document.removeEventListener('mousemove', onDrag)
-      document.removeEventListener('mouseup', stopDrag)
-      document.removeEventListener('touchmove', onDrag)
-      document.removeEventListener('touchend', stopDrag)
+      document.removeEventListener('mousemove', onPointerMove)
+      document.removeEventListener('mouseup', onPointerUp)
+      document.removeEventListener('touchmove', onPointerMove)
+      document.removeEventListener('touchend', onPointerUp)
       window.removeEventListener('resize', updateIsMobile)
     })
 
@@ -468,10 +491,12 @@ export default {
       sortedIncomingQueue,
       getIncomingSegmentStyle,
       outgoingGradient,
+      // 最小化相关
+      isMinimized,
       // 拖拽相关
       isDragging,
       containerStyle,
-      startDrag
+      onPointerDown
     }
   }
 }
@@ -493,7 +518,77 @@ export default {
   cursor: grab;  /* 整个容器显示抓取手势 */
   user-select: none;  /* 防止拖动时选中文字 */
   /* 只在非拖拽时有过渡动画 */
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, width 0.3s ease, height 0.3s ease;
+}
+
+/* 最小化状态 */
+.opponent-board-container.is-minimized {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 242, 255, 0.2);
+  border: 2px solid rgba(0, 242, 255, 0.6);
+}
+
+.opponent-board-container.is-minimized:hover {
+  background: rgba(0, 242, 255, 0.3);
+  border-color: rgba(0, 242, 255, 1);
+  box-shadow: 0 0 20px rgba(0, 242, 255, 0.8);
+  transform: scale(1.1);
+}
+
+/* 小圆点 */
+.minimized-dot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dot-inner {
+  width: 12px;
+  height: 12px;
+  background: #00f2ff;
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(0, 242, 255, 0.8), inset 0 0 5px rgba(255, 255, 255, 0.5);
+  z-index: 2;
+  animation: dot-glow 2s ease-in-out infinite;
+}
+
+.dot-pulse {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: rgba(0, 242, 255, 0.3);
+  border-radius: 50%;
+  animation: pulse-expand 2s ease-in-out infinite;
+}
+
+@keyframes dot-glow {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(0, 242, 255, 0.8), inset 0 0 5px rgba(255, 255, 255, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(0, 242, 255, 1), inset 0 0 8px rgba(255, 255, 255, 0.8);
+  }
+}
+
+@keyframes pulse-expand {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
 }
 
 .opponent-board-container:active {
