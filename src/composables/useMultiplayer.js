@@ -7,9 +7,10 @@
  * 3. 游戏引擎与WebSocket的集成
  * 4. 攻击数据的发送与接收
  * 5. 游戏状态同步
+ * 6. 页面可见性变化处理（iOS Safari 后台问题修复）
  */
 
-import { ref, computed, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { WebSocketClient } from '../api/WebSocketClient'
 import { MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
 
@@ -165,6 +166,9 @@ export function useMultiplayer() {
    * 连接到服务器
    */
   const connect = (serverUrl) => {
+    // 保存服务器 URL，用于页面恢复时重连
+    currentServerUrl = serverUrl
+
     if (wsClient.value) {
       wsClient.value.disconnect()
     }
@@ -735,8 +739,124 @@ export function useMultiplayer() {
     }
   }
 
+  // ========== 页面可见性变化处理（iOS Safari 后台问题修复）==========
+  // 记录页面隐藏的时间
+  let lastHiddenTime = 0
+  // 存储当前的服务器 URL，用于重连
+  let currentServerUrl = null
+
+  /**
+   * 处理页面可见性变化
+   * iOS Safari 在后台时会暂停 JS 执行，导致心跳停止，服务器会认为断开连接
+   */
+  const handleVisibilityChange = () => {
+    if (document.hidden) {
+      // 页面隐藏，记录时间
+      lastHiddenTime = Date.now()
+      console.log('[Multiplayer] Page hidden, recording time')
+    } else {
+      // 页面恢复可见
+      const hiddenDuration = Date.now() - lastHiddenTime
+      console.log(`[Multiplayer] Page visible, was hidden for ${hiddenDuration}ms`)
+
+      // 如果隐藏时间超过心跳间隔（10秒），需要检查连接状态
+      if (hiddenDuration > 10000 && wsClient.value) {
+        console.log('[Multiplayer] Hidden duration > heartbeat interval, checking connection...')
+
+        // 检查 WebSocket 实际连接状态
+        const wsState = wsClient.value.ws?.readyState
+
+        if (wsState !== WebSocket.OPEN) {
+          // 连接已断开，需要重新连接
+          console.log('[Multiplayer] Connection lost while in background, reconnecting...')
+
+          // 重置本地状态
+          handleConnectionLost()
+
+          // 尝试重新连接
+          if (currentServerUrl) {
+            setTimeout(() => {
+              connect(currentServerUrl)
+            }, 500)
+          }
+        } else {
+          // 连接看起来正常，发送一个 ping 确认，并刷新房间状态
+          console.log('[Multiplayer] Connection seems OK, sending ping and refreshing state...')
+          wsClient.value.send('ping')
+
+          // 延迟一点检查，如果 ping 失败会触发断开
+          setTimeout(() => {
+            if (isConnected.value) {
+              // 刷新房间列表
+              refreshRoomList()
+
+              // 如果在房间中，请求房间状态刷新
+              if (currentRoom.value) {
+                // 发送一个空的状态同步，让服务器知道我们还在
+                if (gameEngine.value && isGamePlaying.value) {
+                  wsClient.value.sendGameState({
+                    score: gameEngine.value.scoring?.score || 0,
+                    lines: gameEngine.value.scoring?.lines || 0,
+                    level: gameEngine.value.scoring?.level || 1,
+                    combo: 0,
+                    b2bLevel: 0,
+                    pendingGarbage: 0
+                  })
+                }
+              }
+            }
+          }, 1000)
+        }
+      }
+    }
+  }
+
+  /**
+   * 处理连接丢失（后台超时导致）
+   */
+  const handleConnectionLost = () => {
+    console.log('[Multiplayer] Handling connection lost...')
+
+    // 停止快照定时器
+    stopSnapshotTimer()
+
+    // 清理恢复倒计时
+    if (resumeTimeoutRef.value) {
+      clearTimeout(resumeTimeoutRef.value)
+      resumeTimeoutRef.value = null
+    }
+
+    // 重置连接状态
+    isConnected.value = false
+
+    // 如果在游戏中，标记游戏结束
+    if (isGamePlaying.value && gameEngine.value) {
+      isGamePlaying.value = false
+      // 不设置胜负结果，因为是断线
+      errorMessage.value = '连接已断开，请重新加入房间'
+
+      // 重置游戏引擎
+      resetGameEngine(gameEngine.value)
+    }
+
+    // 清空房间状态
+    currentRoom.value = null
+    isReady.value = false
+    opponentReady.value = false
+    opponentBoardSnapshot.value = null
+  }
+
+  // 组件挂载时添加事件监听
+  onMounted(() => {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    console.log('[Multiplayer] Visibility change listener added')
+  })
+
   // 组件卸载时清理
   onUnmounted(() => {
+    // 移除可见性变化监听
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+
     // 🔧 停止快照定时器
     stopSnapshotTimer()
     disconnect()
