@@ -131,7 +131,15 @@ export function useMultiplayer() {
         level: gameEngine.value.scoring.level,
         combo: gameEngine.value.scoring.combo,
         incomingGarbage: gameEngine.value.garbageSystem.getPendingAmount() || 0,
-        outgoingGarbage: gameEngine.value.garbageSystem.outgoingQueue.reduce((sum, a) => sum + a.amount, 0) || 0
+        outgoingGarbage: gameEngine.value.garbageSystem.outgoingQueue.reduce((sum, a) => sum + a.amount, 0) || 0,
+        // 🔧 添加详细的垃圾行队列状态（用于对手小窗显示）
+        incomingQueue: gameEngine.value.garbageSystem.incomingQueue.map(g => ({
+          amount: g.amount,
+          status: g.status
+        })),
+        outgoingQueue: gameEngine.value.garbageSystem.outgoingQueue.map(g => ({
+          amount: g.amount
+        }))
       }
 
       wsClient.value.sendBoardSnapshot(snapshot)
@@ -697,7 +705,15 @@ export function useMultiplayer() {
         combo: engine.scoring.combo,
         // 🔧 垃圾行槽位数据
         incomingGarbage: engine.garbageSystem.getPendingAmount() || 0,
-        outgoingGarbage: engine.garbageSystem.outgoingQueue.reduce((sum, a) => sum + a.amount, 0) || 0
+        outgoingGarbage: engine.garbageSystem.outgoingQueue.reduce((sum, a) => sum + a.amount, 0) || 0,
+        // 🔧 添加详细的垃圾行队列状态（用于对手小窗显示）
+        incomingQueue: engine.garbageSystem.incomingQueue.map(g => ({
+          amount: g.amount,
+          status: g.status
+        })),
+        outgoingQueue: engine.garbageSystem.outgoingQueue.map(g => ({
+          amount: g.amount
+        }))
       }
 
       wsClient.value.sendBoardSnapshot(snapshot)

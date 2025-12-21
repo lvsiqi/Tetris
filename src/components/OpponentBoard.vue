@@ -1,5 +1,12 @@
 <template>
-  <div class="opponent-board-container" v-if="visible && opponentSnapshot">
+  <div
+    class="opponent-board-container"
+    v-if="visible && opponentSnapshot"
+    :style="containerStyle"
+    :class="{ 'is-dragging': isDragging }"
+    @mousedown="startDrag"
+    @touchstart="startDrag"
+  >
     <!-- 头部信息 -->
     <div class="board-header">
       <div class="opponent-info">
@@ -15,15 +22,25 @@
 
     <!-- 棋盘区域（带槽位） -->
     <div class="board-game-area">
-      <!-- 左侧：接收槽 (对手接收的攻击) -->
+      <!-- 左侧：接收槽 (对手接收的攻击) - 分段显示 -->
       <div class="mini-queue left-queue">
         <div class="mini-tank">
-          <div
-            v-if="opponentSnapshot.incomingGarbage > 0"
-            class="mini-fill incoming"
-            :style="{ height: Math.min((opponentSnapshot.incomingGarbage / 20) * 100, 100) + '%' }"
-          >
-            <span class="mini-value">{{ opponentSnapshot.incomingGarbage }}</span>
+          <!-- 分段显示垃圾行状态 -->
+          <div class="mini-segments">
+            <div
+              v-for="(garbage, index) in sortedIncomingQueue"
+              :key="index"
+              class="mini-segment"
+              :class="garbage.status"
+              :style="getIncomingSegmentStyle(garbage)"
+            >
+              <div v-if="garbage.status === 'active'" class="mini-pulse"></div>
+            </div>
+          </div>
+
+          <!-- 总数标签 -->
+          <div v-if="incomingTotal > 0" class="mini-label-overlay">
+            <span class="mini-label-text">{{ incomingTotal }}</span>
           </div>
         </div>
       </div>
@@ -57,8 +74,11 @@
 </template>
 
 <script>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { COLS, ROWS, COLORS } from '../game/config/constants'
+
+// localStorage key for saving position
+const POSITION_STORAGE_KEY = 'opponent-board-position'
 
 export default {
   name: 'OpponentBoard',
@@ -89,12 +109,170 @@ export default {
     const canvasWidth = computed(() => COLS * scaledBlockSize.value)
     const canvasHeight = computed(() => ROWS * scaledBlockSize.value)
 
+    // ========== 拖拽功能 ==========
+    const isDragging = ref(false)
+    const position = ref({ x: null, y: null }) // null 表示使用默认位置
+    const dragOffset = ref({ x: 0, y: 0 })
+
+    // 从 localStorage 加载保存的位置
+    const loadPosition = () => {
+      try {
+        const saved = localStorage.getItem(POSITION_STORAGE_KEY)
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          // 验证位置是否在屏幕范围内
+          if (parsed.x >= 0 && parsed.y >= 0 &&
+              parsed.x < window.innerWidth - 50 &&
+              parsed.y < window.innerHeight - 50) {
+            position.value = parsed
+          }
+        }
+      } catch (e) {
+        console.warn('[OpponentBoard] 无法加载保存的位置:', e)
+      }
+    }
+
+    // 保存位置到 localStorage
+    const savePosition = () => {
+      if (position.value.x !== null && position.value.y !== null) {
+        try {
+          localStorage.setItem(POSITION_STORAGE_KEY, JSON.stringify(position.value))
+        } catch (e) {
+          console.warn('[OpponentBoard] 无法保存位置:', e)
+        }
+      }
+    }
+
+    // 容器样式（包含位置）
+    const containerStyle = computed(() => {
+      if (position.value.x !== null && position.value.y !== null) {
+        return {
+          left: `${position.value.x}px`,
+          top: `${position.value.y}px`,
+          right: 'auto'
+        }
+      }
+      return {} // 使用 CSS 默认位置
+    })
+
+    // 开始拖拽
+    const startDrag = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY
+
+      // 直接使用 currentTarget 获取容器
+      const container = e.currentTarget
+      const rect = container.getBoundingClientRect()
+
+      // 计算鼠标/手指相对于容器左上角的偏移量
+      dragOffset.value = {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      }
+
+      isDragging.value = true
+
+      // 添加全局事件监听
+      document.addEventListener('mousemove', onDrag)
+      document.addEventListener('mouseup', stopDrag)
+      document.addEventListener('touchmove', onDrag, { passive: false })
+      document.addEventListener('touchend', stopDrag)
+    }
+
+    // 拖拽中
+    const onDrag = (e) => {
+      if (!isDragging.value) return
+      e.preventDefault()
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY
+
+      // 计算新位置 = 当前鼠标位置 - 偏移量
+      let newX = clientX - dragOffset.value.x
+      let newY = clientY - dragOffset.value.y
+
+      // 边界限制（动态获取窗口尺寸）
+      const containerWidth = 120
+      const containerHeight = 200
+      const maxX = window.innerWidth - containerWidth
+      const maxY = window.innerHeight - containerHeight
+
+      newX = Math.max(0, Math.min(newX, maxX))
+      newY = Math.max(0, Math.min(newY, maxY))
+
+      position.value = { x: newX, y: newY }
+    }
+
+    // 停止拖拽
+    const stopDrag = () => {
+      if (isDragging.value) {
+        isDragging.value = false
+        savePosition()
+      }
+
+      // 移除全局事件监听
+      document.removeEventListener('mousemove', onDrag)
+      document.removeEventListener('mouseup', stopDrag)
+      document.removeEventListener('touchmove', onDrag)
+      document.removeEventListener('touchend', stopDrag)
+    }
+
     /**
-     * 格式化分数（添加千位分隔符）
+     * 格式化分数
      */
     const formatScore = (score) => {
       if (!score) return '0'
-      return score.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+      return score.toString()
+    }
+
+    const MAX_CAPACITY = 20 // 最大容量
+
+    /**
+     * 计算接收槽总数
+     */
+    const incomingTotal = computed(() => {
+      if (!props.opponentSnapshot || !props.opponentSnapshot.incomingQueue) {
+        return props.opponentSnapshot?.incomingGarbage || 0
+      }
+      return props.opponentSnapshot.incomingQueue.reduce((sum, g) => sum + g.amount, 0)
+    })
+
+    /**
+     * 排序后的接收队列（反转以从下往上堆叠）
+     */
+    const sortedIncomingQueue = computed(() => {
+      if (!props.opponentSnapshot || !props.opponentSnapshot.incomingQueue) {
+        return []
+      }
+      return [...props.opponentSnapshot.incomingQueue].reverse()
+    })
+
+    /**
+     * 获取接收槽分段样式
+     */
+    const getIncomingSegmentStyle = (garbage) => {
+      const height = (garbage.amount / MAX_CAPACITY) * 100
+      let color = '#00f2ff' // 默认青色 (Queued)
+      let opacity = 0.6 // queued 状态透明度
+
+      if (garbage.status === 'active') {
+        color = '#ff0044' // 红色 (Active)
+        opacity = 1.0
+      } else if (garbage.status === 'winding') {
+        color = '#ffaa00' // 橙黄色 (Winding)
+        opacity = 0.9
+      }
+
+      return {
+        height: `${height}%`,
+        '--segment-color': color,
+        background: color,
+        opacity: opacity,
+        boxShadow: `0 0 8px ${color}`
+      }
     }
 
     /**
@@ -254,9 +432,18 @@ export default {
 
     // 组件挂载后首次渲染
     onMounted(() => {
+      loadPosition()  // 加载保存的位置
       if (props.visible && props.opponentSnapshot) {
         renderSnapshot()
       }
+    })
+
+    // 组件卸载时清理事件监听
+    onUnmounted(() => {
+      document.removeEventListener('mousemove', onDrag)
+      document.removeEventListener('mouseup', stopDrag)
+      document.removeEventListener('touchmove', onDrag)
+      document.removeEventListener('touchend', stopDrag)
     })
 
     return {
@@ -264,7 +451,14 @@ export default {
       canvasWidth,
       canvasHeight,
       formatScore,
-      outgoingGradient
+      incomingTotal,
+      sortedIncomingQueue,
+      getIncomingSegmentStyle,
+      outgoingGradient,
+      // 拖拽相关
+      isDragging,
+      containerStyle,
+      startDrag
     }
   }
 }
@@ -284,6 +478,12 @@ export default {
   backdrop-filter: blur(10px);
   z-index: 100;
   transition: all 0.3s ease;
+  cursor: grab;  /* 整个容器显示抓取手势 */
+  user-select: none;  /* 防止拖动时选中文字 */
+}
+
+.opponent-board-container:active {
+  cursor: grabbing;
 }
 
 .opponent-board-container:hover {
@@ -299,6 +499,13 @@ export default {
   margin-bottom: 6px;
   padding-bottom: 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* 拖拽中状态 */
+.opponent-board-container.is-dragging {
+  opacity: 0.9;
+  box-shadow: 0 12px 40px rgba(0, 242, 255, 0.4);
+  transform: scale(1.02);
 }
 
 .opponent-info {
@@ -395,13 +602,76 @@ export default {
   padding-top: 3px;
 }
 
-.mini-fill.incoming {
-  background: linear-gradient(to top, #ff004488, #ff0044);
-  box-shadow: 0 0 8px #ff0044;
+/* 接收槽分段容器 */
+.mini-segments {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column-reverse; /* 从下往上堆叠 */
+  justify-content: flex-start;
 }
 
+/* 接收槽单个分段 */
+.mini-segment {
+  width: 100%;
+  position: relative;
+  transition: height 0.3s ease, background 0.3s ease, opacity 0.3s ease, box-shadow 0.5s ease;
+  border-top: 1px solid rgba(0, 0, 0, 0.3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-sizing: border-box;
+}
+
+/* 不同状态的样式 */
+.mini-segment.active {
+  z-index: 3;
+  animation: mini-active-pulse 1.5s ease-in-out infinite;
+}
+
+/* Active 状态呼吸动画 */
+.mini-pulse {
+  position: absolute;
+  inset: 0;
+  background: var(--segment-color);
+  opacity: 0;
+  animation: mini-pulse-opacity 1.5s ease-in-out infinite;
+  filter: blur(2px);
+}
+
+@keyframes mini-active-pulse {
+  0% { box-shadow: 0 0 4px var(--segment-color), inset 0 0 2px var(--segment-color); }
+  50% { box-shadow: 0 0 10px var(--segment-color), inset 0 0 5px var(--segment-color); }
+  100% { box-shadow: 0 0 4px var(--segment-color), inset 0 0 2px var(--segment-color); }
+}
+
+@keyframes mini-pulse-opacity {
+  0% { opacity: 0.1; }
+  50% { opacity: 0.4; }
+  100% { opacity: 0.1; }
+}
+
+/* 总数标签覆盖层 */
+.mini-label-overlay {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.mini-label-text {
+  font-size: 7px;
+  font-weight: bold;
+  color: #fff;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+  display: block;
+}
+
+/* 发送槽样式 */
 .mini-fill.outgoing {
-  /* 动态背景通过 :style 设置 */
   box-shadow: 0 0 8px currentColor;
 }
 

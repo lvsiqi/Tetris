@@ -528,7 +528,7 @@ export class WebSocketClient {
     }
 
     /**
-     * NEW: 发送棋盘快照（3-5秒节流同步）
+     * 发送棋盘快照（按配置的 BOARD_SNAPSHOT_THROTTLE 间隔同步）
      */
     sendBoardSnapshot(snapshot) {
         this.send('board_snapshot', {
@@ -544,7 +544,10 @@ export class WebSocketClient {
                 level: snapshot.level,
                 combo: snapshot.combo,
                 incomingGarbage: snapshot.incomingGarbage || 0,
-                outgoingGarbage: snapshot.outgoingGarbage || 0
+                outgoingGarbage: snapshot.outgoingGarbage || 0,
+                // 🔧 添加详细的垃圾行队列状态
+                incomingQueue: snapshot.incomingQueue || [],
+                outgoingQueue: snapshot.outgoingQueue || []
             }
         })
     }

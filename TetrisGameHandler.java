@@ -141,7 +141,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
      */
     private void handleCreateRoom(WebSocketSession session, JsonNode data) throws IOException {
         String roomName = data.get("roomName").asText();
-        
+
         Player player = playerManager.getPlayerBySession(session);
         if (player == null) return;
 
@@ -162,7 +162,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                 "playerName", player.getPlayerName(),
                 "createdAt", room.getCreatedAt()
         ));
-        
+
         broadcastRoomListUpdate();
     }
 
@@ -212,7 +212,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                 "playerName", player.getPlayerName(),
                 "roomId", room.getRoomId()
         ), player.getPlayerId());
-        
+
         broadcastRoomListUpdate();
     }
 
@@ -261,7 +261,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
         if (playerId.equals(room.getOwnerId()) || room.isEmpty()) {
             roomManager.removeRoom(roomId);
         }
-        
+
         broadcastRoomListUpdate();
     }
 
@@ -411,7 +411,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
 
         // 游戏结束，房间状态设为等待，允许重新开始或准备
         room.setStatus(RoomStatus.WAITING);
-        
+
         // 重置准备状态，房主默认准备，其他人需要重新准备
         for (Player p : room.getPlayers()) {
             p.setReady(p.getPlayerId().equals(room.getOwnerId()));
@@ -594,12 +594,12 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                 attackData.put("actionType", attack.get("actionType").asText());
                 attackData.put("combo", attack.get("combo").asInt());
                 attackData.put("b2bLevel", attack.get("b2bLevel").asInt());
-                
+
                 // 新增：转发 B2B 充能状态（Surge）
                 if (attack.has("b2bCharge")) {
                     attackData.put("b2bCharge", attack.get("b2bCharge").asInt());
                 }
-                
+
                 // 🔑 关键修复：转发 structure 字段
                 // 如果客户端传了 structure（复杂攻击结构），必须原样转发给接收方
                 // 否则接收方只能收到单一的 holeColumn，导致所有垃圾行洞口一致
@@ -664,13 +664,13 @@ public class TetrisGameHandler extends TextWebSocketHandler {
         Player player = playerManager.getPlayerBySession(session);
         if (player != null) {
             logger.info("玩家 {} ({}) 断开连接", player.getPlayerName(), player.getPlayerId());
-            
+
             // 离开房间
             if (player.getRoomId() != null) {
                 Room room = roomManager.getRoom(player.getRoomId());
                 if (room != null) {
                     logger.info("玩家 {} 从房间 {} 中断开", player.getPlayerName(), room.getRoomName());
-                    
+
                     // 如果游戏正在进行，断开者判负
                     if (room.getStatus() == RoomStatus.PLAYING) {
                         Player opponent = room.getOpponent(player.getPlayerId());
@@ -719,16 +719,21 @@ public class TetrisGameHandler extends TextWebSocketHandler {
     }
 
     /**
-     * 发送消息
+     * 发送消息（线程安全）
      */
     private void sendMessage(WebSocketSession session, String type, Map<String, Object> data) throws IOException {
         if (session.isOpen()) {
-            ObjectNode message = objectMapper.createObjectNode();
-            message.put("type", type);
-            message.set("data", objectMapper.valueToTree(data));
-            message.put("timestamp", System.currentTimeMillis());
+            synchronized (session) {
+                // 双重检查，确保会话仍然打开
+                if (session.isOpen()) {
+                    ObjectNode message = objectMapper.createObjectNode();
+                    message.put("type", type);
+                    message.set("data", objectMapper.valueToTree(data));
+                    message.put("timestamp", System.currentTimeMillis());
 
-            session.sendMessage(new TextMessage(objectMapper.writeValueAsString(message)));
+                    session.sendMessage(new TextMessage(objectMapper.writeValueAsString(message)));
+                }
+            }
         }
     }
 
@@ -743,7 +748,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
     }
 
     /**
-     * 广播到房间
+     * 广播到房间（线程安全）
      */
     private void broadcastToRoom(Room room, String type, Map<String, Object> data, String excludePlayerId) {
         for (Player player : room.getPlayers()) {
@@ -752,15 +757,20 @@ public class TetrisGameHandler extends TextWebSocketHandler {
             }
 
             try {
-                sendMessage(player.getSession(), type, data);
+                WebSocketSession session = player.getSession();
+                if (session != null && session.isOpen()) {
+                    sendMessage(session, type, data);
+                }
             } catch (IOException e) {
-                logger.error("广播消息失败: {}", player.getPlayerName(), e);
+                logger.error("广播消息失败: {}, 玩家: {}", e.getMessage(), player.getPlayerName());
+            } catch (Exception e) {
+                logger.error("广播消息时发生未知错误: {}, 玩家: {}", e.getMessage(), player.getPlayerName());
             }
         }
     }
 
     /**
-     * 广播房间列表更新给所有在线玩家
+     * 广播房间列表更新给所有在线玩家（线程安全）
      */
     private void broadcastRoomListUpdate() {
         try {
@@ -779,11 +789,20 @@ public class TetrisGameHandler extends TextWebSocketHandler {
             }
 
             Map<String, Object> data = ImmutableMap.of("rooms", roomList);
-            
+
             for (Player player : playerManager.getAllPlayers()) {
-                sendMessage(player.getSession(), "room_list", data);
+                try {
+                    WebSocketSession session = player.getSession();
+                    if (session != null && session.isOpen()) {
+                        sendMessage(session, "room_list", data);
+                    }
+                } catch (IOException e) {
+                    logger.error("广播房间列表给玩家失败: {}, 玩家: {}", e.getMessage(), player.getPlayerName());
+                } catch (Exception e) {
+                    logger.error("广播房间列表时发生未知错误: {}, 玩家: {}", e.getMessage(), player.getPlayerName());
+                }
             }
-        } catch (IOException e) {
+        } catch (Exception e) {
             logger.error("广播房间列表更新失败", e);
         }
     }
