@@ -77,9 +77,6 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { COLS, ROWS, COLORS } from '../game/config/constants'
 
-// localStorage key for saving position
-const POSITION_STORAGE_KEY = 'opponent-board-position'
-
 export default {
   name: 'OpponentBoard',
   props: {
@@ -111,48 +108,41 @@ export default {
 
     // ========== 拖拽功能 ==========
     const isDragging = ref(false)
-    const position = ref({ x: null, y: null }) // null 表示使用默认位置
-    const dragOffset = ref({ x: 0, y: 0 })
+    // 使用 translate 偏移量而不是绝对位置，避免 transform scale 导致的坐标问题
+    const dragTranslate = ref({ x: 0, y: 0 })
+    const dragStartMouse = ref({ x: 0, y: 0 })
+    const dragStartTranslate = ref({ x: 0, y: 0 })
+    const initialRect = ref(null) // 元素的初始位置（无偏移时）
+    const isMobile = ref(window.innerWidth <= 768)
 
-    // 从 localStorage 加载保存的位置
-    const loadPosition = () => {
-      try {
-        const saved = localStorage.getItem(POSITION_STORAGE_KEY)
-        if (saved) {
-          const parsed = JSON.parse(saved)
-          // 验证位置是否在屏幕范围内
-          if (parsed.x >= 0 && parsed.y >= 0 &&
-              parsed.x < window.innerWidth - 50 &&
-              parsed.y < window.innerHeight - 50) {
-            position.value = parsed
-          }
-        }
-      } catch (e) {
-        console.warn('[OpponentBoard] 无法加载保存的位置:', e)
-      }
+    // 监听窗口大小变化，更新移动端状态
+    const updateIsMobile = () => {
+      isMobile.value = window.innerWidth <= 768
+      // 窗口大小变化时重置初始位置记录
+      initialRect.value = null
     }
 
-    // 保存位置到 localStorage
-    const savePosition = () => {
-      if (position.value.x !== null && position.value.y !== null) {
-        try {
-          localStorage.setItem(POSITION_STORAGE_KEY, JSON.stringify(position.value))
-        } catch (e) {
-          console.warn('[OpponentBoard] 无法保存位置:', e)
-        }
-      }
-    }
-
-    // 容器样式（包含位置）
+    // 容器样式：合并 translate（拖拽）和 scale（移动端缩放）
     const containerStyle = computed(() => {
-      if (position.value.x !== null && position.value.y !== null) {
+      const transforms = []
+
+      // 拖拽偏移
+      if (dragTranslate.value.x !== 0 || dragTranslate.value.y !== 0) {
+        transforms.push(`translate(${dragTranslate.value.x}px, ${dragTranslate.value.y}px)`)
+      }
+
+      // 移动端缩放（必须放在 translate 后面，这样 translate 的值不会被缩放影响）
+      if (isMobile.value) {
+        transforms.push('scale(0.7)')
+      }
+
+      if (transforms.length > 0) {
         return {
-          left: `${position.value.x}px`,
-          top: `${position.value.y}px`,
-          right: 'auto'
+          transform: transforms.join(' '),
+          transformOrigin: isMobile.value ? 'top right' : undefined
         }
       }
-      return {} // 使用 CSS 默认位置
+      return {}
     })
 
     // 开始拖拽
@@ -163,15 +153,26 @@ export default {
       const clientX = e.touches ? e.touches[0].clientX : e.clientX
       const clientY = e.touches ? e.touches[0].clientY : e.clientY
 
-      // 直接使用 currentTarget 获取容器
       const container = e.currentTarget
       const rect = container.getBoundingClientRect()
 
-      // 计算鼠标/手指相对于容器左上角的偏移量
-      dragOffset.value = {
-        x: clientX - rect.left,
-        y: clientY - rect.top
+      // 记录元素初始位置（减去当前偏移得到原始位置）
+      if (!initialRect.value) {
+        initialRect.value = {
+          left: rect.left - dragTranslate.value.x,
+          top: rect.top - dragTranslate.value.y,
+          width: rect.width,
+          height: rect.height
+        }
+      } else {
+        // 更新尺寸（窗口可能调整过）
+        initialRect.value.width = rect.width
+        initialRect.value.height = rect.height
       }
+
+      // 记录拖拽开始时的鼠标位置和当前偏移量
+      dragStartMouse.value = { x: clientX, y: clientY }
+      dragStartTranslate.value = { x: dragTranslate.value.x, y: dragTranslate.value.y }
 
       isDragging.value = true
 
@@ -190,28 +191,38 @@ export default {
       const clientX = e.touches ? e.touches[0].clientX : e.clientX
       const clientY = e.touches ? e.touches[0].clientY : e.clientY
 
-      // 计算新位置 = 当前鼠标位置 - 偏移量
-      let newX = clientX - dragOffset.value.x
-      let newY = clientY - dragOffset.value.y
+      // 计算鼠标移动的距离
+      const deltaX = clientX - dragStartMouse.value.x
+      const deltaY = clientY - dragStartMouse.value.y
 
-      // 边界限制（动态获取窗口尺寸）
-      const containerWidth = 120
-      const containerHeight = 200
-      const maxX = window.innerWidth - containerWidth
-      const maxY = window.innerHeight - containerHeight
+      // 新的偏移量 = 开始时的偏移 + 移动距离
+      let newX = dragStartTranslate.value.x + deltaX
+      let newY = dragStartTranslate.value.y + deltaY
 
-      newX = Math.max(0, Math.min(newX, maxX))
-      newY = Math.max(0, Math.min(newY, maxY))
+      // 边界限制
+      if (initialRect.value) {
+        const { left: initLeft, top: initTop, width: cw, height: ch } = initialRect.value
 
-      position.value = { x: newX, y: newY }
+        // 计算元素实际位置（初始位置 + 偏移）后的边界
+        // 左边界：initLeft + newX >= 0
+        const minX = -initLeft
+        // 右边界：initLeft + newX + cw <= window.innerWidth
+        const maxX = window.innerWidth - cw - initLeft
+        // 上边界：initTop + newY >= 0
+        const minY = -initTop
+        // 下边界：initTop + newY + ch <= window.innerHeight
+        const maxY = window.innerHeight - ch - initTop
+
+        newX = Math.max(minX, Math.min(newX, maxX))
+        newY = Math.max(minY, Math.min(newY, maxY))
+      }
+
+      dragTranslate.value = { x: newX, y: newY }
     }
 
     // 停止拖拽
     const stopDrag = () => {
-      if (isDragging.value) {
-        isDragging.value = false
-        savePosition()
-      }
+      isDragging.value = false
 
       // 移除全局事件监听
       document.removeEventListener('mousemove', onDrag)
@@ -432,10 +443,11 @@ export default {
 
     // 组件挂载后首次渲染
     onMounted(() => {
-      loadPosition()  // 加载保存的位置
       if (props.visible && props.opponentSnapshot) {
         renderSnapshot()
       }
+      // 监听窗口大小变化
+      window.addEventListener('resize', updateIsMobile)
     })
 
     // 组件卸载时清理事件监听
@@ -444,6 +456,7 @@ export default {
       document.removeEventListener('mouseup', stopDrag)
       document.removeEventListener('touchmove', onDrag)
       document.removeEventListener('touchend', stopDrag)
+      window.removeEventListener('resize', updateIsMobile)
     })
 
     return {
@@ -477,9 +490,10 @@ export default {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(10px);
   z-index: 100;
-  transition: all 0.3s ease;
   cursor: grab;  /* 整个容器显示抓取手势 */
   user-select: none;  /* 防止拖动时选中文字 */
+  /* 只在非拖拽时有过渡动画 */
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .opponent-board-container:active {
@@ -505,7 +519,8 @@ export default {
 .opponent-board-container.is-dragging {
   opacity: 0.9;
   box-shadow: 0 12px 40px rgba(0, 242, 255, 0.4);
-  transform: scale(1.02);
+  /* 拖拽时禁用所有过渡动画，确保立即跟随鼠标 */
+  transition: none !important;
 }
 
 .opponent-info {
@@ -707,8 +722,7 @@ export default {
     top: 65px;
     right: 10px;
     padding: 6px;
-    transform: scale(0.7);
-    transform-origin: top right;
+    /* transform 由 JS 控制（合并 translate 和 scale） */
   }
 }
 </style>
