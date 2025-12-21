@@ -104,6 +104,62 @@ export function useMultiplayer() {
   let snapshotIntervalId = null
   const SNAPSHOT_INTERVAL = MULTIPLAYER_CONFIG.BOARD_SNAPSHOT_THROTTLE
 
+  // ==================== 分差自动判负 ====================
+  let scoreGapCheckIntervalId = null
+  const MAX_SCORE_GAP = MULTIPLAYER_CONFIG.MAX_SCORE_GAP
+  const SCORE_GAP_CHECK_INTERVAL = MULTIPLAYER_CONFIG.SCORE_GAP_CHECK_INTERVAL
+
+  /**
+   * 启动分差检测定时器
+   */
+  const startScoreGapChecker = () => {
+    // 如果禁用了分差判负功能，不启动
+    if (!MAX_SCORE_GAP || MAX_SCORE_GAP <= 0) {
+      console.log('[Multiplayer] Score gap check disabled (MAX_SCORE_GAP = 0)')
+      return
+    }
+
+    stopScoreGapChecker()
+
+    scoreGapCheckIntervalId = setInterval(() => {
+      // 检查条件：游戏进行中、有对手快照、有自己的分数
+      if (!isGamePlaying.value || !gameEngine.value || !opponentBoardSnapshot.value) {
+        return
+      }
+
+      const myScore = gameEngine.value.scoring?.score || 0
+      const opponentScore = opponentBoardSnapshot.value.score || 0
+      const scoreGap = myScore - opponentScore
+
+      // 如果我方分数落后超过阈值，自动认输
+      if (scoreGap < -MAX_SCORE_GAP) {
+        console.log(`[Multiplayer] Score gap exceeded! My: ${myScore}, Opponent: ${opponentScore}, Gap: ${scoreGap}`)
+        console.log('[Multiplayer] Auto surrendering due to score gap...')
+
+        // 停止检测
+        stopScoreGapChecker()
+
+        // 发送认输信号
+        if (wsClient.value && isConnected.value) {
+          wsClient.value.sendSurrender()
+        }
+      }
+    }, SCORE_GAP_CHECK_INTERVAL)
+
+    console.log(`[Multiplayer] Score gap checker started: MAX_GAP=${MAX_SCORE_GAP}, INTERVAL=${SCORE_GAP_CHECK_INTERVAL}ms`)
+  }
+
+  /**
+   * 停止分差检测定时器
+   */
+  const stopScoreGapChecker = () => {
+    if (scoreGapCheckIntervalId) {
+      clearInterval(scoreGapCheckIntervalId)
+      scoreGapCheckIntervalId = null
+      console.log('[Multiplayer] Score gap checker stopped')
+    }
+  }
+
   const startSnapshotTimer = () => {
     if (snapshotIntervalId) {
       clearInterval(snapshotIntervalId)
@@ -269,6 +325,7 @@ export function useMultiplayer() {
         if (isGamePlaying.value) {
           isGamePlaying.value = false
           stopSnapshotTimer()
+          stopScoreGapChecker()
 
           if (gameEngine.value && gameEngine.value.state === 'PLAYING') {
             gameResult.value = 'win'
@@ -321,6 +378,8 @@ export function useMultiplayer() {
           }
           // 🔧 启动快照定时器
           startSnapshotTimer()
+          // 🔧 启动分差检测定时器
+          startScoreGapChecker()
         }
       }, countdown * 1000)
     })
@@ -332,6 +391,8 @@ export function useMultiplayer() {
 
       // 🔧 停止快照定时器
       stopSnapshotTimer()
+      // 🔧 停止分差检测定时器
+      stopScoreGapChecker()
 
       const isWinner = data.winnerId === wsClient.value.playerId
       gameResult.value = isWinner ? 'win' : 'lose'
@@ -456,6 +517,8 @@ export function useMultiplayer() {
 
     // 🔧 停止快照定时器
     stopSnapshotTimer()
+    // 🔧 停止分差检测定时器
+    stopScoreGapChecker()
 
     if (wsClient.value) {
       wsClient.value.disconnect()
@@ -510,6 +573,8 @@ export function useMultiplayer() {
 
     // 🔧 停止快照定时器
     stopSnapshotTimer()
+    // 🔧 停止分差检测定时器
+    stopScoreGapChecker()
 
     wsClient.value.leaveRoom()
     currentRoom.value = null
@@ -638,68 +703,6 @@ export function useMultiplayer() {
       }
     }
 
-    // NEW: 定时发送棋盘快照（从配置读取更新间隔）
-    const SNAPSHOT_THROTTLE = MULTIPLAYER_CONFIG.BOARD_SNAPSHOT_THROTTLE  // 从配置读取（1000ms）
-    let snapshotIntervalId = null
-
-    const sendBoardSnapshot = () => {
-      // 只在游戏进行中且连接有效时发送
-      if (!wsClient.value || !isConnected.value || !currentRoom.value || engine.state !== 'PLAYING') {
-        return
-      }
-
-      // 提取棋盘快照数据
-      const snapshot = {
-        matrix: engine.arena.exportMatrix(),  // 深拷贝棋盘数据
-        currentPiece: engine.currentPiece ? {
-          shape: engine.currentPiece.shape,
-          x: engine.currentPiece.x,
-          y: engine.currentPiece.y,
-          type: engine.currentPiece.type
-        } : null,
-        ghostY: engine.ghostY,
-        holdPiece: engine.holdPiece ? {
-          shape: engine.holdPiece.shape,
-          type: engine.holdPiece.type
-        } : null,
-        score: engine.scoring.score,
-        lines: engine.scoring.lines,
-        level: engine.scoring.level,
-        combo: engine.scoring.combo,
-        // 🔧 垃圾行槽位数据
-        incomingGarbage: engine.garbageSystem.getPendingAmount() || 0,
-        outgoingGarbage: engine.garbageSystem.outgoingQueue.reduce((sum, a) => sum + a.amount, 0) || 0,
-        // 🔧 添加详细的垃圾行队列状态（用于对手小窗显示）
-        incomingQueue: engine.garbageSystem.incomingQueue.map(g => ({
-          amount: g.amount,
-          status: g.status
-        })),
-        outgoingQueue: engine.garbageSystem.outgoingQueue.map(g => ({
-          amount: g.amount
-        }))
-      }
-
-      wsClient.value.sendBoardSnapshot(snapshot)
-    }
-
-    // 🔧 修复：使用定时器按配置间隔自动发送快照
-    // 在游戏开始回调中启动定时器
-    const startSnapshotTimer = () => {
-      if (snapshotIntervalId) {
-        clearInterval(snapshotIntervalId)
-      }
-      snapshotIntervalId = setInterval(sendBoardSnapshot, SNAPSHOT_THROTTLE)
-      console.log(`[Multiplayer] Snapshot timer started: ${SNAPSHOT_THROTTLE}ms interval`)
-    }
-
-    const stopSnapshotTimer = () => {
-      if (snapshotIntervalId) {
-        clearInterval(snapshotIntervalId)
-        snapshotIntervalId = null
-        console.log('[Multiplayer] Snapshot timer stopped')
-      }
-    }
-
     // 监听游戏结束
     const originalGameOver = engine.gameOver.bind(engine)
     engine.gameOver = () => {
@@ -819,6 +822,8 @@ export function useMultiplayer() {
 
     // 停止快照定时器
     stopSnapshotTimer()
+    // 停止分差检测定时器
+    stopScoreGapChecker()
 
     // 清理恢复倒计时
     if (resumeTimeoutRef.value) {
@@ -859,6 +864,8 @@ export function useMultiplayer() {
 
     // 🔧 停止快照定时器
     stopSnapshotTimer()
+    // 🔧 停止分差检测定时器
+    stopScoreGapChecker()
     disconnect()
     unbindGameEngine()
   })
