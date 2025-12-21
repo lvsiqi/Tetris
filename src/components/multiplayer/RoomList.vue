@@ -21,6 +21,10 @@
         <div class="room-info">
           <span class="player-count">{{ room.playerCount }}/{{ room.maxPlayers }}</span>
           <span class="room-status" :class="room.status">{{ getRoomStatusText(room.status) }}</span>
+          <span v-if="room.maxScoreGap > 0" class="score-gap-tag">
+            分差{{ room.maxScoreGap }}
+          </span>
+          <span v-else class="score-gap-tag disabled">无分差限制</span>
         </div>
       </div>
     </div>
@@ -165,5 +169,20 @@ const getRoomStatusText = (status) => {
 .room-status.full {
   background: rgba(239, 68, 68, 0.2);
   color: #ef4444;
+}
+
+/* 分差阈值标签 */
+.score-gap-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: rgba(255, 165, 0, 0.2);
+  color: #ffa500;
+  white-space: nowrap;
+}
+
+.score-gap-tag.disabled {
+  background: rgba(128, 128, 128, 0.15);
+  color: #888;
 }
 </style>

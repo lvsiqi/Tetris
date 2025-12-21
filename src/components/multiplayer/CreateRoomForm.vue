@@ -24,6 +24,25 @@
       </div>
     </div>
 
+    <!-- 分差阈值设置 -->
+    <div class="form-group">
+      <label>分差判负：</label>
+      <div class="score-gap-input">
+        <input
+          v-model.number="localMaxScoreGap"
+          type="number"
+          placeholder="10000"
+          min="0"
+          max="100000"
+          step="1000"
+        />
+        <span class="input-suffix">分</span>
+      </div>
+      <div class="preset-description">
+        {{ scoreGapDescription }}
+      </div>
+    </div>
+
     <button class="primary-btn" @click="handleCreate" :disabled="!canCreate">
       创建房间
     </button>
@@ -33,12 +52,14 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { getPresetList, getPresetById } from '../../game/config/garbageConfig'
+import { MULTIPLAYER_CONFIG } from '../../game/config/gameConfig'
 
 const emit = defineEmits(['create'])
 
 // 表单数据
 const localRoomName = ref('')
 const localPreset = ref('standard')
+const localMaxScoreGap = ref(MULTIPLAYER_CONFIG.MAX_SCORE_GAP) // 默认使用全局配置
 
 // 预设配置列表
 const presetOptions = getPresetList()
@@ -46,6 +67,14 @@ const presetOptions = getPresetList()
 // 当前选中的预设信息
 const selectedPresetInfo = computed(() => {
   return getPresetById(localPreset.value)
+})
+
+// 分差阈值说明
+const scoreGapDescription = computed(() => {
+  if (!localMaxScoreGap.value || localMaxScoreGap.value <= 0) {
+    return '设为 0 表示禁用分差判负功能'
+  }
+  return `分差超过 ${localMaxScoreGap.value} 分时，落后方自动判负`
 })
 
 // 是否可以创建房间
@@ -59,11 +88,13 @@ const handleCreate = () => {
 
   emit('create', {
     roomName: localRoomName.value.trim(),
-    preset: localPreset.value
+    preset: localPreset.value,
+    maxScoreGap: localMaxScoreGap.value || 0  // 传递分差阈值
   })
 
   // 创建后清空表单
   localRoomName.value = ''
+  localMaxScoreGap.value = MULTIPLAYER_CONFIG.MAX_SCORE_GAP // 重置为默认值
 }
 </script>
 
@@ -141,5 +172,35 @@ const handleCreate = () => {
 .primary-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* 分差输入框样式 */
+.score-gap-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.score-gap-input input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.score-gap-input input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.input-suffix {
+  font-size: 14px;
+  color: #9ca3af;
+  white-space: nowrap;
 }
 </style>

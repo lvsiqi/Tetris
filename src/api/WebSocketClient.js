@@ -359,11 +359,12 @@ export class WebSocketClient {
     /**
      * 创建房间
      */
-    createRoom(roomName, playerName, preset = 'standard') {
+    createRoom(roomName, playerName, preset = 'standard', maxScoreGap = 0) {
         this.send('create_room', {
             roomName: roomName,
             playerName: playerName,
-            preset: preset  // 新增：难度预设
+            preset: preset,  // 难度预设
+            maxScoreGap: maxScoreGap  // 新增：分差阈值
         })
     }
 

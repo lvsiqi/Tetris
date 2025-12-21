@@ -141,26 +141,29 @@ public class TetrisGameHandler extends TextWebSocketHandler {
      */
     private void handleCreateRoom(WebSocketSession session, JsonNode data) throws IOException {
         String roomName = data.get("roomName").asText();
+        // 获取分差阈值（可选参数，默认为0表示禁用）
+        Integer maxScoreGap = data.has("maxScoreGap") ? data.get("maxScoreGap").asInt() : 0;
 
         Player player = playerManager.getPlayerBySession(session);
         if (player == null) return;
 
-        // 创建房间
-        Room room = roomManager.createRoom(roomName, player.getPlayerId(), player.getPlayerName());
+        // 创建房间（带分差阈值）
+        Room room = roomManager.createRoom(roomName, player.getPlayerId(), player.getPlayerName(), maxScoreGap);
 
         // 添加玩家到房间
         room.addPlayer(player);
         player.setReady(true); // 房主默认准备
 
-        logger.info("玩家 {} 创建房间: {}", player.getPlayerName(), roomName);
+        logger.info("玩家 {} 创建房间: {}, 分差阈值: {}", player.getPlayerName(), roomName, maxScoreGap);
 
-        // 响应
+        // 响应（包含分差阈值）
         sendMessage(session, "room_created", ImmutableMap.of(
                 "roomId", room.getRoomId(),
                 "roomName", room.getRoomName(),
                 "playerId", player.getPlayerId(),
                 "playerName", player.getPlayerName(),
-                "createdAt", room.getCreatedAt()
+                "createdAt", room.getCreatedAt(),
+                "maxScoreGap", room.getMaxScoreGap()
         ));
 
         broadcastRoomListUpdate();
@@ -195,16 +198,18 @@ public class TetrisGameHandler extends TextWebSocketHandler {
 
         logger.info("玩家 {} 加入房间: {}", player.getPlayerName(), roomId);
 
-        // 响应给加入者
-        sendMessage(session, "room_joined", ImmutableMap.of(
-                "roomId", room.getRoomId(),
-                "roomName", room.getRoomName(),
-                "playerId", player.getPlayerId(),
-                "playerName", player.getPlayerName(),
-                "opponentId", opponent != null ? opponent.getPlayerId() : "",
-                "opponentName", opponent != null ? opponent.getPlayerName() : "",
-                "opponentReady", opponent != null && opponent.isReady()
-        ));
+        // 响应给加入者（包含分差阈值）
+        Map<String, Object> responseData = new HashMap<>();
+        responseData.put("roomId", room.getRoomId());
+        responseData.put("roomName", room.getRoomName());
+        responseData.put("playerId", player.getPlayerId());
+        responseData.put("playerName", player.getPlayerName());
+        responseData.put("opponentId", opponent != null ? opponent.getPlayerId() : "");
+        responseData.put("opponentName", opponent != null ? opponent.getPlayerName() : "");
+        responseData.put("opponentReady", opponent != null && opponent.isReady());
+        responseData.put("maxScoreGap", room.getMaxScoreGap());  // 返回房间的分差阈值
+
+        sendMessage(session, "room_joined", responseData);
 
         // 广播给房间内其他玩家
         broadcastToRoom(room, "player_joined", ImmutableMap.of(
@@ -273,14 +278,15 @@ public class TetrisGameHandler extends TextWebSocketHandler {
         List<Map<String, Object>> roomList = new ArrayList<>();
 
         for (Room room : rooms) {
-            roomList.add(ImmutableMap.of(
-                    "roomId", room.getRoomId(),
-                    "roomName", room.getRoomName(),
-                    "playerCount", room.getPlayerCount(),
-                    "maxPlayers", room.getMaxPlayers(),
-                    "status", room.getStatus().name().toLowerCase(),
-                    "createdAt", room.getCreatedAt()
-            ));
+            Map<String, Object> roomData = new HashMap<>();
+            roomData.put("roomId", room.getRoomId());
+            roomData.put("roomName", room.getRoomName());
+            roomData.put("playerCount", room.getPlayerCount());
+            roomData.put("maxPlayers", room.getMaxPlayers());
+            roomData.put("status", room.getStatus().name().toLowerCase());
+            roomData.put("createdAt", room.getCreatedAt());
+            roomData.put("maxScoreGap", room.getMaxScoreGap());  // 新增：分差阈值
+            roomList.add(roomData);
         }
 
         sendMessage(session, "room_list", ImmutableMap.of("rooms", roomList));
@@ -803,14 +809,15 @@ public class TetrisGameHandler extends TextWebSocketHandler {
             List<Map<String, Object>> roomList = new ArrayList<>();
 
             for (Room room : rooms) {
-                roomList.add(ImmutableMap.of(
-                        "roomId", room.getRoomId(),
-                        "roomName", room.getRoomName(),
-                        "playerCount", room.getPlayerCount(),
-                        "maxPlayers", room.getMaxPlayers(),
-                        "status", room.getStatus().name().toLowerCase(),
-                        "createdAt", room.getCreatedAt()
-                ));
+                Map<String, Object> roomData = new HashMap<>();
+                roomData.put("roomId", room.getRoomId());
+                roomData.put("roomName", room.getRoomName());
+                roomData.put("playerCount", room.getPlayerCount());
+                roomData.put("maxPlayers", room.getMaxPlayers());
+                roomData.put("status", room.getStatus().name().toLowerCase());
+                roomData.put("createdAt", room.getCreatedAt());
+                roomData.put("maxScoreGap", room.getMaxScoreGap());  // 新增：分差阈值
+                roomList.add(roomData);
             }
 
             Map<String, Object> data = ImmutableMap.of("rooms", roomList);

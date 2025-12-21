@@ -18,12 +18,14 @@ public class Room {
     private Long createdAt;          // 创建时间戳
     private Long startedAt;          // 游戏开始时间戳
     private Integer maxPlayers;      // 最大玩家数
+    private Integer maxScoreGap;     // 分差判负阈值（0表示禁用）
 
     public Room() {
         this.players = new CopyOnWriteArrayList<>();
         this.status = RoomStatus.WAITING;
         this.createdAt = System.currentTimeMillis();
         this.maxPlayers = 2; // 默认2人房间
+        this.maxScoreGap = 0; // 默认禁用分差判负
     }
 
     public Room(String roomId, String roomName, String ownerId) {
@@ -31,6 +33,11 @@ public class Room {
         this.roomId = roomId;
         this.roomName = roomName;
         this.ownerId = ownerId;
+    }
+
+    public Room(String roomId, String roomName, String ownerId, Integer maxScoreGap) {
+        this(roomId, roomName, ownerId);
+        this.maxScoreGap = maxScoreGap != null ? maxScoreGap : 0;
     }
 
     /**

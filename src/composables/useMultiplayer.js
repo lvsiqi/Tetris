@@ -106,16 +106,20 @@ export function useMultiplayer() {
 
   // ==================== 分差自动判负 ====================
   let scoreGapCheckIntervalId = null
-  const MAX_SCORE_GAP = MULTIPLAYER_CONFIG.MAX_SCORE_GAP
+  // 房间级别的分差阈值（优先使用房间配置，否则使用全局配置）
+  const roomMaxScoreGap = ref(MULTIPLAYER_CONFIG.MAX_SCORE_GAP)
   const SCORE_GAP_CHECK_INTERVAL = MULTIPLAYER_CONFIG.SCORE_GAP_CHECK_INTERVAL
 
   /**
    * 启动分差检测定时器
    */
   const startScoreGapChecker = () => {
+    // 使用房间级别的阈值
+    const maxGap = roomMaxScoreGap.value
+
     // 如果禁用了分差判负功能，不启动
-    if (!MAX_SCORE_GAP || MAX_SCORE_GAP <= 0) {
-      console.log('[Multiplayer] Score gap check disabled (MAX_SCORE_GAP = 0)')
+    if (!maxGap || maxGap <= 0) {
+      console.log('[Multiplayer] Score gap check disabled (maxScoreGap = 0)')
       return
     }
 
@@ -132,7 +136,7 @@ export function useMultiplayer() {
       const scoreGap = myScore - opponentScore
 
       // 如果我方分数落后超过阈值，自动认输
-      if (scoreGap < -MAX_SCORE_GAP) {
+      if (scoreGap < -maxGap) {
         console.log(`[Multiplayer] Score gap exceeded! My: ${myScore}, Opponent: ${opponentScore}, Gap: ${scoreGap}`)
         console.log('[Multiplayer] Auto surrendering due to score gap...')
 
@@ -146,7 +150,7 @@ export function useMultiplayer() {
       }
     }, SCORE_GAP_CHECK_INTERVAL)
 
-    console.log(`[Multiplayer] Score gap checker started: MAX_GAP=${MAX_SCORE_GAP}, INTERVAL=${SCORE_GAP_CHECK_INTERVAL}ms`)
+    console.log(`[Multiplayer] Score gap checker started: MAX_GAP=${maxGap}, INTERVAL=${SCORE_GAP_CHECK_INTERVAL}ms`)
   }
 
   /**
@@ -262,12 +266,17 @@ export function useMultiplayer() {
     wsClient.value.on('RoomCreated', (data) => {
       console.log('[Multiplayer] Room created:', data)
       gameResult.value = null // 重置结果
+      // 使用服务端返回的分差阈值（确保与服务端同步）
+      if (data.maxScoreGap !== undefined) {
+        roomMaxScoreGap.value = data.maxScoreGap
+      }
       currentRoom.value = {
         roomId: data.roomId,
         roomName: data.roomName,
         playerName: data.playerName,
         isOwner: true,
-        opponentName: null
+        opponentName: null,
+        maxScoreGap: roomMaxScoreGap.value  // 存储房间分差阈值
       }
     })
 
@@ -280,7 +289,12 @@ export function useMultiplayer() {
         roomName: data.roomName || '房间',
         playerName: data.playerName,
         isOwner: false,
-        opponentName: data.opponentName || null
+        opponentName: data.opponentName || null,
+        maxScoreGap: data.maxScoreGap || 0  // 存储房间分差阈值
+      }
+      // 使用房间配置的分差阈值（如果服务器返回了的话）
+      if (data.maxScoreGap !== undefined) {
+        roomMaxScoreGap.value = data.maxScoreGap
       }
       if (data.opponentReady !== undefined) {
         opponentReady.value = data.opponentReady
@@ -533,7 +547,7 @@ export function useMultiplayer() {
   /**
    * 创建房间
    */
-  const createRoom = ({ roomName, playerName, preset = 'standard' }) => {
+  const createRoom = ({ roomName, playerName, preset = 'standard', maxScoreGap = 0 }) => {
     if (!wsClient.value || !isConnected.value) {
       errorMessage.value = '未连接到服务器'
       return
@@ -541,8 +555,10 @@ export function useMultiplayer() {
 
     // 保存房间难度预设
     roomPreset.value = preset
+    // 保存房间分差阈值
+    roomMaxScoreGap.value = maxScoreGap
 
-    wsClient.value.createRoom(roomName, playerName, preset)
+    wsClient.value.createRoom(roomName, playerName, preset, maxScoreGap)
   }
 
   /**
@@ -585,6 +601,8 @@ export function useMultiplayer() {
     isGamePlaying.value = false
     gameResult.value = null
     errorMessage.value = ''
+    // 重置分差阈值为默认值
+    roomMaxScoreGap.value = MULTIPLAYER_CONFIG.MAX_SCORE_GAP
 
     // 🔑 优化：使用提取的重置函数
     resetGameEngine(gameEngine.value)

@@ -130,11 +130,12 @@ const handleConnect = (url) => {
 }
 
 // 创建房间
-const handleCreateRoom = ({ roomName, preset }) => {
+const handleCreateRoom = ({ roomName, preset, maxScoreGap }) => {
   emit('create-room', {
     roomName,
     playerName: props.playerName,
-    preset
+    preset,
+    maxScoreGap
   })
 }
 
