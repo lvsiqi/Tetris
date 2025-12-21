@@ -44,6 +44,7 @@ export class WebSocketClient {
             onPlayerReady: null,        // NEW: 玩家准备状态
             onPlayerJoined: null,       // 玩家加入房间
             onPlayerLeft: null,         // 玩家离开房间
+            onOwnerChanged: null,       // 房主变更
             onGameStart: null,          // 游戏开始
             onGameEnd: null,            // 游戏结束
             onGamePause: null,          // 游戏暂停/恢复
@@ -252,6 +253,10 @@ export class WebSocketClient {
                 case 'player_left':
                     this.opponentId = null
                     this.callbacks.onPlayerLeft?.(data)
+                    break
+
+                case 'owner_changed':
+                    this.callbacks.onOwnerChanged?.(data)
                     break
 
                 case 'player_ready':

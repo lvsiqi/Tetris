@@ -697,11 +697,36 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                             "reason", "disconnected"
                     ), null);
 
-                    // 删除空房间
-                    if (room.isEmpty()) {
-                        logger.info("房间 {} 因断开连接而变空，删除房间", room.getRoomName());
+                    // 房主断开处理
+                    if (player.getPlayerId().equals(room.getOwnerId())) {
+                        if (room.isEmpty()) {
+                            // 房间空了，删除房间
+                            logger.info("房间 {} 因房主断开且无其他玩家而删除", room.getRoomName());
+                            roomManager.removeRoom(player.getRoomId());
+                        } else {
+                            // 房间还有其他玩家，转移房主
+                            Player newOwner = room.getPlayers().stream().findFirst().orElse(null);
+                            if (newOwner != null) {
+                                room.setOwnerId(newOwner.getPlayerId());
+                                room.setOwnerName(newOwner.getPlayerName());
+                                newOwner.setReady(true); // 新房主默认准备
+                                logger.info("房间 {} 房主转移给 {}", room.getRoomName(), newOwner.getPlayerName());
+
+                                // 通知新房主
+                                broadcastToRoom(room, "owner_changed", ImmutableMap.of(
+                                        "roomId", room.getRoomId(),
+                                        "newOwnerId", newOwner.getPlayerId(),
+                                        "newOwnerName", newOwner.getPlayerName()
+                                ), null);
+                            }
+                        }
+                    } else if (room.isEmpty()) {
+                        // 非房主离开但房间空了，删除房间
+                        logger.info("房间 {} 因变空而删除", room.getRoomName());
                         roomManager.removeRoom(player.getRoomId());
                     }
+
+                    broadcastRoomListUpdate();
                 }
             }
 

@@ -2,7 +2,7 @@
   <div class="room-list-section">
     <div class="list-header">
       <button class="refresh-btn" @click="$emit('refresh')">
-        <span>🔄</span> 刷新
+        刷新列表
       </button>
     </div>
 

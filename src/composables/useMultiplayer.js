@@ -257,78 +257,37 @@ export function useMultiplayer() {
       console.log('[Multiplayer] Player left:', data)
 
       if (currentRoom.value) {
-        const wasOwner = currentRoom.value.isOwner
+        // 对手离开了（不管我是不是房主）
+        currentRoom.value.opponentName = null
+        opponentReady.value = false
 
-        if (!wasOwner) {
-          // 如果我不是房主，且有人离开了，那一定是房主离开了（因为是2人房间）
-          // 房主离开后，服务器会删除房间
-          errorMessage.value = '房主已离开，房间已解散'
-          currentRoom.value = null
-          isGamePlaying.value = false // 游戏强制结束
-
-          // 🔧 停止快照定时器
+        // 如果游戏正在进行，对手离开我方胜利
+        if (isGamePlaying.value) {
+          isGamePlaying.value = false
           stopSnapshotTimer()
 
-          // 完全重置游戏引擎状态
-          if (gameEngine.value) {
-            // 停止动画循环
-            if (gameEngine.value.animationId) {
-              cancelAnimationFrame(gameEngine.value.animationId)
-              gameEngine.value.animationId = null
-            }
-
-            // 重置到初始状态
-            gameEngine.value.resetBoard()
-            gameEngine.value.state = 'READY'
-            gameEngine.value.currentPiece = null
-            gameEngine.value.nextPiece = null
-            gameEngine.value.garbageSystem.reset()
-
-            // 触发垃圾行状态更新回调，清空 UI 显示
-            if (gameEngine.value.callbacks.onGarbageUpdate) {
-              gameEngine.value.callbacks.onGarbageUpdate({
-                outgoingQueue: [],
-                incomingQueue: [],
-                combo: 0,
-                b2bLevel: 0,
-                b2bCharge: 0
-              })
-            }
-
-            // 触发渲染更新
-            if (gameEngine.value.renderer) {
-              gameEngine.value.renderer.render(gameEngine.value, gameEngine.value.particleSystem)
-              gameEngine.value.renderer.drawNextPiece(null)
-              gameEngine.value.renderer.drawHoldPiece(null)
-            }
-          }
-
-          // 清空游戏结果，避免单机模式游戏结束时显示联机结果
-          gameResult.value = null
-
-          console.log('[Multiplayer] Host left, room dissolved, game reset')
-        } else {
-          // 我是房主，对手离开了
-          currentRoom.value.opponentName = null
-          isGamePlaying.value = false // 游戏强制结束
-
-          // 🔧 停止快照定时器
-          stopSnapshotTimer()
-
-          // 对手离开，我方胜利
           if (gameEngine.value && gameEngine.value.state === 'PLAYING') {
             gameResult.value = 'win'
-
-            // 触发游戏结束（标记为远程触发，避免发送 game_end）
             gameEngine.value._remoteGameOver = true
             gameEngine.value.gameOver()
             gameEngine.value._remoteGameOver = false
-          } else {
-            // 如果游戏尚未开始，只是重置状态
-            gameResult.value = null
-            // 🔑 优化：使用提取的重置函数
-            resetGameEngine(gameEngine.value)
           }
+        }
+      }
+    })
+
+    // 房主变更（房主断开连接时，房主权限转移给剩余玩家）
+    wsClient.value.on('OwnerChanged', (data) => {
+      console.log('[Multiplayer] Owner changed:', data)
+
+      if (currentRoom.value) {
+        const amINewOwner = data.newOwnerId === wsClient.value.playerId
+
+        if (amINewOwner) {
+          currentRoom.value.isOwner = true
+          isReady.value = true // 新房主默认准备
+          errorMessage.value = '你已成为新房主'
+          console.log('[Multiplayer] I am the new owner')
         }
       }
     })

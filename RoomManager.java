@@ -22,6 +22,7 @@ public class RoomManager {
     public Room createRoom(String roomName, String ownerId, String ownerName) {
         String roomId = UUID.randomUUID().toString();
         Room room = new Room(roomId, roomName, ownerId);
+        room.setOwnerName(ownerName);  // 设置房主名称
         rooms.put(roomId, room);
         return room;
     }
