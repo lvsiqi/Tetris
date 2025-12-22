@@ -575,6 +575,11 @@ export class TetrisEngine {
         this.sound.drop()
         const { rowCount } = this.arenaSweep(spinLabel, hasExploded)
 
+        // 🔧 FIX: 在 arenaSweep() 之后清除 currentPiece
+        // 必须在 arenaSweep() 之后（因为需要用到 currentPiece 信息）
+        // 但要在 flushGarbage() 之前（避免渲染已合并的方块，防止方块悬空）
+        this.currentPiece = null
+
         // 在生成新方块前，插入待接收的垃圾行
         // 规则：只有在没有消行的情况下才插入垃圾行（延迟插入机制）
         if (rowCount === 0) {
@@ -1019,17 +1024,12 @@ export class TetrisEngine {
         const garbageLines = this.garbageSystem.getActiveGarbage(true)
 
         if (garbageLines.length > 0) {
-            const lineCount = garbageLines.length
             const success = this.arena.insertGarbage(garbageLines)
 
-            // 如果当前有正在操作的方块，且垃圾行插入成功（或部分成功导致溢出）
-            // 我们需要将当前方块也向上移动，否则它会被"埋"在垃圾行里
-            if (this.currentPiece) {
-                // 🔑 修复：添加边界检查，防止方块移到负数区域
-                this.currentPiece.y = Math.max(0, this.currentPiece.y - lineCount)
-                // 🔑 修复：同步更新幽灵方块位置，避免留下"灰色痕迹"
-                this.updateGhost()
-            }
+            // 🔧 FIX: 移除对 currentPiece 的修改
+            // 原因：此时 currentPiece 已经在 lockPiece() 中被清除为 null
+            // 垃圾行插入后，新方块会在 spawnNextPiece() 中生成，位置自动正确
+            // 之前的代码试图修改已合并的方块，导致渲染异常（方块悬空）
 
             if (!success) {
                 // 垃圾行插入失败，场地溢出
