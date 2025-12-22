@@ -27,7 +27,11 @@
       "Bash(wc -l src/components/MultiplayerLobby.vue src/components/multiplayer/*.vue)",
       "Bash(dir /s /b \"d:\\\\devlopData\\\\Tetris\\\\*.java\")",
       "Bash(findstr /i \"room\")",
-      "Bash(cat /Users/xmppbj/Desktop/Tetris/package.json)"
+      "Bash(cat /Users/xmppbj/Desktop/Tetris/package.json)",
+      "Bash(chmod +x /Users/xmppbj/Desktop/Tetris/deploy-interactive.sh)",
+      "Bash(ls -lh /Users/xmppbj/Desktop/Tetris/deploy-interactive.*)",
+      "Bash(cat ~/.ssh/id_ed25519.pub)",
+      "Bash(ssh-copy-id -i ~/.ssh/id_ed25519.pub root@39.106.156.91)"
     ]
   }
 }
