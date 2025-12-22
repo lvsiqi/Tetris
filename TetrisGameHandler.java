@@ -143,28 +143,32 @@ public class TetrisGameHandler extends TextWebSocketHandler {
         String roomName = data.get("roomName").asText();
         // 获取分差阈值（可选参数，默认为0表示禁用）
         Integer maxScoreGap = data.has("maxScoreGap") ? data.get("maxScoreGap").asInt() : 0;
+        // 获取游戏难度预设（可选参数，默认为standard）
+        String preset = data.has("preset") ? data.get("preset").asText() : "standard";
 
         Player player = playerManager.getPlayerBySession(session);
         if (player == null) return;
 
-        // 创建房间（带分差阈值）
-        Room room = roomManager.createRoom(roomName, player.getPlayerId(), player.getPlayerName(), maxScoreGap);
+        // 创建房间（带分差阈值和难度预设）
+        Room room = roomManager.createRoom(roomName, player.getPlayerId(), player.getPlayerName(), maxScoreGap, preset);
 
         // 添加玩家到房间
         room.addPlayer(player);
         player.setReady(true); // 房主默认准备
 
-        logger.info("玩家 {} 创建房间: {}, 分差阈值: {}", player.getPlayerName(), roomName, maxScoreGap);
+        logger.info("玩家 {} 创建房间: {}, 分差阈值: {}, 难度: {}", player.getPlayerName(), roomName, maxScoreGap, preset);
 
-        // 响应（包含分差阈值）
-        sendMessage(session, "room_created", ImmutableMap.of(
-                "roomId", room.getRoomId(),
-                "roomName", room.getRoomName(),
-                "playerId", player.getPlayerId(),
-                "playerName", player.getPlayerName(),
-                "createdAt", room.getCreatedAt(),
-                "maxScoreGap", room.getMaxScoreGap()
-        ));
+        // 响应（包含分差阈值和难度预设）
+        Map<String, Object> responseData = new HashMap<>();
+        responseData.put("roomId", room.getRoomId());
+        responseData.put("roomName", room.getRoomName());
+        responseData.put("playerId", player.getPlayerId());
+        responseData.put("playerName", player.getPlayerName());
+        responseData.put("createdAt", room.getCreatedAt());
+        responseData.put("maxScoreGap", room.getMaxScoreGap());
+        responseData.put("preset", room.getPreset());
+
+        sendMessage(session, "room_created", responseData);
 
         broadcastRoomListUpdate();
     }
@@ -208,6 +212,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
         responseData.put("opponentName", opponent != null ? opponent.getPlayerName() : "");
         responseData.put("opponentReady", opponent != null && opponent.isReady());
         responseData.put("maxScoreGap", room.getMaxScoreGap());  // 返回房间的分差阈值
+        responseData.put("preset", room.getPreset());  // 返回房间的难度预设
 
         sendMessage(session, "room_joined", responseData);
 
@@ -286,6 +291,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
             roomData.put("status", room.getStatus().name().toLowerCase());
             roomData.put("createdAt", room.getCreatedAt());
             roomData.put("maxScoreGap", room.getMaxScoreGap());  // 新增：分差阈值
+            roomData.put("preset", room.getPreset());  // 新增：难度预设
             roomList.add(roomData);
         }
 
@@ -817,6 +823,7 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                 roomData.put("status", room.getStatus().name().toLowerCase());
                 roomData.put("createdAt", room.getCreatedAt());
                 roomData.put("maxScoreGap", room.getMaxScoreGap());  // 新增：分差阈值
+                roomData.put("preset", room.getPreset());  // 新增：难度预设
                 roomList.add(roomData);
             }
 

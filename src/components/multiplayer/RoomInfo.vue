@@ -5,6 +5,19 @@
       <button class="leave-btn" @click="$emit('leave')">离开房间</button>
     </div>
 
+    <!-- 房间设置信息 -->
+    <div class="room-settings">
+      <span class="setting-item preset">
+        {{ presetIcon }} {{ presetName }}
+      </span>
+      <span v-if="room.maxScoreGap > 0" class="setting-item score-gap">
+        分差阈值: {{ room.maxScoreGap }}
+      </span>
+      <span v-else class="setting-item score-gap disabled">
+        无分差限制
+      </span>
+    </div>
+
     <div class="players">
       <!-- 房主槽位 -->
       <div class="player-slot">
@@ -62,6 +75,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { CONFIG_PRESETS } from '../../game/config/garbageConfig'
 
 const props = defineProps({
   room: {
@@ -83,6 +97,17 @@ const props = defineProps({
 })
 
 defineEmits(['leave', 'toggle-ready', 'surrender', 'start-game'])
+
+// 获取难度预设信息
+const presetName = computed(() => {
+  const preset = CONFIG_PRESETS[props.room.preset]
+  return preset ? preset.name : '标准模式'
+})
+
+const presetIcon = computed(() => {
+  const preset = CONFIG_PRESETS[props.room.preset]
+  return preset ? preset.icon : '⚖️'
+})
 
 // 房主玩家名称
 const hostPlayerName = computed(() => {
@@ -146,6 +171,38 @@ const statusMessage = computed(() => {
   font-size: 18px;
   color: #fff;
   margin: 0;
+}
+
+/* 房间设置信息 */
+.room-settings {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.setting-item {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.setting-item.preset {
+  background: rgba(102, 126, 234, 0.15);
+  color: #667eea;
+  border: 1px solid rgba(102, 126, 234, 0.3);
+}
+
+.setting-item.score-gap {
+  background: rgba(255, 165, 0, 0.15);
+  color: #ffa500;
+  border: 1px solid rgba(255, 165, 0, 0.3);
+}
+
+.setting-item.score-gap.disabled {
+  background: rgba(128, 128, 128, 0.1);
+  color: #888;
+  border: 1px solid rgba(128, 128, 128, 0.2);
 }
 
 .leave-btn {

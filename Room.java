@@ -19,6 +19,7 @@ public class Room {
     private Long startedAt;          // 游戏开始时间戳
     private Integer maxPlayers;      // 最大玩家数
     private Integer maxScoreGap;     // 分差判负阈值（0表示禁用）
+    private String preset;           // 游戏难度预设（standard/casual/competitive等）
 
     public Room() {
         this.players = new CopyOnWriteArrayList<>();
@@ -26,6 +27,7 @@ public class Room {
         this.createdAt = System.currentTimeMillis();
         this.maxPlayers = 2; // 默认2人房间
         this.maxScoreGap = 0; // 默认禁用分差判负
+        this.preset = "standard"; // 默认标准模式
     }
 
     public Room(String roomId, String roomName, String ownerId) {
@@ -38,6 +40,11 @@ public class Room {
     public Room(String roomId, String roomName, String ownerId, Integer maxScoreGap) {
         this(roomId, roomName, ownerId);
         this.maxScoreGap = maxScoreGap != null ? maxScoreGap : 0;
+    }
+
+    public Room(String roomId, String roomName, String ownerId, Integer maxScoreGap, String preset) {
+        this(roomId, roomName, ownerId, maxScoreGap);
+        this.preset = preset != null ? preset : "standard";
     }
 
     /**

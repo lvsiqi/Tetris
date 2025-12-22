@@ -270,13 +270,19 @@ export function useMultiplayer() {
       if (data.maxScoreGap !== undefined) {
         roomMaxScoreGap.value = data.maxScoreGap
       }
+      // 使用服务端返回的难度预设
+      if (data.preset) {
+        roomPreset.value = data.preset
+        console.log('[Multiplayer] Room preset set to:', data.preset)
+      }
       currentRoom.value = {
         roomId: data.roomId,
         roomName: data.roomName,
         playerName: data.playerName,
         isOwner: true,
         opponentName: null,
-        maxScoreGap: roomMaxScoreGap.value  // 存储房间分差阈值
+        maxScoreGap: roomMaxScoreGap.value,  // 存储房间分差阈值
+        preset: data.preset || 'standard'     // 存储房间难度预设
       }
     })
 
@@ -284,13 +290,19 @@ export function useMultiplayer() {
     wsClient.value.on('RoomJoined', (data) => {
       console.log('[Multiplayer] Room joined:', data)
       gameResult.value = null // 重置结果
+      // 使用服务端返回的难度预设
+      if (data.preset) {
+        roomPreset.value = data.preset
+        console.log('[Multiplayer] Room preset set to:', data.preset)
+      }
       currentRoom.value = {
         roomId: data.roomId,
         roomName: data.roomName || '房间',
         playerName: data.playerName,
         isOwner: false,
         opponentName: data.opponentName || null,
-        maxScoreGap: data.maxScoreGap || 0  // 存储房间分差阈值
+        maxScoreGap: data.maxScoreGap || 0,   // 存储房间分差阈值
+        preset: data.preset || 'standard'      // 存储房间难度预设
       }
       // 使用房间配置的分差阈值（如果服务器返回了的话）
       if (data.maxScoreGap !== undefined) {

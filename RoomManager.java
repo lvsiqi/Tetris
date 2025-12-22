@@ -27,8 +27,15 @@ public class RoomManager {
      * 创建房间（带分差阈值）
      */
     public Room createRoom(String roomName, String ownerId, String ownerName, Integer maxScoreGap) {
+        return createRoom(roomName, ownerId, ownerName, maxScoreGap, "standard");
+    }
+
+    /**
+     * 创建房间（带分差阈值和难度预设）
+     */
+    public Room createRoom(String roomName, String ownerId, String ownerName, Integer maxScoreGap, String preset) {
         String roomId = UUID.randomUUID().toString();
-        Room room = new Room(roomId, roomName, ownerId, maxScoreGap);
+        Room room = new Room(roomId, roomName, ownerId, maxScoreGap, preset);
         room.setOwnerName(ownerName);  // 设置房主名称
         rooms.put(roomId, room);
         return room;

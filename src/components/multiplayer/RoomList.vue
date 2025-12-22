@@ -20,6 +20,7 @@
         <div class="room-name">{{ room.roomName }}</div>
         <div class="room-info">
           <span class="player-count">{{ room.playerCount }}/{{ room.maxPlayers }}</span>
+          <span class="preset-tag">{{ getPresetIcon(room.preset) }} {{ getPresetName(room.preset) }}</span>
           <span class="room-status" :class="room.status">{{ getRoomStatusText(room.status) }}</span>
           <span v-if="room.maxScoreGap > 0" class="score-gap-tag">
             分差{{ room.maxScoreGap }}
@@ -32,6 +33,8 @@
 </template>
 
 <script setup>
+import { CONFIG_PRESETS } from '../../game/config/garbageConfig'
+
 defineProps({
   rooms: {
     type: Array,
@@ -48,6 +51,18 @@ const getRoomStatusText = (status) => {
     'full': '已满'
   }
   return statusMap[status] || '未知'
+}
+
+// 获取难度预设显示名称
+const getPresetName = (presetId) => {
+  const preset = CONFIG_PRESETS[presetId]
+  return preset ? preset.name : '标准模式'
+}
+
+// 获取难度预设图标
+const getPresetIcon = (presetId) => {
+  const preset = CONFIG_PRESETS[presetId]
+  return preset ? preset.icon : '⚖️'
 }
 </script>
 
@@ -148,6 +163,16 @@ const getRoomStatusText = (status) => {
 .player-count {
   color: #3b82f6;
   font-weight: 500;
+}
+
+/* 难度预设标签 */
+.preset-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: rgba(102, 126, 234, 0.2);
+  color: #667eea;
+  white-space: nowrap;
 }
 
 .room-status {

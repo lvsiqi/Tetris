@@ -1063,6 +1063,24 @@ export class TetrisEngine {
         this.triggerGarbageUpdate()
     }
 
+    /**
+     * 更新垃圾行系统配置（动态切换难度预设）
+     * @param {Object} options - 新的垃圾行配置选项
+     */
+    updateGarbageOptions(options) {
+        if (!options) return
+        // 创建新的垃圾行系统实例
+        const oldSystem = this.garbageSystem
+        this.garbageSystem = new GarbageSystem(options)
+        // 保持状态变化回调
+        this.garbageSystem.onStateChange = () => {
+            this.triggerGarbageUpdate()
+        }
+        // 触发UI更新
+        this.triggerGarbageUpdate()
+        console.log('[TetrisEngine] Garbage system options updated:', options)
+    }
+
     stop() {
         if (this.animationId) {
             cancelAnimationFrame(this.animationId)

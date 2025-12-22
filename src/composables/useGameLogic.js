@@ -371,10 +371,19 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
   function startGame() {
     if (engine.sound) engine.sound.init()
-    
+
+    // 联机模式：应用房间的难度预设配置
+    if (multiplayerInstance && multiplayerInstance.roomPreset) {
+      const preset = getPresetById(multiplayerInstance.roomPreset.value)
+      if (preset && preset.options) {
+        engine.updateGarbageOptions(preset.options)
+        console.log('[GameLogic] Applied room preset:', preset.name, preset.icon)
+      }
+    }
+
     // 1. 重置 Vue 状态 (包括主题名)
     gameState.resetGameState()
-    
+
     // 重置垃圾行系统
     if (engine.resetGarbageSystem) {
       engine.resetGarbageSystem()
