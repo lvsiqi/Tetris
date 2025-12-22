@@ -18,7 +18,7 @@ export default defineConfig({
         deadCodeInjection: true,
         deadCodeInjectionThreshold: 0.5,
         debugProtection: false,
-        disableConsoleOutput: true,
+        disableConsoleOutput: false, // 改为 false，允许开发时 console 输出
         identifierNamesGenerator: 'hexadecimal',
         log: false,
         renameGlobals: false,
