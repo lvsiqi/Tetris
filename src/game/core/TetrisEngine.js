@@ -130,7 +130,17 @@ export class TetrisEngine {
         }
     }
 
-    start() {
+    /**
+     * 启动游戏
+     * @param {Object} startOptions - 启动配置（可选）
+     * @param {Object} startOptions.garbageOptions - 垃圾行系统配置
+     */
+    start(startOptions = {}) {
+        // 应用垃圾行配置（如果提供）
+        if (startOptions.garbageOptions) {
+            this.updateGarbageOptions(startOptions.garbageOptions)
+        }
+
         if (this.animationId) cancelAnimationFrame(this.animationId)
         this.resetBoard()
         this.particleSystem.clear()
@@ -1070,7 +1080,6 @@ export class TetrisEngine {
     updateGarbageOptions(options) {
         if (!options) return
         // 创建新的垃圾行系统实例
-        const oldSystem = this.garbageSystem
         this.garbageSystem = new GarbageSystem(options)
         // 保持状态变化回调
         this.garbageSystem.onStateChange = () => {
@@ -1078,7 +1087,7 @@ export class TetrisEngine {
         }
         // 触发UI更新
         this.triggerGarbageUpdate()
-        console.log('[TetrisEngine] Garbage system options updated:', options)
+        console.log('[TetrisEngine] Garbage options updated')
     }
 
     stop() {

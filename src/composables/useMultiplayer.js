@@ -13,6 +13,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { WebSocketClient } from '../api/WebSocketClient'
 import { MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
+import { getPresetById } from '../game/config/garbageConfig'
 
 export function useMultiplayer() {
   // 🔑 优化：提取重复的引擎重置逻辑
@@ -398,7 +399,24 @@ export function useMultiplayer() {
 
       setTimeout(() => {
         if (gameEngine.value) {
-          gameEngine.value.start()
+          console.log('[Multiplayer] Game starting, roomPreset:', roomPreset.value)
+
+          // 🎮 准备垃圾行配置并启动游戏
+          const startOptions = {}
+          if (roomPreset.value) {
+            const preset = getPresetById(roomPreset.value)
+            console.log('[Multiplayer] Found preset:', preset)
+            if (preset && preset.options) {
+              startOptions.garbageOptions = preset.options
+              console.log('[Multiplayer] Starting game with preset:', preset.name, preset.icon)
+            }
+          } else {
+            console.log('[Multiplayer] No room preset, using default')
+          }
+
+          // 统一通过 start() 方法启动，配置会自动应用
+          gameEngine.value.start(startOptions)
+
           if (callbacks.onGamePauseSync) {
             callbacks.onGamePauseSync(false, 0) // 隐藏倒计时
           }

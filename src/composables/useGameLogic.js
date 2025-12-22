@@ -372,12 +372,15 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   function startGame() {
     if (engine.sound) engine.sound.init()
 
-    // 联机模式：应用房间的难度预设配置
+    // 准备启动配置
+    const startOptions = {}
+
+    // 联机模式：使用房间的难度预设配置
     if (multiplayerInstance && multiplayerInstance.roomPreset) {
       const preset = getPresetById(multiplayerInstance.roomPreset.value)
       if (preset && preset.options) {
-        engine.updateGarbageOptions(preset.options)
-        console.log('[GameLogic] Applied room preset:', preset.name, preset.icon)
+        startOptions.garbageOptions = preset.options
+        console.log('[GameLogic] Starting with room preset:', preset.name, preset.icon)
       }
     }
 
@@ -397,11 +400,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         engine.toggleAutoPlay(false)
         isAIEnabled.value = false
     }
-    
+
     // 2. 同步引擎主题
     engine.setTheme(gameState.currentThemeName.value)
-    
-    engine.start()
+
+    // 统一通过 start() 方法启动，配置会自动应用
+    engine.start(startOptions)
     document.activeElement.blur()
 
     // 确保输入循环运行
