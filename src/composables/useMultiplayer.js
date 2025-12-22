@@ -12,7 +12,7 @@
 
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { WebSocketClient } from '../api/WebSocketClient'
-import { MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
+import { MULTIPLAYER_CONFIG, THEME_THRESHOLDS } from '../game/config/gameConfig'
 import { getPresetById } from '../game/config/garbageConfig'
 
 export function useMultiplayer() {
@@ -414,8 +414,24 @@ export function useMultiplayer() {
             console.log('[Multiplayer] No room preset, using default')
           }
 
+          // 🔧 FIX: 在联机模式启动时，重置主题到0分对应的主题（与单机模式保持一致）
+          const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
+          gameEngine.value.setTheme(defaultTheme)
+          console.log('[Multiplayer] Reset theme to:', defaultTheme)
+
           // 统一通过 start() 方法启动，配置会自动应用
           gameEngine.value.start(startOptions)
+
+          // 🔧 FIX: 同步 UI 层的主题状态（通过触发 onScore 回调）
+          if (originalCallbacks.onScore) {
+            originalCallbacks.onScore({
+              score: 0,
+              lines: 0,
+              level: 1,
+              combo: 0,
+              theme: defaultTheme
+            })
+          }
 
           if (callbacks.onGamePauseSync) {
             callbacks.onGamePauseSync(false, 0) // 隐藏倒计时
