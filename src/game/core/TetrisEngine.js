@@ -136,8 +136,11 @@ export class TetrisEngine {
      * @param {Object} startOptions.garbageOptions - 垃圾行系统配置
      */
     start(startOptions = {}) {
+        console.log('[TetrisEngine] start() called with options:', startOptions)
+
         // 应用垃圾行配置（如果提供）
         if (startOptions.garbageOptions) {
+            console.log('[TetrisEngine] Applying garbage options...')
             this.updateGarbageOptions(startOptions.garbageOptions)
         }
 
