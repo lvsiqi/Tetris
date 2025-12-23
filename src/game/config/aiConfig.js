@@ -1,23 +1,50 @@
 /**
  * AI Configuration
  * Default weights for the Tetris AI heuristic evaluation
+ *
+ * 基于 El-Tetris / Dellacherie 算法，借鉴 Cold Clear / MisaMino 优化
+ * 注意：各权重经过协调，避免互相冲突
  */
 export const DEFAULT_AI_WEIGHTS = {
-    landingHeight: -4.5,
-    rowsEliminated: 3.4,
-    rowTransitions: -3.2,
-    columnTransitions: -9.3,
-    holes: -7.89,
-    wells: -3.39,
-    tSpin: 4.0,
-    tSpinMini: 1.0,
-    allSpin: 0.0,
-    //炸弹系统相关
-    bumpiness: -0.5, // 平整度敏感度
+    // ==================== 基础评估权重 ====================
+    landingHeight: -4.5,        // 落点高度惩罚（越低越好）
+    rowsEliminated: 3.4,        // 消行奖励
+    rowTransitions: -3.2,       // 行方向空实交替惩罚
+    columnTransitions: -9.3,    // 列方向空实交替惩罚（最重要）
+    holes: -7.89,               // 空洞基础惩罚（会被深度加权）
+    wells: -3.39,               // 井深惩罚（I 槽会被抵消）
+    bumpiness: -0.5,            // 表面平整度惩罚（排除 I 槽列）
+
+    // ==================== 高级评估（借鉴主流AI）====================
+    // 空洞深度分层惩罚：深层空洞更难修复
+    // 惩罚公式：holes × (1 + coveredLayers × multiplier)
+    holeDepthMultiplier: 0.3,   // 每多一层覆盖，额外惩罚 30%（降低以避免过度惩罚）
+
+    // I 槽管理：鼓励在边缘保留 Tetris 井
+    // 满足条件时：井惩罚会被抵消 + 额外奖励
+    iWellBonus: 2.5,            // I 槽净奖励（井惩罚已抵消后的额外奖励）
+    iWellColumn: 9,             // I 槽位置（0=最左，9=最右）
+
+    // 平均高度评估：比单看最高列更全面
+    avgHeightPenalty: -0.2,     // 平均高度惩罚（轻微）
+
+    // ==================== T-Spin / All-Spin ====================
+    tSpin: 4.0,                 // T-Spin 奖励
+    tSpinMini: 1.0,             // T-Spin Mini 奖励
+    allSpin: 0.0,               // All-Spin 奖励（默认关闭）
+
+    // ==================== 炸弹系统 ====================
     bombImprovementMultiplier: 2.0,  // 炸弹改善值的放大系数
-    sealedHoleMultiplier: 3.0,  // 炸开封闭空洞的奖励倍数
-    
-    // 生存模式配置
-    heightPenaltyThreshold: 16, // 触发强力惩罚的高度阈值
-    heightPenaltyMultiplier: 10 // 高度惩罚系数
+    sealedHoleMultiplier: 3.0,       // 炸开封闭空洞的奖励倍数
+
+    // ==================== 生存策略配置 ====================
+    // 阶段 1: 警戒高度（开始增加惩罚）
+    heightPenaltyThreshold: 12,      // 触发高度惩罚的阈值
+    heightPenaltyMultiplier: 12,     // 高度惩罚系数
+
+    // 阶段 2: 生存模式（主动切换策略）
+    survivalModeThreshold: 14,       // 触发生存模式的高度
+    survivalRowsBonus: 1.5,          // 生存模式下消行奖励倍数
+    survivalTSpinDiscount: 0.3,      // 生存模式下 T-Spin 奖励折扣
+    survivalBombDiscount: 0.5,       // 生存模式下炸弹奖励折扣
 }

@@ -331,23 +331,41 @@ export class TetrisAI {
             return -Infinity
         }
 
+        // 计算最高列高度（用于生存策略判断）
+        const maxHeight = this._getMaxHeight(simulation.grid)
+
+        // 检测是否进入生存模式（高危状态）
+        const survivalThreshold = this.weights.survivalModeThreshold ?? 14
+        const isSurvivalMode = maxHeight >= survivalThreshold
+
         // 方案B：智能炸弹评估
         // 如果这一步包含炸弹，评估炸前炸后的局面改善程度
         let bombImprovement = 0
         if (simulation.bombsExploded > 0) {
             bombImprovement = this._evaluateBombImprovement(grid, move, tempGrid)
+            // 生存模式下降低炸弹奖励（避免冒险策略）
+            if (isSurvivalMode) {
+                const bombDiscount = this.weights.survivalBombDiscount ?? 0.5
+                bombImprovement *= bombDiscount
+            }
         }
 
         let score = this.evaluateGrid(simulation.grid, simulation)
 
-        // 动态高度惩罚：当堆叠高度超过一定阈值（如12行）时，大幅增加高度惩罚
-        // 防止 AI 在高危状态下依然贪图 T-Spin 或连击而忽视生存
-        const maxHeight = this._getMaxHeight(simulation.grid)
+        // ==================== 生存策略 ====================
+        // 阶段 1: 高度惩罚（heightPenaltyThreshold 开始生效）
         if (maxHeight > this.weights.heightPenaltyThreshold) {
-            // 每一行超出都施加指数级惩罚
-            // 使用 threshold - 2 作为基准，保持原有的平滑过渡逻辑
-            const penaltyBase = Math.max(0, this.weights.heightPenaltyThreshold - 2)
-            score -= Math.pow(maxHeight - penaltyBase, 2) * this.weights.heightPenaltyMultiplier
+            // 指数级惩罚，高度越高惩罚越重
+            const excess = maxHeight - this.weights.heightPenaltyThreshold
+            score -= Math.pow(excess, 2) * this.weights.heightPenaltyMultiplier
+        }
+
+        // 阶段 2: 生存模式（survivalModeThreshold 开始生效）
+        // 主动切换策略：消行优先，降低花式奖励
+        if (isSurvivalMode && simulation.rowsEliminated > 0) {
+            // 生存模式下额外奖励消行
+            const rowsBonus = this.weights.survivalRowsBonus ?? 1.5
+            score += simulation.rowsEliminated * this.weights.rowsEliminated * (rowsBonus - 1)
         }
 
         // 用炸弹改善值替代原来的简单清除数量奖励
@@ -374,15 +392,26 @@ export class TetrisAI {
 
             const spinType = Rules.checkTSpin(grid, tempPiece, lastMoveWasRotate, lastMoveWasRotate180)
             if (spinType === 't-spin') {
-                score += this.weights.tSpin
+                // 生存模式下大幅降低 T-Spin 奖励
+                const tSpinBonus = isSurvivalMode
+                    ? this.weights.tSpin * (this.weights.survivalTSpinDiscount ?? 0.3)
+                    : this.weights.tSpin
+                score += tSpinBonus
             } else if (spinType === 't-spin-mini') {
-                score += this.weights.tSpinMini
+                const tSpinMiniBonus = isSurvivalMode
+                    ? this.weights.tSpinMini * (this.weights.survivalTSpinDiscount ?? 0.3)
+                    : this.weights.tSpinMini
+                score += tSpinMiniBonus
             }
         } else {
             // All-Spin / Immobile Bonus for other pieces
             if (this.weights.allSpin && this.weights.allSpin !== 0) {
                 if (this._checkImmobile(grid, move)) {
-                    score += this.weights.allSpin
+                    // 生存模式下也降低 All-Spin 奖励
+                    const allSpinBonus = isSurvivalMode
+                        ? this.weights.allSpin * (this.weights.survivalTSpinDiscount ?? 0.3)
+                        : this.weights.allSpin
+                    score += allSpinBonus
                 }
             }
         }
@@ -679,6 +708,7 @@ export class TetrisAI {
     /**
      * The Core Heuristic Evaluation Function
      * Optimized for single-pass traversal
+     * 借鉴 Cold Clear / MisaMino 的高级评估特性
      */
     evaluateGrid(grid, moveStats) {
         let landingHeight = moveStats ? moveStats.landingHeight : 0
@@ -687,6 +717,7 @@ export class TetrisAI {
         let rowTransitions = 0
         let colTransitions = 0
         let holes = 0
+        let weightedHoles = 0  // 新增：深度加权空洞
         let wells = 0
         let bumpiness = 0
 
@@ -695,28 +726,32 @@ export class TetrisAI {
         // Single pass column traversal for:
         // - Column Heights
         // - Column Transitions
-        // - Holes
+        // - Holes (with depth weighting)
         // - Wells
 
         for (let c = 0; c < COLS; c++) {
             let blockFound = false
             let wellDepth = 0
-
-            // Check walls for wells
-            // Note: This simple well check assumes adjacent columns are already processed or we access grid directly.
-            // Accessing grid directly is fine.
+            let coveredLayers = 0  // 当前位置上方的方块层数
 
             for (let r = 0; r < ROWS; r++) {
                 const cell = grid[r][c] !== 0 ? 1 : 0
 
-                // Column Heights & Holes
+                // Column Heights & Holes (with depth weighting)
                 if (cell === 1) {
                     if (!blockFound) {
                         colHeights[c] = ROWS - r
                         blockFound = true
                     }
+                    coveredLayers++  // 方块层数增加
                 } else if (blockFound) {
-                    holes++ // Empty cell below a block
+                    holes++
+                    // 深度加权：空洞上方覆盖层数越多，惩罚越重
+                    // 公式：基础惩罚 × (1 + 覆盖层数 × 系数)
+                    // 例如：覆盖2层，系数0.5 → 惩罚 = 1 × (1 + 2 × 0.5) = 2.0
+                    const depthMultiplier = this.weights.holeDepthMultiplier ?? 0.5
+                    weightedHoles += 1 + (coveredLayers * depthMultiplier)
+                    // 注意：遇到空洞后 coveredLayers 不重置，继续累加
                 }
 
                 // Column Transitions
@@ -741,10 +776,6 @@ export class TetrisAI {
             if (grid[ROWS-1][c] === 0) colTransitions++
         }
 
-        // Row Transitions & Bumpiness
-        // Row transitions still need row-wise access, but we can optimize or keep as is.
-        // Bumpiness needs colHeights which we just computed.
-
         // Row Transitions
         for (let r = 0; r < ROWS; r++) {
             let lastCell = 1 // Border is filled
@@ -756,23 +787,60 @@ export class TetrisAI {
             if (lastCell === 0) rowTransitions++ // Right border is filled
         }
 
-        // Bumpiness
+        // Bumpiness（排除 I 槽列，避免与 I 槽奖励冲突）
+        const iWellCol = this.weights.iWellColumn ?? (COLS - 1)
         for (let c = 0; c < COLS - 1; c++) {
+            // 跳过 I 槽列与相邻列的高度差计算
+            if (c === iWellCol || c + 1 === iWellCol) continue
             bumpiness += Math.abs(colHeights[c] - colHeights[c+1])
         }
 
-        // Calculate final score
+        // ==================== 高级评估（借鉴主流AI）====================
+
+        // 1. 平均高度惩罚
+        const totalHeight = colHeights.reduce((sum, h) => sum + h, 0)
+        const avgHeight = totalHeight / COLS
+
+        // 2. I 槽管理（边缘 Tetris 井奖励）
+        // 需要抵消 wells 惩罚，否则 I 槽奖励会被井惩罚完全抵消
+        let iWellBonus = 0
+        let iWellPenaltyOffset = 0  // 抵消 I 槽产生的井惩罚
+        const iWellHeight = colHeights[iWellCol]
+
+        // 检查 I 槽是否为有效的 Tetris 井
+        // 条件：该列是最低的，且与相邻列高度差在 3-6 格（适合 I 块）
+        const adjacentCol = iWellCol === 0 ? 1 : iWellCol - 1
+        const heightDiff = colHeights[adjacentCol] - iWellHeight
+
+        if (heightDiff >= 3 && heightDiff <= 6 && iWellHeight <= avgHeight) {
+            // 有效的 I 槽，给予奖励
+            iWellBonus = this.weights.iWellBonus ?? 3.0
+
+            // 计算 I 槽产生的井惩罚并抵消
+            // 井惩罚公式：1 + 2 + 3 + ... + depth = depth * (depth + 1) / 2
+            const wellPenalty = (heightDiff * (heightDiff + 1) / 2) * Math.abs(this.weights.wells)
+            iWellPenaltyOffset = wellPenalty  // 完全抵消 I 槽的井惩罚
+        }
+
+        // ==================== 计算最终分数 ====================
         let score = 0
         score += landingHeight * this.weights.landingHeight
         score += rowsEliminated * this.weights.rowsEliminated
         score += rowTransitions * this.weights.rowTransitions
         score += colTransitions * this.weights.columnTransitions
-        score += holes * this.weights.holes
+
+        // 使用深度加权空洞替代简单空洞计数
+        score += weightedHoles * this.weights.holes
+
         score += wells * this.weights.wells
+        score += iWellPenaltyOffset  // 抵消 I 槽的井惩罚（如果是有效 I 槽）
+
         score += bumpiness * this.weights.bumpiness
 
-        // 注意：炸弹奖励已在 evaluateMove() 的方案B中处理（对比炸前炸后）
-        // 这里不再简单累加 bombsExploded，避免重复计算
+        // 高级评估
+        const avgHeightPenalty = this.weights.avgHeightPenalty ?? -0.3
+        score += avgHeight * avgHeightPenalty
+        score += iWellBonus
 
         return score
     }
