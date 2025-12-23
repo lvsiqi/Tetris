@@ -1,5 +1,8 @@
-import { SCORING, MAX_SPEED_LEVEL, LEVEL_SPEEDS } from '../config/config'
+import { SCORING } from '../config/config'
 import { calculateCombo } from '../utils/ComboCalculator'
+
+// 分数倍率上限
+const MAX_SCORE_MULTIPLIER = 20
 
 export class ScoringSystem {
     constructor() {
@@ -28,7 +31,7 @@ export class ScoringSystem {
         const isPerfectClear = rowCount > 0 && !hasExploded && arena.isEmpty()
 
         // 限制分数倍率上限
-        const scoreMultiplier = Math.min(this.level, MAX_SPEED_LEVEL)
+        const scoreMultiplier = Math.min(this.level, MAX_SCORE_MULTIPLIER)
 
         // Base Score Calculation
         if (spinType === 't-spin') {
@@ -110,15 +113,6 @@ export class ScoringSystem {
     
     resetCombo() {
         this.combo = 0
-    }
-
-    getDropInterval() {
-        // 优化后的速度曲线 (单位: ms)
-        if (this.level <= 20) {
-            return LEVEL_SPEEDS[this.level - 1];
-        } else {
-            return LEVEL_SPEEDS[LEVEL_SPEEDS.length - 1];
-        }
     }
 
     getStats() {

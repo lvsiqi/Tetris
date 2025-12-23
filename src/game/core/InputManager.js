@@ -134,8 +134,18 @@ export class InputManager {
         // 处理软降
         const downState = this.mergeInputStates(downKey, mobileDown, gamepadDown)
         if (downState.pressed) {
+            // 设置引擎软降状态（用于现代重力系统）
+            if (!this.engine.isSoftDropping) {
+                this.engine.isSoftDropping = true
+            }
+            // 传统兼容：DAS 后仍然触发 drop
             if (performance.now() - downState.timer > DAS) {
                 this.engine.drop(true)
+            }
+        } else {
+            // 松开软降键时重置状态
+            if (this.engine.isSoftDropping) {
+                this.engine.isSoftDropping = false
             }
         }
 

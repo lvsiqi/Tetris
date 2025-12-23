@@ -3,13 +3,14 @@ import { ParticleSystem } from '../systems/ParticleSystem'
 import { TetrisRenderer } from '../systems/TetrisRenderer'
 import { HapticManager } from '../systems/HapticManager'
 import { GarbageSystem } from '../systems/GarbageSystem'
+import { GravitySystem } from '../systems/GravitySystem'
 import { SOLO_MODE_OPTIONS, MULTIPLAYER_MODE_OPTIONS } from '../config/garbageConfig'
 import {
     COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
 } from '../config/constants'
 import {
-    LOCK_DELAY_MS, DEFAULT_DROP_INTERVAL, FPS, MAX_LOCK_RESETS, MAX_SPEED_LEVEL,
-    BOMB_BAG_PROBABILITY, MAX_FRAME_TIME, SOFT_DROP_THRESHOLD, ARR,
+    LOCK_DELAY_MS, FPS, MAX_LOCK_RESETS,
+    BOMB_BAG_PROBABILITY, MAX_FRAME_TIME, ARR,
     MIN_AI_ACTION_DELAY, AI_THINK_DELAY_BASE, AI_THINK_DELAY_DECREASE
 } from '../config/config'
 import { getRenderColor } from '../utils/BlockBehavior'
@@ -35,6 +36,9 @@ export class TetrisEngine {
 
         this.arena = dependencies.arena || new Arena(COLS, ROWS)
         this.bombSystem = new BombSystem(this.arena, this.particleSystem, this.sound, this.renderer)
+
+        // 现代重力系统
+        this.gravitySystem = dependencies.gravitySystem || new GravitySystem()
 
         // Garbage System（支持自定义配置）
         // 优先级：自定义配置 > 模式配置 > 默认配置
@@ -82,11 +86,13 @@ export class TetrisEngine {
         // 队列预览相关
         this.previewQueue = [] // 预览队列（Piece 数组）
         this.queueDirty = true // 标记队列是否需要重绘
-        
+
         this.dropCounter = 0
-        this.dropInterval = DEFAULT_DROP_INTERVAL
         this.lockDelayCounter = 0
-        
+
+        // 软降状态跟踪
+        this.isSoftDropping = false
+
         this.lastTime = 0
         this.accumulator = 0
         this.timeStep = 1000 / FPS 
@@ -150,10 +156,12 @@ export class TetrisEngine {
         this.scoring.reset()
         this.resetGarbageSystem() // 确保垃圾行系统重置
 
-        // Fix: Use the speed from the scoring system (which uses LEVEL_SPEEDS)
-        // instead of the hardcoded DEFAULT_DROP_INTERVAL
-        this.dropInterval = this.scoring.getDropInterval()
         this.state = GAME_STATES.PLAYING
+
+        // 初始化重力系统
+        this.gravitySystem.reset(0)
+        this.gravitySystem.setLevel(1)
+        this.isSoftDropping = false
 
         this.holdPiece = null
         this.canHold = true
@@ -309,26 +317,25 @@ export class TetrisEngine {
             }
             // 2. 如果正在软降（动作队列执行完后的收尾）
             else if (this.isAISoftDropping) {
-                // AI 软降模式：复用手动软降逻辑
-                this.drop(true)
+                // AI 软降模式：使用现代重力系统的软降
+                this.updateGravity(dt, true)
 
-                // 软降阶段处理锁定逻辑，避免与重力重复
+                // 软降阶段处理锁定逻辑
                 if (this.isLanded()) {
                     this.lockDelayCounter += dt
                     if (this.lockDelayCounter > LOCK_DELAY_MS) {
-                        this.drop(false, true)
+                        this.lockPiece()
                     }
                 } else {
                     this.lockDelayCounter = 0
                 }
-                return // 🔑 关键：软降阶段禁用重力，避免重复下落
+                return // 软降阶段禁用自然重力，避免重复下落
             }
             // 3. 思考下一组动作
             else {
                 this.aiTimer += dt
 
                 // 动态调整 AI 思考延迟：等级越高，延迟越低
-                // Level 1: 100ms, Level 13+: 0ms (即时反应)
                 const dynamicDelay = Math.max(0, AI_THINK_DELAY_BASE - (currentLevel - 1) * AI_THINK_DELAY_DECREASE)
 
                 if (this.aiTimer >= dynamicDelay) {
@@ -347,28 +354,95 @@ export class TetrisEngine {
                 ...combinedAttack,
                 holeColumn: combinedAttack.holeColumn || Math.floor(Math.random() * COLS)
             })
-            
+
             // 触发垃圾行队列更新回调（UI 更新）
             this.triggerGarbageUpdate()
         })
 
-        // 自然重力（AI 和人类模式都执行，除了 AI 软降期间）
-        this.dropCounter += dt
-        while (this.dropCounter > this.dropInterval) {
-            this.dropCounter -= this.dropInterval
-            this.drop()
-            if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) break
-        }
+        // ===== 现代重力系统 =====
+        // 使用连续重力替代传统定时器
+        this.updateGravity(dt, this.isSoftDropping)
 
-        // 锁定逻辑
+        // 锁定延迟逻辑
         if (this.isLanded()) {
             this.lockDelayCounter += dt
             if (this.lockDelayCounter > LOCK_DELAY_MS) {
-                this.drop(false, true)
+                this.lockPiece()
             }
         } else {
             this.lockDelayCounter = 0
         }
+    }
+
+    /**
+     * 更新重力（现代重力系统核心方法）
+     * @param {number} dt - 时间增量（毫秒）
+     * @param {boolean} isSoftDrop - 是否软降
+     */
+    updateGravity(dt, isSoftDrop = false) {
+        if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) return
+
+        // 同步等级到重力系统
+        this.gravitySystem.setLevel(this.scoring.level)
+
+        // 设置软降状态
+        if (isSoftDrop) {
+            this.gravitySystem.startSoftDrop()
+        } else {
+            this.gravitySystem.stopSoftDrop()
+        }
+
+        // 同步当前 Y 坐标到重力系统
+        // 这确保了外部修改（如移动、旋转）后重力系统保持同步
+        if (Math.floor(this.gravitySystem.getFloatY()) !== this.currentPiece.y) {
+            this.gravitySystem.setY(this.currentPiece.floatY)
+        }
+
+        // 创建碰撞检测函数
+        const collisionCheck = (gridY) => {
+            return CollisionDetector.check(
+                this.board,
+                this.currentPiece.matrix,
+                this.currentPiece.x,
+                gridY
+            )
+        }
+
+        // 更新重力
+        const result = this.gravitySystem.update(dt, collisionCheck)
+
+        // 同步浮点 Y 坐标回 Piece
+        this.currentPiece.floatY = this.gravitySystem.getFloatY()
+
+        // 处理移动结果
+        if (result.moved) {
+            // 方块下移了
+            this.lastMoveWasRotate = false
+
+            // 检查是否到达新低点
+            if (this.currentPiece.checkNewLowest()) {
+                this.currentPiece.resetLockCount()
+                this.lockDelayCounter = 0
+            }
+
+            // 更新幽灵方块
+            this.updateGhost()
+        }
+
+        // 处理落地
+        if (result.landed) {
+            // 首次着地时播放音效
+            if (!this.wasLanded) {
+                this.sound.land()
+                if (this.haptics) this.haptics.medium()
+            }
+        } else if (result.moved && isSoftDrop) {
+            // 软降过程中播放移动音效
+            this.sound.move()
+        }
+
+        // 更新落地状态
+        this.wasLanded = result.landed
     }
 
     updateGhost() {
@@ -499,35 +573,53 @@ export class TetrisEngine {
         return true
     }
 
+    /**
+     * 软降/手动下落一格
+     * @param {boolean} isUserAction - 是否为用户触发
+     * @param {boolean} forceLock - 是否强制锁定
+     */
     drop(isUserAction = false, forceLock = false) {
         if (!this.currentPiece) return
 
-        this.currentPiece.y++
-        if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
-            this.currentPiece.y--
-            
+        // 创建碰撞检测函数
+        const collisionCheck = (gridY) => {
+            return CollisionDetector.check(
+                this.board,
+                this.currentPiece.matrix,
+                this.currentPiece.x,
+                gridY
+            )
+        }
+
+        // 使用重力系统的单格下落方法
+        const result = this.gravitySystem.dropOneRow(collisionCheck)
+
+        // 同步坐标
+        this.currentPiece.floatY = this.gravitySystem.getFloatY()
+
+        if (result.moved) {
+            // 成功下移
+            this.handleFalling(isUserAction)
+        } else if (result.landed) {
+            // 无法下移，已着地
             if (forceLock || this.lockDelayCounter > LOCK_DELAY_MS) {
                 this.lockPiece()
-            } 
-        } else {
-            this.handleFalling(isUserAction)
+            }
         }
     }
-    
+
     handleFalling(isUserAction) {
         if (isUserAction) {
             this.dropCounter = 0
         }
-        this.lastMoveWasRotate = false 
-        
-        if (this.currentPiece) {
-            if (this.currentPiece.y > (this.currentPiece.lowestY || 0)) {
-                this.currentPiece.lowestY = this.currentPiece.y
-                this.currentPiece.lockResetCount = 0
-                this.lockDelayCounter = 0 
-            }
+        this.lastMoveWasRotate = false
+
+        // 检查是否到达新低点（使用 Piece 的新方法）
+        if (this.currentPiece && this.currentPiece.checkNewLowest()) {
+            this.currentPiece.resetLockCount()
+            this.lockDelayCounter = 0
         }
-        
+
         const isLanded = CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y + 1)
 
         if (isUserAction) {
@@ -537,22 +629,22 @@ export class TetrisEngine {
                     this.sound.land()
                     if (this.haptics) this.haptics.medium()
                 }
-                this.dropCounter = 0 
+                this.dropCounter = 0
             } else {
                 // 软掉落时，播放移动音效
-                this.sound.move() 
+                this.sound.move()
             }
         } else if (isLanded) {
             // 自然下落触底
             if (!this.wasLanded) {
                 this.sound.land()
-                if (this.haptics) this.haptics.medium() 
-            }
-            if (this.dropInterval > SOFT_DROP_THRESHOLD) {
-                this.dropCounter = this.dropInterval - SOFT_DROP_THRESHOLD
+                if (this.haptics) this.haptics.medium()
             }
         }
-        
+
+        // 更新幽灵方块
+        this.updateGhost()
+
         // 更新落地状态记录
         this.wasLanded = isLanded
     }
@@ -604,15 +696,19 @@ export class TetrisEngine {
         // 通知 Vue 队列已更新
         this.callbacks.onQueueUpdate?.(this.previewQueue)
 
+        // 同步重力系统到新方块位置
+        this.gravitySystem.reset(this.currentPiece.y)
+
         this.updateGhost()
         this.canHold = true
         this.lastMoveWasRotate = false
         this.lockDelayCounter = 0
+        this.isSoftDropping = false // 重置软降状态
         this.isAISoftDropping = false // 重置 AI 软降状态
         this.aiActionQueue = [] // 清空 AI 动作队列，防止对新方块执行旧指令
         this.aiRequestId = 0 // 失效当前的 AI 请求
         this.isAIThinking = false // 重置思考状态
-        
+
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
             this.gameOver()
         }
@@ -699,11 +795,9 @@ export class TetrisEngine {
                 }
             } else if (rowCount > 0) {
                 this.sound.clear(rowCount)
-                if (this.haptics) this.haptics.medium() 
+                if (this.haptics) this.haptics.medium()
             }
-            
-            this.dropInterval = this.scoring.getDropInterval()
-            
+
             this.callbacks.onScore(result)
         } else {
              if (result.combo === 0) {
@@ -723,6 +817,7 @@ export class TetrisEngine {
         this.aiTimer = 0
         this.isAISoftDropping = false
         this.aiActionQueue = []
+        this.isSoftDropping = false
 
         if (this.holdPiece === null) {
             this.holdPiece = this.currentPiece.clone()
@@ -738,6 +833,9 @@ export class TetrisEngine {
             this.currentPiece.lockResetCount = 0
             this.currentPiece.lowestY = 0
 
+            // 同步重力系统
+            this.gravitySystem.reset(0)
+
             this.updateGhost()
             this.dropCounter = 0
             this.wasLanded = false // 重置落地状态
@@ -750,15 +848,37 @@ export class TetrisEngine {
     hardDrop() {
         if (!this.currentPiece) return
 
-        if (this.ghostY > this.currentPiece.y) {
-            this.particleSystem.createHardDropTrail(this.currentPiece, this.currentPiece.y, this.ghostY)
-            
-            this.currentPiece.y = this.ghostY
+        // 创建碰撞检测函数
+        const collisionCheck = (gridY) => {
+            return CollisionDetector.check(
+                this.board,
+                this.currentPiece.matrix,
+                this.currentPiece.x,
+                gridY
+            )
+        }
+
+        // 使用重力系统执行硬降
+        const result = this.gravitySystem.hardDrop(collisionCheck)
+
+        if (result.distance > 0) {
+            // 创建硬降轨迹特效
+            this.particleSystem.createHardDropTrail(
+                this.currentPiece,
+                result.startY,
+                result.endY
+            )
+
+            // 同步坐标
+            this.currentPiece.floatY = this.gravitySystem.getFloatY()
+
             this.lastMoveWasRotate = false
             this.lastMoveWasRotate180 = false
-            if (this.haptics) this.haptics.heavy() 
+            if (this.haptics) this.haptics.heavy()
         }
-        this.drop(false, true) 
+
+        // 立即锁定
+        this.lockPiece()
     }
 
     isLanded() {
@@ -768,7 +888,7 @@ export class TetrisEngine {
 
     move(dir) {
         if (!this.currentPiece) return
-        
+
         const wasLanded = this.isLanded()
         this.currentPiece.x += dir
         if (CollisionDetector.check(this.board, this.currentPiece.matrix, this.currentPiece.x, this.currentPiece.y)) {
@@ -777,14 +897,16 @@ export class TetrisEngine {
             this.sound.move()
             this.lastMoveWasRotate = false
             this.lastMoveWasRotate180 = false
-            this.updateGhost() 
-            
+            this.updateGhost()
+
+            // 同步重力系统（X 变化可能影响碰撞状态）
+            this.gravitySystem.setY(this.currentPiece.floatY)
+
             if (this.isLanded()) {
-                if (!wasLanded) this.sound.land() 
-                
-                if ((this.currentPiece.lockResetCount || 0) < MAX_LOCK_RESETS) {
-                    this.lockDelayCounter = 0 
-                    this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
+                if (!wasLanded) this.sound.land()
+
+                if (this.currentPiece.incrementLockReset(MAX_LOCK_RESETS)) {
+                    this.lockDelayCounter = 0
                 }
             }
             this.wasLanded = this.isLanded()
@@ -797,36 +919,39 @@ export class TetrisEngine {
         const wasLanded = this.isLanded()
         const p = this.currentPiece
         const newRotation = (p.rotation + dir + 4) % 4
-        
+
         const clone = p.clone()
         clone.rotation = newRotation
-        
+
         this.rotateMatrix(clone.matrix, dir)
-        
+
         const kicks = Rules.getKicks(p.type, p.rotation, newRotation)
 
         let kickIndex = 0
         for (const [dx, dy] of kicks) {
             clone.x = p.x + dx
             clone.y = p.y - dy // SRS Y-Up: Positive dy means UP, so we subtract from Y-Down coordinate
-            
+
             if (!CollisionDetector.check(this.board, clone.matrix, clone.x, clone.y)) {
                 this.currentPiece.matrix = clone.matrix
                 this.currentPiece.rotation = newRotation
                 this.currentPiece.x = clone.x
                 this.currentPiece.y = clone.y
-                this.currentPiece.lastKickIndex = kickIndex 
+                this.currentPiece.lastKickIndex = kickIndex
                 this.sound.rotate()
-                if (this.haptics) this.haptics.light() 
+                if (this.haptics) this.haptics.light()
                 this.lastMoveWasRotate = true
                 this.lastMoveWasRotate180 = (dir === 2)
-                this.updateGhost() 
-                if (this.isLanded()) {
-                    if (!wasLanded) this.sound.land() 
+                this.updateGhost()
 
-                    if ((this.currentPiece.lockResetCount || 0) < MAX_LOCK_RESETS) {
-                        this.lockDelayCounter = 0 
-                        this.currentPiece.lockResetCount = (this.currentPiece.lockResetCount || 0) + 1
+                // 同步重力系统（旋转可能改变 Y 坐标）
+                this.gravitySystem.setY(this.currentPiece.floatY)
+
+                if (this.isLanded()) {
+                    if (!wasLanded) this.sound.land()
+
+                    if (this.currentPiece.incrementLockReset(MAX_LOCK_RESETS)) {
+                        this.lockDelayCounter = 0
                     }
                 }
                 this.wasLanded = this.isLanded()

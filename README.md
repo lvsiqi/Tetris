@@ -79,6 +79,7 @@ vue-tetris-h5/
 | **TetrisRenderer** | Canvas 2D 渲染，支持分层渲染和主题切换 |
 | **ParticleSystem** | 粒子特效系统（对象池优化） |
 | **ScoringSystem** | 评分逻辑（T-Spin、B2B、**Combo**） - Combo 状态由该系统统一管理 |
+| **GravitySystem** | 现代重力物理系统（TETR.IO 风格连续重力、亚格坐标、软降加速） |
 | **GarbageSystem** | 垃圾行攻击系统（双槽位、坦克机制、B2B 充能） - 计算攻击时使用 ScoringSystem 的 Combo |
 | **BombSystem** | 炸弹爆炸逻辑与特效协调 |
 | **SoundManager** | 音效管理 |
@@ -169,9 +170,62 @@ vue-tetris-h5/
 - **Ghost Piece**：幽灵方块显示落点预览
 - **Hold**：暂存功能
 - **Lock Delay**：落地后锁定延迟 (350ms)，允许滑步操作
-- **Lock Reset**：最多 10 次锁定重置
+- **Lock Reset**：最多 15 次锁定重置（适应现代重力系统）
 
-## 5. 特殊机制
+## 5. 现代重力系统
+
+项目实现了 **TETR.IO 风格的现代重力系统**，提供流畅的下落体验和精确的物理控制。
+
+### 核心概念
+
+#### G 值 (Gravity Value)
+重力单位为「行/帧」（基于 60fps）：
+- `G = 1/60`：每帧下落 1/60 格，即 1 秒下落 1 格
+- `G = 1`：每帧下落 1 格（1G 模式，60 格/秒）
+- `G = 20`：每帧下落 20 格（20G 瞬落模式）
+
+#### 双坐标系统
+方块使用双 Y 坐标实现亚格精度：
+- `intY`：整数坐标，用于渲染和碰撞检测
+- `floatY`：浮点坐标，用于重力物理计算
+
+### 20 级重力曲线
+
+| 等级 | G 值 | 下落速度 |
+|------|------|----------|
+| Lv1-5 | 1/60 ~ 1/30 | 新手舒适区（0.5-1 秒/格） |
+| Lv6-10 | 1/24 ~ 1/7 | 进阶挑战区（0.1-0.4 秒/格） |
+| Lv11-15 | 1/6 ~ 1/2 | 高手反应区（10-30 格/秒） |
+| Lv16-20 | 1/1.5 ~ 20 | 大师极限区（接近瞬落） |
+
+### 软降机制
+
+软降速度计算公式：
+```
+effectiveGravity = max(baseGravity × SOFT_DROP_MULTIPLIER, SOFT_DROP_MIN_GRAVITY)
+```
+
+- `SOFT_DROP_MULTIPLIER = 20`：软降时重力放大 20 倍
+- `SOFT_DROP_MIN_GRAVITY = 1`：软降最小速度为 1G（60 格/秒）
+
+这确保了低等级软降也足够快，高等级时则保持原有的快速下落。
+
+### 帧归一化
+
+重力增量根据实际帧时间归一化，保证不同帧率下行为一致：
+```javascript
+gravityDelta = G × (dt / 16.67ms)
+```
+
+### 配置参数
+
+在 `src/game/config/config.js` 中可调整：
+```javascript
+SOFT_DROP_MULTIPLIER = 20    // 软降倍率
+SOFT_DROP_MIN_GRAVITY = 1    // 软降最小速度 (G 值)
+GRAVITY_CURVE = [...]        // 20 级重力曲线
+MAX_LOCK_RESETS = 15         // 锁定重置次数上限
+```
 
 ### 炸弹方块
 - **触发条件**：炸弹方块锁定时触发
@@ -274,11 +328,25 @@ const API_SECRET = ''
 ### 游戏参数配置
 在 `src/game/config/config.js` 和 `gameConfig.js` 中调整：
 ```javascript
+// 基础参数
 LOCK_DELAY_MS = 350       // 锁定延迟
 DAS = 130                 // 延迟自动移动
 ARR = 25                  // 自动重复速率
+MAX_LOCK_RESETS = 15      // 锁定重置次数上限
+
+// 重力系统
+SOFT_DROP_MULTIPLIER = 20     // 软降倍率
+SOFT_DROP_MIN_GRAVITY = 1     // 软降最小速度 (G 值)
+GRAVITY_CURVE = [...]         // 20 级重力曲线
+
+// AI 配置
+MIN_AI_ACTION_DELAY = 8           // AI 动作间隔下限 (ms)
+AI_THINK_DELAY_BASE = 100         // AI 思考延迟基础值 (ms)
+AI_THINK_DELAY_DECREASE = 8       // 每级减少的思考时间 (ms)
+
+// 其他
 BOMB_BAG_PROBABILITY = 0.15   // 每个 Bag 出现炸弹的概率
-GHOST_ALPHA = 0.35        // 幽灵方块透明度
+GHOST_ALPHA = 0.35            // 幽灵方块透明度
 DEFAULT_SERVER_URL = 'ws://...' // 默认 WebSocket 服务器地址
 BOARD_SNAPSHOT_THROTTLE = 1000  // 对手棋盘快照同步间隔（毫秒）
 ```

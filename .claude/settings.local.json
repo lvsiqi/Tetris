@@ -31,7 +31,10 @@
       "Bash(chmod +x /Users/xmppbj/Desktop/Tetris/deploy-interactive.sh)",
       "Bash(ls -lh /Users/xmppbj/Desktop/Tetris/deploy-interactive.*)",
       "Bash(cat ~/.ssh/id_ed25519.pub)",
-      "Bash(ssh-copy-id -i ~/.ssh/id_ed25519.pub root@39.106.156.91)"
+      "Bash(ssh-copy-id -i ~/.ssh/id_ed25519.pub root@39.106.156.91)",
+      "Bash(wc -l /Users/xmppbj/Desktop/Tetris/src/game/systems/*.js)",
+      "Bash(ls -lh /Users/xmppbj/Desktop/Tetris/src/components/*.vue)",
+      "Bash(pkill -f \"vite\")"
     ]
   }
 }

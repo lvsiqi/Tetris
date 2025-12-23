@@ -1,28 +1,63 @@
-export const LOCK_DELAY_MS = 350
-export const DEFAULT_DROP_INTERVAL = 1000
+export const LOCK_DELAY_MS = 400
 export const FPS = 60
 export const DAS = 130
 export const ARR = 25
-export const MAX_LOCK_RESETS = 10
-export const MAX_SPEED_LEVEL = 20
+export const MAX_LOCK_RESETS = 15  // 增加到 15 次，适应现代重力系统
 export const GHOST_ALPHA = 0.35
 export const GHOST_HIDE_HEIGHT = 16 // 设置为0以完全禁用投影
 export const BOMB_BAG_PROBABILITY = 0.1 // 每个 Bag (7个方块) 出现炸弹的概率
 export const MAX_FRAME_TIME = 100
-export const SOFT_DROP_THRESHOLD = 600
 export const DEFAULT_HAPTICS_ENABLED = true
 
-// 优化后的速度曲线 (单位: ms)
-// Lv1-5:  1000, 850, 700, 600, 500 (新手舒适区)
-// Lv6-10: 400, 300, 200, 150, 120 (进阶挑战区)
-// Lv11-15: 100, 90, 80, 70, 60    (高手反应区)
-// Lv16-20: 50, 40, 30, 20, 16     (大师极限区)
-export const LEVEL_SPEEDS = [
-    1000, 850, 700, 600, 500, 
-    400, 300, 200, 150, 120, 
-    100, 90, 80, 70, 60, 
-    50, 40, 30, 20, 16
+// ============================================
+// 现代重力系统配置
+// ============================================
+
+// 软降倍率（软降时重力 x 此值）
+export const SOFT_DROP_MULTIPLIER = 20
+
+// 软降最小速度（G 值），确保低等级软降也足够快
+// 1 = 每帧 1 格（60 格/秒），0.5 = 每帧 0.5 格（30 格/秒）
+export const SOFT_DROP_MIN_GRAVITY = 1
+
+// 重力曲线配置（G 值 = 行/帧 @ 60fps）
+// 设计原则：低等级平缓，高等级陡峭，最高支持 20G
+// G = 1/60 表示每帧下落 1/60 格，即 1 秒下落 1 格
+// G = 1 表示每帧下落 1 格（1G 模式，60 格/秒）
+// G = 20 表示每帧下落 20 格（20G 瞬落模式）
+export const GRAVITY_CURVE = [
+    // Level 1-5: 新手舒适区（约 1-2 秒落一格）
+    1/60,      // Lv1:  1.00 秒/格
+    1/52,      // Lv2:  0.87 秒/格
+    1/45,      // Lv3:  0.75 秒/格
+    1/38,      // Lv4:  0.63 秒/格
+    1/30,      // Lv5:  0.50 秒/格
+
+    // Level 6-10: 进阶挑战区（约 0.2-0.4 秒落一格）
+    1/24,      // Lv6:  0.40 秒/格
+    1/18,      // Lv7:  0.30 秒/格
+    1/12,      // Lv8:  0.20 秒/格
+    1/9,       // Lv9:  0.15 秒/格
+    1/7,       // Lv10: 0.12 秒/格
+
+    // Level 11-15: 高手反应区（约 4-10 格/秒）
+    1/6,       // Lv11: ~10 格/秒
+    1/5,       // Lv12: ~12 格/秒
+    1/4,       // Lv13: ~15 格/秒
+    1/3,       // Lv14: ~20 格/秒
+    1/2,       // Lv15: ~30 格/秒
+
+    // Level 16-20: 大师极限区（接近瞬落）
+    1/1.5,     // Lv16: ~40 格/秒
+    1,         // Lv17: 1G（60 格/秒）
+    2,         // Lv18: 2G
+    5,         // Lv19: 5G
+    20,        // Lv20: 20G（瞬落）
 ]
+
+// ============================================
+// 评分系统配置
+// ============================================
 
 export const SCORING = {
     BASE: [0, 100, 300, 500, 800],
@@ -35,6 +70,7 @@ export const SCORING = {
 }
 
 // AI 配置常量
+//AI动作间隔计算公式 Math.max(MIN_AI_ACTION_DELAY, ARR - currentLevel)
 export const MIN_AI_ACTION_DELAY = 8  // ms, AI 动作间隔下限
 export const AI_THINK_DELAY_BASE = 100  // ms, AI 思考延迟基础值
 export const AI_THINK_DELAY_DECREASE = 8  // ms, 每级减少的思考时间
