@@ -188,7 +188,7 @@ export class TetrisAI {
         const visited = new Set()
         const landingSpots = []
 
-        // Queue: { x, y, rotation, matrix, path, lastAction }
+        // Queue: { x, y, rotation, matrix, path, lastAction, lastKickIndex }
         const queue = []
 
         const startNode = {
@@ -197,7 +197,8 @@ export class TetrisAI {
             rotation: piece.rotation,
             matrix: piece.matrix,
             path: [],
-            lastAction: null
+            lastAction: null,
+            lastKickIndex: 0
         }
 
         queue.push(startNode)
@@ -210,7 +211,7 @@ export class TetrisAI {
             }
 
             const current = queue.shift()
-            
+
             // Check if this is a landing spot (cannot move down)
             if (CollisionDetector.check(grid, current.matrix, current.x, current.y + 1)) {
                 landingSpots.push({
@@ -219,10 +220,11 @@ export class TetrisAI {
                     rotation: current.rotation,
                     matrix: current.matrix,
                     path: current.path,
-                    lastAction: current.lastAction
+                    lastAction: current.lastAction,
+                    lastKickIndex: current.lastKickIndex
                 })
             }
-            
+
             // Explore neighbors (CW, CCW, 180, D, L, R)
             // Optimization: Try rotations first to prioritize spin paths in case of same-depth collision
             const moves = [
@@ -233,54 +235,58 @@ export class TetrisAI {
                 { action: 'L', dx: -1, dy: 0, dr: 0 },
                 { action: 'R', dx: 1, dy: 0, dr: 0 }
             ]
-            
+
             for (const move of moves) {
                 const nextRotation = (current.rotation + move.dr + 4) % 4
                 let nextX = current.x + move.dx
                 let nextY = current.y + move.dy
                 let nextMatrix = current.matrix
-                
+                let kickIndex = 0
+
                 // Check validity
                 if (move.dr !== 0) { // Rotation
                     nextMatrix = current.matrix.map(row => [...row])
                     this.rotateMatrix(nextMatrix, move.dr)
-                    
+
                     const kicks = Rules.getKicks(piece.type, current.rotation, nextRotation)
                     let kicked = false
-                    
-                    for (const [kdx, kdy] of kicks) {
+
+                    for (let i = 0; i < kicks.length; i++) {
+                        const [kdx, kdy] = kicks[i]
                         // SRS Y-Up: Positive dy means UP, so we subtract from Y-Down coordinate
                         if (!CollisionDetector.check(grid, nextMatrix, current.x + kdx, current.y - kdy)) {
                             nextX = current.x + kdx
                             nextY = current.y - kdy
+                            kickIndex = i
                             kicked = true
                             break
                         }
                     }
-                    
-                    if (!kicked) continue 
+
+                    if (!kicked) continue
                 } else {
                     if (CollisionDetector.check(grid, current.matrix, nextX, nextY)) {
-                        continue 
+                        continue
                     }
                 }
-                
+
                 const stateKey = `${nextX},${nextY},${nextRotation}`
                 if (!visited.has(stateKey)) {
                     visited.add(stateKey)
-                    
+
                     queue.push({
                         x: nextX,
                         y: nextY,
                         rotation: nextRotation,
                         matrix: nextMatrix,
                         path: collectPath ? [...current.path, move.action] : [],
-                        lastAction: move.action
+                        lastAction: move.action,
+                        lastKickIndex: move.dr !== 0 ? kickIndex : current.lastKickIndex
                     })
                 }
             }
         }
-        
+
         return landingSpots
     }
 
@@ -352,6 +358,16 @@ export class TetrisAI {
 
         let score = this.evaluateGrid(simulation.grid, simulation)
 
+        // ==================== 消行阶梯奖励 ====================
+        // 根据消行数量应用不同倍率，鼓励 2/3/4 消
+        if (simulation.rowsEliminated > 0) {
+            const multipliers = this.weights.lineClearMultiplier || { 1: 1.0, 2: 2.2, 3: 3.5, 4: 6.0 }
+            const multiplier = multipliers[simulation.rowsEliminated] || 1.0
+            // 额外奖励 = 基础奖励 × (倍率 - 1)，因为 evaluateGrid 已经计算了 1 倍
+            const extraBonus = simulation.rowsEliminated * this.weights.rowsEliminated * (multiplier - 1)
+            score += extraBonus
+        }
+
         // ==================== 生存策略 ====================
         // 阶段 1: 高度惩罚（heightPenaltyThreshold 开始生效）
         if (maxHeight > this.weights.heightPenaltyThreshold) {
@@ -363,7 +379,7 @@ export class TetrisAI {
         // 阶段 2: 生存模式（survivalModeThreshold 开始生效）
         // 主动切换策略：消行优先，降低花式奖励
         if (isSurvivalMode && simulation.rowsEliminated > 0) {
-            // 生存模式下额外奖励消行
+            // 生存模式下额外奖励消行（在阶梯奖励基础上再加成）
             const rowsBonus = this.weights.survivalRowsBonus ?? 1.5
             score += simulation.rowsEliminated * this.weights.rowsEliminated * (rowsBonus - 1)
         }
@@ -381,13 +397,13 @@ export class TetrisAI {
             const lastMoveWasRotate = (lastAction === 'CW' || lastAction === 'CCW' || lastAction === '180')
             const lastMoveWasRotate180 = (lastAction === '180')
 
-            // 创建临时 piece 对象用于检测
+            // 创建临时 piece 对象用于检测，使用 BFS 记录的 kickIndex
             const tempPiece = {
                 type: pieceType,
                 x: move.x,
                 y: move.y,
                 rotation: move.rotation,
-                lastKickIndex: 0 // BFS 路径不记录 kickIndex，设为 0
+                lastKickIndex: move.lastKickIndex ?? 0
             }
 
             const spinType = Rules.checkTSpin(grid, tempPiece, lastMoveWasRotate, lastMoveWasRotate180)
@@ -808,13 +824,21 @@ export class TetrisAI {
         const iWellHeight = colHeights[iWellCol]
 
         // 检查 I 槽是否为有效的 Tetris 井
-        // 条件：该列是最低的，且与相邻列高度差在 3-6 格（适合 I 块）
+        // 放宽条件：深度 2-8 格都可以，不要求必须低于平均高度
         const adjacentCol = iWellCol === 0 ? 1 : iWellCol - 1
         const heightDiff = colHeights[adjacentCol] - iWellHeight
 
-        if (heightDiff >= 3 && heightDiff <= 6 && iWellHeight <= avgHeight) {
+        const minDepth = this.weights.iWellMinDepth ?? 2
+        const maxDepth = this.weights.iWellMaxDepth ?? 8
+
+        // 有效 I 槽条件：
+        // 1. 深度在合理范围内 (2-8)
+        // 2. 井口没有被堵住（相邻列的高度 > I 槽高度）
+        if (heightDiff >= minDepth && heightDiff <= maxDepth) {
             // 有效的 I 槽，给予奖励
-            iWellBonus = this.weights.iWellBonus ?? 3.0
+            // 奖励随深度增加：深度 4 是最佳（正好放一个 I 块）
+            const depthFactor = heightDiff >= 4 ? 1.0 : heightDiff / 4
+            iWellBonus = (this.weights.iWellBonus ?? 4.0) * depthFactor
 
             // 计算 I 槽产生的井惩罚并抵消
             // 井惩罚公式：1 + 2 + 3 + ... + depth = depth * (depth + 1) / 2

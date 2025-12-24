@@ -8,12 +8,22 @@
 export const DEFAULT_AI_WEIGHTS = {
     // ==================== 基础评估权重 ====================
     landingHeight: -4.5,        // 落点高度惩罚（越低越好）
-    rowsEliminated: 3.4,        // 消行奖励
+    rowsEliminated: 3.4,        // 消行基础奖励（会被 lineClearMultiplier 放大）
     rowTransitions: -3.2,       // 行方向空实交替惩罚
     columnTransitions: -9.3,    // 列方向空实交替惩罚（最重要）
     holes: -7.89,               // 空洞基础惩罚（会被深度加权）
     wells: -3.39,               // 井深惩罚（I 槽会被抵消）
     bumpiness: -0.5,            // 表面平整度惩罚（排除 I 槽列）
+
+    // ==================== 消行阶梯奖励 ====================
+    // 鼓励多消，Tetris(4消) 获得最高奖励
+    // 最终奖励 = rowsEliminated × rowCount × lineClearMultiplier[rowCount]
+    lineClearMultiplier: {
+        1: 1.0,     // 单消：基础奖励
+        2: 2.2,     // 双消：鼓励
+        3: 3.5,     // 三消：更高奖励
+        4: 6.0      // Tetris：最高奖励（鼓励保留 I 槽）
+    },
 
     // ==================== 高级评估（借鉴主流AI）====================
     // 空洞深度分层惩罚：深层空洞更难修复
@@ -22,8 +32,10 @@ export const DEFAULT_AI_WEIGHTS = {
 
     // I 槽管理：鼓励在边缘保留 Tetris 井
     // 满足条件时：井惩罚会被抵消 + 额外奖励
-    iWellBonus: 2.5,            // I 槽净奖励（井惩罚已抵消后的额外奖励）
+    iWellBonus: 4.0,            // I 槽净奖励（提高以鼓励保留 Tetris 井）
     iWellColumn: 9,             // I 槽位置（0=最左，9=最右）
+    iWellMinDepth: 2,           // I 槽最小深度（放宽条件）
+    iWellMaxDepth: 8,           // I 槽最大深度（允许更深的井）
 
     // 平均高度评估：比单看最高列更全面
     avgHeightPenalty: -0.2,     // 平均高度惩罚（轻微）
