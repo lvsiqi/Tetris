@@ -299,19 +299,35 @@ export class TetrisEngine {
         // AI Auto Play Logic
         if (this.isAutoPlay) {
             const currentLevel = this.scoring ? this.scoring.level : 1
+            const currentGravity = this.gravitySystem.getGravity()
+
+            // 20G 模式检测：重力 >= 20 时使用瞬移策略
+            const isInstantGravity = currentGravity >= 20
 
             // 1. 如果有动作队列，优先执行动作
             if (this.aiActionQueue.length > 0) {
                 this.aiTimer += dt
 
-                // 动态动作间隔：高等级下 AI 动作更快
-                // Level 1: 25ms, Level 10: 15ms, Level 17+: 8ms
-                const actionDelay = Math.max(MIN_AI_ACTION_DELAY, ARR - currentLevel)
+                // 20G 模式下，瞬间执行所有动作（IRS/IHS 策略）
+                if (isInstantGravity) {
+                    while (this.aiActionQueue.length > 0) {
+                        const action = this.aiActionQueue.shift()
+                        if (action === 'SOFT_DROP_MODE') {
+                            // 20G 下直接锁定，不需要软降
+                            this.isAISoftDropping = false
+                            break
+                        }
+                        this.executeAIAction(action)
+                    }
+                } else {
+                    // 非 20G 模式，按正常间隔执行
+                    const actionDelay = Math.max(MIN_AI_ACTION_DELAY, ARR - currentLevel)
 
-                while (this.aiTimer >= actionDelay && this.aiActionQueue.length > 0) {
-                    this.aiTimer -= actionDelay
-                    const action = this.aiActionQueue.shift()
-                    this.executeAIAction(action)
+                    while (this.aiTimer >= actionDelay && this.aiActionQueue.length > 0) {
+                        this.aiTimer -= actionDelay
+                        const action = this.aiActionQueue.shift()
+                        this.executeAIAction(action)
+                    }
                 }
                 // 不 return，允许重力影响（解决高速模式下的悬浮问题）
             }
@@ -333,14 +349,20 @@ export class TetrisEngine {
             }
             // 3. 思考下一组动作
             else {
-                this.aiTimer += dt
+                // 20G 模式下，必须立即计算（不能等待思考延迟）
+                if (isInstantGravity) {
+                    if (!this.isAIThinking && this.currentPiece) {
+                        this.performAIMove()
+                    }
+                } else {
+                    // 非 20G 模式，按正常延迟思考
+                    this.aiTimer += dt
+                    const dynamicDelay = Math.max(0, AI_THINK_DELAY_BASE - (currentLevel - 1) * AI_THINK_DELAY_DECREASE)
 
-                // 动态调整 AI 思考延迟：等级越高，延迟越低
-                const dynamicDelay = Math.max(0, AI_THINK_DELAY_BASE - (currentLevel - 1) * AI_THINK_DELAY_DECREASE)
-
-                if (this.aiTimer >= dynamicDelay) {
-                    if (this.performAIMove()) {
-                        this.aiTimer = 0
+                    if (this.aiTimer >= dynamicDelay) {
+                        if (this.performAIMove()) {
+                            this.aiTimer = 0
+                        }
                     }
                 }
                 // 不 return，允许方块在思考时受重力影响
