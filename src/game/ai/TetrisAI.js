@@ -55,7 +55,7 @@ export class TetrisAI {
         let bestMove = null
 
         // Beam Search Parameters
-        const BEAM_WIDTH = 8 // Only consider top N moves for next piece lookahead
+        const BEAM_WIDTH = this.weights.beamWidth ?? 8
 
         // 1. Evaluate playing the current piece
         // Use BFS to find all reachable positions (including spins/tucks)
@@ -181,9 +181,11 @@ export class TetrisAI {
     /**
      * Generates all possible final positions (rotation, x, y) for a piece
      * Uses BFS to find ALL reachable states, including those requiring spins/tucks.
-     * @param {number} maxStates - Maximum states to explore (防止极端情况卡死)
+     * @param {boolean} collectPath - 是否收集路径（前瞻时可禁用以提升性能）
+     * @param {number} maxStates - 最大搜索状态数（默认从配置读取）
      */
-    getReachableMoves(grid, piece, collectPath = true, maxStates = 50000) {
+    getReachableMoves(grid, piece, collectPath = true, maxStates = null) {
+        const stateLimit = maxStates ?? this.weights.maxBfsStates ?? 50000
         const visited = new Set()
         const landingSpots = []
 
@@ -205,7 +207,7 @@ export class TetrisAI {
 
         while (queue.length > 0) {
             // 安全限制：防止极端棋盘状态下搜索过久
-            if (visited.size >= maxStates) {
+            if (visited.size >= stateLimit) {
                 break
             }
 

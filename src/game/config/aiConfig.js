@@ -70,4 +70,8 @@ export const DEFAULT_AI_WEIGHTS = {
     survivalRowsBonus: 1.5,          // 生存模式下消行奖励倍数
     survivalTSpinDiscount: 0.3,      // 生存模式下 T-Spin 奖励折扣
     survivalBombDiscount: 0.5,       // 生存模式下炸弹奖励折扣
+
+    // ==================== 搜索配置 ====================
+    maxBfsStates: 50000,             // BFS 最大搜索状态数（防止极端情况卡死）
+    beamWidth: 8,                    // Beam Search 宽度（前瞻候选数量）
 }
