@@ -386,7 +386,7 @@ export class TetrisAI {
         // 用炸弹改善值替代原来的简单清除数量奖励
         score += bombImprovement
 
-        // T-Spin Bonus
+        // T-Spin Bonus（与消行数挂钩）
         if (pieceType === 6) { // T-Piece
             // 检查最后一个动作是否为旋转
             let lastAction = move.lastAction
@@ -406,16 +406,25 @@ export class TetrisAI {
             }
 
             const spinType = Rules.checkTSpin(grid, tempPiece, lastMoveWasRotate, lastMoveWasRotate180)
+            const rowsCleared = simulation.rowsEliminated
+
             if (spinType === 't-spin') {
-                // 生存模式下大幅降低 T-Spin 奖励
-                const tSpinBonus = isSurvivalMode
-                    ? this.weights.tSpin * (this.weights.survivalTSpinDiscount ?? 0.3)
-                    : this.weights.tSpin
+                // T-Spin 奖励与消行数挂钩
+                const tSpinBonusTable = this.weights.tSpinBonus || { 0: 0, 1: 3.0, 2: 6.0, 3: 10.0 }
+                let tSpinBonus = tSpinBonusTable[rowsCleared] ?? 0
+                // 生存模式下降低 T-Spin 奖励
+                if (isSurvivalMode) {
+                    tSpinBonus *= (this.weights.survivalTSpinDiscount ?? 0.3)
+                }
                 score += tSpinBonus
             } else if (spinType === 't-spin-mini') {
-                const tSpinMiniBonus = isSurvivalMode
-                    ? this.weights.tSpinMini * (this.weights.survivalTSpinDiscount ?? 0.3)
-                    : this.weights.tSpinMini
+                // T-Spin Mini 奖励与消行数挂钩
+                const tSpinMiniBonusTable = this.weights.tSpinMiniBonus || { 0: 0, 1: 1.0, 2: 2.0 }
+                let tSpinMiniBonus = tSpinMiniBonusTable[rowsCleared] ?? 0
+                // 生存模式下降低奖励
+                if (isSurvivalMode) {
+                    tSpinMiniBonus *= (this.weights.survivalTSpinDiscount ?? 0.3)
+                }
                 score += tSpinMiniBonus
             }
         } else {

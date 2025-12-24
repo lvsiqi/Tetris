@@ -41,8 +41,19 @@ export const DEFAULT_AI_WEIGHTS = {
     avgHeightPenalty: -0.2,     // 平均高度惩罚（轻微）
 
     // ==================== T-Spin / All-Spin ====================
-    tSpin: 4.0,                 // T-Spin 奖励
-    tSpinMini: 1.0,             // T-Spin Mini 奖励
+    // T-Spin 奖励与消行数挂钩（只有消行的 T-Spin 才有价值）
+    // 设计理念：T-Spin 的价值在于高效消行 + B2B 加成，不鼓励空转炫技
+    tSpinBonus: {
+        0: 0.0,     // T-Spin 0消：无奖励（空转没意义）
+        1: 3.0,     // T-Spin Single：中等奖励（有 B2B）
+        2: 6.0,     // T-Spin Double：高奖励（核心攻击手段）
+        3: 10.0     // T-Spin Triple：最高奖励（极难极强）
+    },
+    tSpinMiniBonus: {
+        0: 0.0,     // T-Spin Mini 0消：无奖励
+        1: 1.0,     // T-Spin Mini Single：低奖励
+        2: 2.0      // T-Spin Mini Double：中等奖励
+    },
     allSpin: 0.0,               // All-Spin 奖励（默认关闭）
 
     // ==================== 炸弹系统 ====================
