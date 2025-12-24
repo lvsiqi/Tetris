@@ -2,7 +2,6 @@ import { COLS, ROWS, BLOCK_TYPES } from '../config/constants'
 import { DEFAULT_AI_WEIGHTS } from '../config/aiConfig'
 import { BOMB_EXPLOSION_RADIUS } from '../config/config'
 import { CollisionDetector } from '../utils/CollisionDetector'
-import { Piece } from '../models/Piece'
 import { Rules } from '../utils/Rules'
 
 /**
@@ -732,8 +731,7 @@ export class TetrisAI {
 
         let rowTransitions = 0
         let colTransitions = 0
-        let holes = 0
-        let weightedHoles = 0  // 新增：深度加权空洞
+        let weightedHoles = 0  // 深度加权空洞
         let wells = 0
         let bumpiness = 0
 
@@ -761,11 +759,10 @@ export class TetrisAI {
                     }
                     coveredLayers++  // 方块层数增加
                 } else if (blockFound) {
-                    holes++
                     // 深度加权：空洞上方覆盖层数越多，惩罚越重
                     // 公式：基础惩罚 × (1 + 覆盖层数 × 系数)
-                    // 例如：覆盖2层，系数0.5 → 惩罚 = 1 × (1 + 2 × 0.5) = 2.0
-                    const depthMultiplier = this.weights.holeDepthMultiplier ?? 0.5
+                    // 例如：覆盖2层，系数0.3 → 惩罚 = 1 × (1 + 2 × 0.3) = 1.6
+                    const depthMultiplier = this.weights.holeDepthMultiplier ?? 0.3
                     weightedHoles += 1 + (coveredLayers * depthMultiplier)
                     // 注意：遇到空洞后 coveredLayers 不重置，继续累加
                 }

@@ -512,11 +512,19 @@ export class TetrisEngine {
                 this.aiActionQueue.push('SOFT_DROP_MODE')
             } else {
                 // Fallback: 如果没有路径（比如 BFS 失败或超时），使用瞬移
-                // Apply Rotation
+                // Apply Rotation (优化：选择最短旋转路径)
                 let rotationsNeeded = (bestRotation - this.currentPiece.rotation + 4) % 4
-                while (rotationsNeeded > 0) {
-                    this.rotate(1)
-                    rotationsNeeded--
+                if (rotationsNeeded === 3) {
+                    // 3次CW = 1次CCW，更高效
+                    this.rotate(-1)
+                } else if (rotationsNeeded === 2) {
+                    // 2次CW = 1次180°
+                    this.rotate(2)
+                } else {
+                    while (rotationsNeeded > 0) {
+                        this.rotate(1)
+                        rotationsNeeded--
+                    }
                 }
 
                 // Apply Movement (X)
