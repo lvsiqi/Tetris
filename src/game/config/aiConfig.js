@@ -75,3 +75,11 @@ export const DEFAULT_AI_WEIGHTS = {
     maxBfsStates: 50000,             // BFS 最大搜索状态数（防止极端情况卡死）
     beamWidth: 8,                    // Beam Search 宽度（前瞻候选数量）
 }
+
+// ==================== AI 动作配置 ====================
+// AI 动作间隔计算公式: Math.max(MIN_AI_ACTION_DELAY, ARR - currentLevel)
+export const AI_ACTION_DELAY = {
+    minActionDelay: 8,               // AI 动作间隔下限（ms）
+    thinkDelayBase: 100,             // AI 思考延迟基础值（ms）
+    thinkDelayDecrease: 8,           // 每级减少的思考时间（ms）
+}

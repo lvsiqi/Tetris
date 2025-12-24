@@ -10,9 +10,9 @@ import {
 } from '../config/constants'
 import {
     LOCK_DELAY_MS, FPS, MAX_LOCK_RESETS,
-    BOMB_BAG_PROBABILITY, MAX_FRAME_TIME, ARR,
-    MIN_AI_ACTION_DELAY, AI_THINK_DELAY_BASE, AI_THINK_DELAY_DECREASE
+    BOMB_BAG_PROBABILITY, MAX_FRAME_TIME, ARR
 } from '../config/config'
+import { DEFAULT_AI_WEIGHTS, AI_ACTION_DELAY } from '../config/aiConfig'
 import { getRenderColor } from '../utils/BlockBehavior'
 import { ScoringSystem } from '../systems/ScoringSystem'
 import { CollisionDetector } from '../utils/CollisionDetector'
@@ -321,7 +321,7 @@ export class TetrisEngine {
                     }
                 } else {
                     // 非 20G 模式，按正常间隔执行
-                    const actionDelay = Math.max(MIN_AI_ACTION_DELAY, ARR - currentLevel)
+                    const actionDelay = Math.max(AI_ACTION_DELAY.minActionDelay, ARR - currentLevel)
 
                     while (this.aiTimer >= actionDelay && this.aiActionQueue.length > 0) {
                         this.aiTimer -= actionDelay
@@ -357,7 +357,7 @@ export class TetrisEngine {
                 } else {
                     // 非 20G 模式，按正常延迟思考
                     this.aiTimer += dt
-                    const dynamicDelay = Math.max(0, AI_THINK_DELAY_BASE - (currentLevel - 1) * AI_THINK_DELAY_DECREASE)
+                    const dynamicDelay = Math.max(0, AI_ACTION_DELAY.thinkDelayBase - (currentLevel - 1) * AI_ACTION_DELAY.thinkDelayDecrease)
 
                     if (this.aiTimer >= dynamicDelay) {
                         if (this.performAIMove()) {
