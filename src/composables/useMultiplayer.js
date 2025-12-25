@@ -178,14 +178,14 @@ export function useMultiplayer() {
       const snapshot = {
         matrix: gameEngine.value.arena.exportMatrix(),
         currentPiece: gameEngine.value.currentPiece ? {
-          shape: gameEngine.value.currentPiece.shape,
+          shape: gameEngine.value.currentPiece.matrix,  // matrix 是旋转后的实际形状
           x: gameEngine.value.currentPiece.x,
           y: gameEngine.value.currentPiece.y,
           type: gameEngine.value.currentPiece.type
         } : null,
         ghostY: gameEngine.value.ghostY,
         holdPiece: gameEngine.value.holdPiece ? {
-          shape: gameEngine.value.holdPiece.shape,
+          shape: gameEngine.value.holdPiece.matrix,  // 同上
           type: gameEngine.value.holdPiece.type
         } : null,
         score: gameEngine.value.scoring.score,
@@ -570,6 +570,7 @@ export function useMultiplayer() {
       // 只接收对手的快照，不接收自己的
       if (data.playerId !== wsClient.value.playerId) {
         opponentBoardSnapshot.value = data.snapshot
+        console.log('收到快照:', data.snapshot.currentPiece)
       }
     })
 

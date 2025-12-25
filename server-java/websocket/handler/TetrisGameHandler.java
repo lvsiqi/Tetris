@@ -664,10 +664,11 @@ public class TetrisGameHandler extends TextWebSocketHandler {
         }
 
         // 转发快照给对手（不需要延迟，快照不影响游戏平衡）
+        // 使用 treeToValue 保持嵌套数组结构（如 shape 二维数组）
         sendMessage(opponent.getSession(), "board_snapshot", ImmutableMap.of(
                 "playerId", playerId,
                 "playerName", player.getPlayerName(),
-                "snapshot", objectMapper.convertValue(snapshot, Map.class)
+                "snapshot", objectMapper.treeToValue(snapshot, Object.class)
         ));
     }
 

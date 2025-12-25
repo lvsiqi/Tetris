@@ -34,7 +34,8 @@
       "Bash(ssh-copy-id -i ~/.ssh/id_ed25519.pub root@39.106.156.91)",
       "Bash(wc -l /Users/xmppbj/Desktop/Tetris/src/game/systems/*.js)",
       "Bash(ls -lh /Users/xmppbj/Desktop/Tetris/src/components/*.vue)",
-      "Bash(pkill -f \"vite\")"
+      "Bash(pkill -f \"vite\")",
+      "Bash(tree -L 3 /Users/xmppbj/Desktop/Tetris/src -I 'node_modules')"
     ]
   }
 }
