@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class PlayerManager {
 
     private static final Logger logger = LoggerFactory.getLogger(PlayerManager.class);
-    
+
     private final RoomManager roomManager;
 
     // 所有在线玩家 <playerId, Player>
@@ -92,17 +92,17 @@ public class PlayerManager {
         for (Player player : players.values()) {
             if (player.isTimeout()) {
                 timeoutPlayers.add(player);
-                
+
                 // 如果玩家在房间中，需要先从房间移除
                 String roomId = player.getRoomId();
                 if (roomId != null) {
                     Room room = roomManager.getRoom(roomId);
                     if (room != null) {
                         logger.info("清理超时玩家 {} 从房间 {} 中移除", player.getPlayerName(), roomId);
-                        
+
                         // 从房间移除玩家
                         room.removePlayer(player.getPlayerId());
-                        
+
                         // 如果房间变空，删除房间
                         if (room.isEmpty()) {
                             logger.info("房间 {} 因玩家超时而变空，删除房间", roomId);
