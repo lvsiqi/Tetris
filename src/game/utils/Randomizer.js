@@ -155,7 +155,7 @@ export class Randomizer {
             typeId,
             matrix,
             Math.floor((COLS - matrix[0].length) / 2),
-            -2 // 修正：从 y=-1 开始生成（部分处于缓冲区），避免第2行有方块时直接判定死亡
+            -2 // 修正：从 y=-2 开始生成（部分处于缓冲区），避免第2行有方块时直接判定死亡
         )
     }
 
