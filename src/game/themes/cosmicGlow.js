@@ -1,24 +1,23 @@
 import { getRenderColor } from '../utils/BlockBehavior'
-import { hexToRgba } from './utils'
 import { BLOCK_SIZE } from '../config/constants'
 
-// 宇宙霓虹色调映射 - 更亮更绚烂的颜色
-const COSMIC_COLORS = {
-    '#00f0f0': '#00ffff', // I - 青色极光
-    '#f0f000': '#fff200', // O - 亮金色
-    '#a000f0': '#df00ff', // T - 亮紫色
-    '#00f000': '#00ff66', // S - 翠绿极光
-    '#f00000': '#ff1a75', // Z - 亮粉红
-    '#0000f0': '#1a8cff', // J - 亮蓝色
-    '#f0a000': '#ff8800', // L - 亮橙色
+// 宇宙极光色 - 每种方块有主色和辅色，形成极光渐变
+const AURORA_COLORS = {
+    '#00f0f0': { from: '#00ffff', to: '#ff00ff' }, // I - 青到粉紫
+    '#f0f000': { from: '#ffff00', to: '#ff8800' }, // O - 金黄到橙
+    '#a000f0': { from: '#ff00ff', to: '#00ffff' }, // T - 粉紫到青
+    '#00f000': { from: '#00ff88', to: '#00ffff' }, // S - 翠绿到青
+    '#f00000': { from: '#ff0088', to: '#ff8800' }, // Z - 玫红到橙
+    '#0000f0': { from: '#0088ff', to: '#00ffcc' }, // J - 蓝到青绿
+    '#f0a000': { from: '#ff8800', to: '#ffff00' }, // L - 橙到金黄
 }
 
-function getCosmicColor(hex) {
-    return COSMIC_COLORS[hex] || hex
+function getAuroraColors(hex) {
+    return AURORA_COLORS[hex] || { from: hex, to: hex }
 }
 
 /**
- * 查找连通区域 - 将相同颜色的相邻方块识别为一个整体
+ * 查找连通区域
  */
 function findConnectedRegions(matrix, filter) {
     const rows = matrix.length
@@ -121,7 +120,7 @@ function fillRegion(ctx, cells, offset, blockSize) {
 }
 
 /**
- * 锁定特效 - 整个方块整体闪一下
+ * 锁定特效 - 整体闪白
  */
 export function drawCosmicGlowLock(ctx, effect) {
     const alpha = Math.max(0, effect.life)
@@ -130,23 +129,20 @@ export function drawCosmicGlowLock(ctx, effect) {
 
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-
-    // 整体白色闪光覆盖
-    ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.7})`
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.6})`
     ctx.fillRect(x, y, BLOCK_SIZE, BLOCK_SIZE)
-
     ctx.restore()
 }
 
 export function drawCosmicGlowStyle(ctx, matrix, offset, blockSize, filter) {
+    const time = Date.now() * 0.001
     const isGhost = ctx.globalAlpha < 0.9
 
-    // 1. 找到所有连通区域
+    // 找到所有连通区域
     const regions = findConnectedRegions(matrix, filter)
 
-    // 2. 逐区域绘制
     regions.forEach(({ cells, color }) => {
-        const cosmicColor = getCosmicColor(color)
+        const aurora = getAuroraColors(color)
 
         // 计算区域的包围盒
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
@@ -161,36 +157,44 @@ export function drawCosmicGlowStyle(ctx, matrix, offset, blockSize, filter) {
 
         ctx.save()
 
-        // ========== 1. 主体填充（整体渐变，更亮）==========
-        const bodyGrad = ctx.createLinearGradient(minX, minY, maxX, maxY)
-        bodyGrad.addColorStop(0, cosmicColor) // 完全不透明，更亮
-        bodyGrad.addColorStop(0.5, hexToRgba(cosmicColor, 0.92))
-        bodyGrad.addColorStop(1, hexToRgba(cosmicColor, 0.85))
+        // ========== 极光渐变填充 ==========
+        // 动态角度，让极光有流动感
+        const angle = time * 0.5
+        const centerX = (minX + maxX) / 2
+        const centerY = (minY + maxY) / 2
+        const radius = Math.max(maxX - minX, maxY - minY)
 
-        ctx.fillStyle = bodyGrad
+        // 渐变方向随时间变化
+        const gradX1 = centerX + Math.cos(angle) * radius
+        const gradY1 = centerY + Math.sin(angle) * radius
+        const gradX2 = centerX - Math.cos(angle) * radius
+        const gradY2 = centerY - Math.sin(angle) * radius
+
+        const auroraGrad = ctx.createLinearGradient(gradX1, gradY1, gradX2, gradY2)
+
+        // 极光多色渐变
+        auroraGrad.addColorStop(0, aurora.from)
+        auroraGrad.addColorStop(0.5, aurora.to)
+        auroraGrad.addColorStop(1, aurora.from)
+
+        ctx.fillStyle = auroraGrad
         fillRegion(ctx, cells, offset, blockSize)
 
-        // ========== 2. 顶部高光带（增强立体感）==========
-        const highlightGrad = ctx.createLinearGradient(minX, minY, minX, minY + (maxY - minY) * 0.35)
-        highlightGrad.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
-        highlightGrad.addColorStop(0.6, 'rgba(255, 255, 255, 0.15)')
-        highlightGrad.addColorStop(1, 'rgba(255, 255, 255, 0)')
+        // ========== 轻微立体感（不是镜面，是柔和的明暗）==========
+        // 顶部稍亮
+        const topGrad = ctx.createLinearGradient(minX, minY, minX, maxY)
+        topGrad.addColorStop(0, 'rgba(255, 255, 255, 0.15)')
+        topGrad.addColorStop(0.3, 'rgba(255, 255, 255, 0)')
+        topGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0)')
+        topGrad.addColorStop(1, 'rgba(0, 0, 0, 0.15)')
 
-        ctx.fillStyle = highlightGrad
+        ctx.fillStyle = topGrad
         fillRegion(ctx, cells, offset, blockSize)
 
-        // ========== 3. 底部阴影（增强立体感）==========
-        const shadowGrad = ctx.createLinearGradient(minX, maxY - (maxY - minY) * 0.3, minX, maxY)
-        shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0)')
-        shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0.2)')
-
-        ctx.fillStyle = shadowGrad
-        fillRegion(ctx, cells, offset, blockSize)
-
-        // ========== 4. 外轮廓描边（只描外边缘，亮色边框）==========
+        // ========== 外轮廓（柔和的亮边）==========
         if (!isGhost) {
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'
-            ctx.lineWidth = 1.5
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'
+            ctx.lineWidth = 1
             buildRegionPath(ctx, cells, offset, blockSize, matrix)
             ctx.stroke()
         }
