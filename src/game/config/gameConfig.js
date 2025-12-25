@@ -47,7 +47,8 @@ export const THEME_THRESHOLDS = [
     { score: 80000, theme: 'circuit' }, // 电子回路
     { score: 95000, theme: 'constellation' },   // 星际星座
     { score: 110000, theme: 'hologram' },  // 全息投影
-    { score: 120000, theme: 'universe' }   // 浩瀚宇宙 (终极形态)
+    { score: 120000, theme: 'universe' },   // 浩瀚宇宙
+    { score: 130000, theme: 'cosmicGlow' }   // 宇宙霓虹 (终极形态)
 ]
 
 // ==================== 多人游戏配置 ====================
