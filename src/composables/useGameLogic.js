@@ -224,32 +224,16 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     if (multiplayerInstance) {
       multiplayerInstance.bindGameEngine(engine)
 
+      // 绑定统一的启动逻辑
+      multiplayerInstance.setOnExecuteGameStart((options) => {
+        console.log('[GameLogic] Executing unified game start for multiplayer')
+        startGame(options)
+      })
+
       // 监听多人游戏结果，更新结算弹窗标题
       watch(() => multiplayerInstance.gameResult.value, (result) => {
         if (result && leaderboardState.showModal.value) {
           leaderboardState.modalTitle.value = result === 'win' ? '恭喜！你赢了！' : '遗憾！你输了！'
-        }
-      })
-
-      // 监听多人游戏暂停同步
-      multiplayerInstance.setOnGamePauseSync((isPaused) => {
-        gameState.isPaused.value = isPaused
-        gameState.startBtnText.value = isPaused ? '继续游戏' : '暂停游戏'
-        
-        if (isPaused) {
-          if (inputManager.value) inputManager.value.stopLoop()
-        } else {
-          if (inputManager.value) inputManager.value.startLoop()
-        }
-      })
-
-      // 进入房间时根据配置决定是否自动关闭 AI
-      watch(() => multiplayerInstance.isInRoom.value, (inRoom) => {
-        if (inRoom && MULTIPLAYER_CONFIG.AUTO_DISABLE_AI_IN_ROOM) {
-          // 如果 AI 开启，则强制关闭
-          if (isAIEnabled.value) {
-            toggleAI()
-          }
         }
       })
     }
@@ -266,10 +250,27 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     // 绑定多人游戏回调
     if (multiplayerInstance) {
+      // 进入房间时根据配置决定是否自动关闭 AI
+      watch(() => multiplayerInstance.isInRoom.value, (inRoom) => {
+        if (inRoom && MULTIPLAYER_CONFIG.AUTO_DISABLE_AI_IN_ROOM) {
+          // 如果 AI 开启，则强制关闭
+          if (isAIEnabled.value) {
+            toggleAI()
+          }
+        }
+      })
+
       multiplayerInstance.setOnGamePauseSync((isPaused, countdown = 0) => {
         // 同步暂停状态
         gameState.isPaused.value = isPaused
         gameState.startBtnText.value = isPaused ? '继续游戏' : '暂停游戏'
+
+        // 同步输入循环状态
+        if (isPaused) {
+          if (inputManager.value) inputManager.value.stopLoop()
+        } else {
+          if (inputManager.value) inputManager.value.startLoop()
+        }
 
         if (countdown > 0) {
           // 显示倒计时
@@ -369,14 +370,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     }
   }
 
-  function startGame() {
+  function startGame(options = {}) {
     if (engine.sound) engine.sound.init()
 
     // 准备启动配置
-    const startOptions = {}
+    const startOptions = { ...options }
 
-    // 联机模式：使用房间的难度预设配置
-    if (multiplayerInstance && multiplayerInstance.roomPreset) {
+    // 联机模式：如果没有传入配置，则尝试从房间预设获取
+    if (!startOptions.garbageOptions && multiplayerInstance && multiplayerInstance.roomPreset) {
       const preset = getPresetById(multiplayerInstance.roomPreset.value)
       if (preset && preset.options) {
         startOptions.garbageOptions = preset.options
@@ -402,7 +403,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     }
 
     // 2. 同步引擎主题
-    engine.setTheme(gameState.currentThemeName.value)
+    const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
+    engine.setTheme(defaultTheme)
+    gameState.currentThemeName.value = defaultTheme
 
     // 统一通过 start() 方法启动，配置会自动应用
     engine.start(startOptions)
@@ -410,11 +413,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     // 确保输入循环运行
     if (inputManager.value) inputManager.value.startLoop()
-
-    // 强制应用初始主题
-    const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
-    engine.setTheme(defaultTheme)
-    gameState.currentThemeName.value = defaultTheme
 
     // 更新预览队列
     previewQueue.value = engine.getPreviewQueue()

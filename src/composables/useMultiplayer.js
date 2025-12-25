@@ -219,8 +219,9 @@ export function useMultiplayer() {
 
   // 外部回调
   const callbacks = {
-    onGameStarting: null,  // 游戏即将开始的回调（用于关闭UI等）
-    onGamePauseSync: null  // 游戏暂停同步的回调
+    onGameStarting: null,    // 游戏即将开始的回调（用于关闭UI等）
+    onGamePauseSync: null,   // 游戏暂停同步的回调
+    onExecuteGameStart: null // 核心启动逻辑回调（由 useGameLogic 实现）
   }
 
   /**
@@ -407,47 +408,34 @@ export function useMultiplayer() {
         if (gameEngine.value) {
           console.log('[Multiplayer] Game starting, roomPreset:', roomPreset.value)
 
-          // 🎮 准备垃圾行配置并启动游戏
+          // 🎮 准备启动配置
           const startOptions = {}
+          
+          // 1. 难度预设
           if (roomPreset.value) {
             const preset = getPresetById(roomPreset.value)
-            console.log('[Multiplayer] Found preset:', preset)
             if (preset && preset.options) {
               startOptions.garbageOptions = preset.options
-              console.log('[Multiplayer] Starting game with preset:', preset.name, preset.icon)
             }
-          } else {
-            console.log('[Multiplayer] No room preset, using default')
           }
 
-          // 🎲 传递共享种子（确保双方方块序列一致）
+          // 2. 共享种子
           if (sharedSeed !== null) {
             startOptions.seed = sharedSeed
-            console.log('[Multiplayer] Using shared seed for randomizer:', sharedSeed)
           }
 
-          // 🔧 FIX: 在联机模式启动时，重置主题到0分对应的主题（与单机模式保持一致）
-          const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
-          gameEngine.value.setTheme(defaultTheme)
-          console.log('[Multiplayer] Reset theme to:', defaultTheme)
-
-          // 统一通过 start() 方法启动，配置会自动应用
-          gameEngine.value.start(startOptions)
-
-          // 🔧 FIX: 同步 UI 层的主题状态（通过触发 onScore 回调）
-          if (originalCallbacks.onScore) {
-            originalCallbacks.onScore({
-              score: 0,
-              lines: 0,
-              level: 1,
-              combo: 0,
-              theme: defaultTheme
-            })
+          // 🚀 执行统一的启动逻辑（由 useGameLogic 实现）
+          if (callbacks.onExecuteGameStart) {
+            callbacks.onExecuteGameStart(startOptions)
+          } else {
+            // 降级方案：如果没绑定回调，则直接启动引擎
+            gameEngine.value.start(startOptions)
           }
 
           if (callbacks.onGamePauseSync) {
             callbacks.onGamePauseSync(false, 0) // 隐藏倒计时
           }
+          
           // 🔧 启动快照定时器
           startSnapshotTimer()
           // 🔧 启动分差检测定时器
@@ -981,6 +969,13 @@ export function useMultiplayer() {
   }
 
   /**
+   * 设置核心启动逻辑回调
+   */
+  const setOnExecuteGameStart = (callback) => {
+    callbacks.onExecuteGameStart = callback
+  }
+
+  /**
    * 设置暂停同步回调
    */
   const setOnGamePauseSync = (callback) => {
@@ -1016,6 +1011,7 @@ export function useMultiplayer() {
     bindGameEngine,
     unbindGameEngine,
     setOnGameStarting,  // 新增：设置游戏开始回调
+    setOnExecuteGameStart, // 新增：设置核心启动逻辑回调
     setOnGamePauseSync, // 新增：设置暂停同步回调
     setOnGameEnd: (cb) => { callbacks.onGameEnd = cb }, // 新增：设置游戏结束回调
 
