@@ -70,11 +70,11 @@ export const MULTIPLAYER_CONFIG = {
     ENABLE_DEBUG_GARBAGE_KEYS: false,
 
     // 对手棋盘快照同步间隔（毫秒）
-    // 建议值：1000-5000ms
-    // - 1000ms (1秒): 更实时，但网络负担稍高
-    // - 3000ms (3秒): 平衡性能和实时性（推荐）
-    // - 5000ms (5秒): 最轻量，适合网络较差的情况
-    BOARD_SNAPSHOT_THROTTLE: 1000,
+    // 建议值：500-3000ms
+    // - 500ms: 流畅实时，带宽约 3KB/s
+    // - 1000ms: 平衡性能和实时性
+    // - 3000ms: 最轻量，适合网络较差的情况
+    BOARD_SNAPSHOT_THROTTLE: 500,
 
     // ==================== 分差自动判负 ====================
     // 最大允许分差（0 表示禁用此功能）
@@ -88,5 +88,5 @@ export const MULTIPLAYER_CONFIG = {
 
     // 分差检测间隔（毫秒）
     // 不需要太频繁，每隔一段时间检测一次即可
-    SCORE_GAP_CHECK_INTERVAL: 2000
+    SCORE_GAP_CHECK_INTERVAL: 1000
 }

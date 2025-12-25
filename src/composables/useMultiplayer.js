@@ -570,7 +570,6 @@ export function useMultiplayer() {
       // 只接收对手的快照，不接收自己的
       if (data.playerId !== wsClient.value.playerId) {
         opponentBoardSnapshot.value = data.snapshot
-        console.log('收到快照:', data.snapshot.currentPiece)
       }
     })
 
