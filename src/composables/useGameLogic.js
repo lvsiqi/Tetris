@@ -43,6 +43,63 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   // 3. 触摸控制管理
   const touchControls = useTouchControls(inputManager)
 
+  // --- 辅助方法 ---
+  
+  /**
+   * 启动输入循环
+   */
+  const startInputLoop = () => {
+    if (inputManager.value) inputManager.value.startLoop()
+  }
+
+  /**
+   * 停止输入循环
+   */
+  const stopInputLoop = () => {
+    if (inputManager.value) inputManager.value.stopLoop()
+  }
+
+  /**
+   * 格式化游戏事件文字
+   */
+  const formatEventText = (event) => {
+    let text = ''
+    let level = 2
+
+    if (event.includes('b2b')) {
+      text += 'B2B '
+      level = 4
+    }
+    
+    if (event.includes('tetris')) {
+      text += 'TETRIS!'
+      level = Math.max(level, 3)
+    } else if (event.includes('triple')) {
+      text += 'TRIPLE!'
+      level = Math.max(level, 2)
+    } else if (event.includes('double')) {
+      text += 'DOUBLE!'
+      level = Math.max(level, 2)
+    } else if (event.includes('perfect')) {
+      text += 'PERFECT CLEAR!'
+      level = 5
+    } else if (event.includes('t-spin-mini')) {
+      text += 'T-SPIN MINI!'
+      level = Math.max(level, 2)
+    } else if (event.includes('t-spin')) {
+      text += 'T-SPIN!'
+      level = Math.max(level, 3)
+    } else if (event.includes('-spin')) {
+      const spinName = event.split(' ').find(s => s.endsWith('-spin'))
+      if (spinName) {
+        text += spinName.toUpperCase() + '!'
+        level = Math.max(level, 3)
+      }
+    }
+    
+    return { text, level }
+  }
+
   // 初始化
   onMounted(() => {
     initUser()
@@ -63,7 +120,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     let lastGarbageUpdateTime = 0
     const UI_UPDATE_THROTTLE = 60
 
-    engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, {
+    // 提取引擎回调逻辑，保持构造函数简洁
+    const engineCallbacks = {
       onScore: (stats) => {
         // AI 模式下节流 UI 更新，减少 Vue 响应式压力
         if (engine && engine.isAutoPlay) {
@@ -103,47 +161,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
         // 处理特殊事件显示的文字
         if (stats.event) {
-          let text = ''
-          let evtLevel = 2
-
-          if (stats.event.includes('b2b')) {
-            text += 'B2B '
-            evtLevel = 4
-          }
-          
-          if (stats.event.includes('tetris')) {
-            text += 'TETRIS!'
-            evtLevel = Math.max(evtLevel, 3)
-          }
-          else if (stats.event.includes('triple')) {
-            text += 'TRIPLE!'
-            evtLevel = Math.max(evtLevel, 2)
-          }
-          else if (stats.event.includes('double')) {
-            text += 'DOUBLE!'
-            evtLevel = Math.max(evtLevel, 2)
-          }
-          else if (stats.event.includes('perfect')) {
-            text += 'PERFECT CLEAR!'
-            evtLevel = 5
-          }
-          else if (stats.event.includes('t-spin-mini')) {
-            text += 'T-SPIN MINI!'
-            evtLevel = Math.max(evtLevel, 2)
-          }
-          else if (stats.event.includes('t-spin')) {
-            text += 'T-SPIN!'
-            evtLevel = Math.max(evtLevel, 3)
-          }
-          else if (stats.event.includes('-spin')) {
-             const spinName = stats.event.split(' ').find(s => s.endsWith('-spin'))
-             if (spinName) {
-               text += spinName.toUpperCase() + '!'
-               evtLevel = Math.max(evtLevel, 3)
-             }
-          }
-          
-          if (text) gameState.showEncouragementText(text, evtLevel)
+          const { text, level } = formatEventText(stats.event)
+          if (text) gameState.showEncouragementText(text, level)
         }
       },
       onGameOver: async (final) => {
@@ -165,7 +184,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         gameState.startBtnText.value = '重新开始'
         gameState.isPaused.value = false
         // 游戏结束，停止输入循环
-        if (inputManager.value) inputManager.value.stopLoop()
+        stopInputLoop()
       },
       onQueueUpdate: (queue) => {
         // 队列更新回调（Hold/消行后触发）
@@ -176,7 +195,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       },
       onGarbageUpdate: (state) => {
         // AI 模式下节流 UI 更新
-        // 注意：这里使用 engine 变量是安全的，因为回调触发时 engine 已经完成初始化
         if (typeof engine !== 'undefined' && engine && engine.isAutoPlay) {
           const now = Date.now()
           if (now - lastGarbageUpdateTime < UI_UPDATE_THROTTLE) return
@@ -198,11 +216,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       },
       onAttack: (attack) => {
         // 1. 坦克释放事件：仅用于清空 UI 队列（单机模式）
-        // 联机模式下，网络发送由 useMultiplayer 处理
         if (attack.isTankRelease) {
-          // 坦克释放时，GarbageSystem 已经清空了队列
-          // 我们只需要确保 UI 同步更新即可（onGarbageUpdate 会处理，这里无需额外操作）
-          // 但为了保险起见，如果单机模式下 onGarbageUpdate 没及时触发，这里可以强制刷新
           if (!multiplayerInstance || !multiplayerInstance.isInRoom.value) {
              outgoingQueue.value = []
           }
@@ -213,7 +227,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         lastAttackAmount.value = attack.damage
         attackTrigger.value++
       }
-    }, {
+    }
+
+    engine = new TetrisEngine(gameCanvas.value, nextCanvas.value, holdCanvas.value, engineCallbacks, {
       // NEW: 传递自定义垃圾行配置
       garbageOptions: garbageOptions,
       // 向后兼容：如果没有自定义配置，使用模式配置
@@ -265,13 +281,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         gameState.isPaused.value = isPaused
         gameState.startBtnText.value = isPaused ? '继续游戏' : '暂停游戏'
 
-        // 同步输入循环状态
-        if (isPaused) {
-          if (inputManager.value) inputManager.value.stopLoop()
-        } else {
-          if (inputManager.value) inputManager.value.startLoop()
-        }
-
         if (countdown > 0) {
           // 显示倒计时
           gameState.pauseCountdown.value = countdown
@@ -286,6 +295,18 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
       })
     }
+
+    // 监听暂停状态，自动控制输入循环
+    watch(() => gameState.isPaused.value, (isPaused) => {
+      if (isPaused) {
+        stopInputLoop()
+      } else {
+        // 只有在游戏进行中才恢复输入循环
+        if (engine && engine.isPlaying) {
+          startInputLoop()
+        }
+      }
+    })
 
     // 初始化输入管理器
     inputManager.value = new InputManager(engine, {
@@ -313,13 +334,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         // 多人对战同步暂停状态
         if (multiplayerInstance && multiplayerInstance.isInRoom.value && !engine._remotePause) {
           multiplayerInstance.sendPause(gameState.isPaused.value)
-        }
-
-        // 暂停时停止输入循环，恢复时启动
-        if (gameState.isPaused.value) {
-            inputManager.value.stopLoop()
-        } else {
-            inputManager.value.startLoop()
         }
       },
       onThemeLock: toggleThemeLock,
@@ -359,13 +373,6 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       // 多人对战同步暂停状态
       if (multiplayerInstance && multiplayerInstance.isInRoom.value && !engine._remotePause) {
         multiplayerInstance.sendPause(gameState.isPaused.value)
-      }
-
-      // 暂停时停止输入循环，恢复时启动
-      if (gameState.isPaused.value) {
-          inputManager.value.stopLoop()
-      } else {
-          inputManager.value.startLoop()
       }
     }
   }
@@ -412,7 +419,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     document.activeElement.blur()
 
     // 确保输入循环运行
-    if (inputManager.value) inputManager.value.startLoop()
+    startInputLoop()
 
     // 更新预览队列
     previewQueue.value = engine.getPreviewQueue()
@@ -440,20 +447,20 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     gameState.startBtnText.value = '开始游戏'
 
     // 确保输入循环运行（如果之前被暂停停止了）
-    if (inputManager.value) {
-        inputManager.value.startLoop()
-    }
+    startInputLoop()
   }
 
   function handleRestart() {
+    // 1. 关闭结算弹窗
     leaderboardState.showModal.value = false
     
-    // 多人模式下，点击重新开始不应直接开始游戏
+    // 2. 多人模式下，点击重新开始仅重置状态，不直接开始游戏
     if (multiplayerInstance && multiplayerInstance.isInRoom.value) {
       resetGame()
       return
     }
     
+    // 3. 单机模式直接开始新游戏
     startGame()
   }
 

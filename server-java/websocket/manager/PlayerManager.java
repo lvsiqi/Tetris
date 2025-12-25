@@ -103,8 +103,26 @@ public class PlayerManager {
                         // 从房间移除玩家
                         room.removePlayer(player.getPlayerId());
 
-                        // 如果房间变空，删除房间
-                        if (room.isEmpty()) {
+                        // 房主超时处理
+                        if (player.getPlayerId().equals(room.getOwnerId())) {
+                            if (room.isEmpty()) {
+                                logger.info("房间 {} 因房主超时且无其他玩家而删除", roomId);
+                                roomManager.removeRoom(roomId);
+                            } else {
+                                // 转移房主
+                                Player newOwner = room.getPlayers().stream().findFirst().orElse(null);
+                                if (newOwner != null) {
+                                    room.setOwnerId(newOwner.getPlayerId());
+                                    room.setOwnerName(newOwner.getPlayerName());
+                                    newOwner.setReady(true);
+                                    logger.info("房间 {} 房主因超时转移给 {}", room.getRoomName(), newOwner.getPlayerName());
+                                    
+                                    // 注意：这里无法直接调用 handler 的广播方法，
+                                    // 但由于这是定时任务，通常 afterConnectionClosed 会先处理。
+                                    // 如果是僵尸连接，这里至少保证了房间数据的正确性。
+                                }
+                            }
+                        } else if (room.isEmpty()) {
                             logger.info("房间 {} 因玩家超时而变空，删除房间", roomId);
                             roomManager.removeRoom(roomId);
                         }

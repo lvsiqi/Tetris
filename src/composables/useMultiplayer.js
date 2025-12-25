@@ -95,97 +95,81 @@ export function useMultiplayer() {
   // 房间配置（难度预设）
   const roomPreset = ref('standard') // 默认标准模式
 
-  // 🔑 修复：暂停恢复倒计时的 timeout 引用
-  const resumeTimeoutRef = ref(null)
-
-  // NEW: 对手棋盘快照
+  // 对手棋盘快照
   const opponentBoardSnapshot = ref(null)
 
-  // 🔧 快照定时器管理（外部作用域，方便各处调用）
-  let snapshotIntervalId = null
-  const SNAPSHOT_INTERVAL = MULTIPLAYER_CONFIG.BOARD_SNAPSHOT_THROTTLE
+  // 房间最大分差阈值
+  const roomMaxScoreGap = ref(0)
 
-  // ==================== 分差自动判负 ====================
-  let scoreGapCheckIntervalId = null
-  // 房间级别的分差阈值（优先使用房间配置，否则使用全局配置）
-  const roomMaxScoreGap = ref(MULTIPLAYER_CONFIG.MAX_SCORE_GAP)
+  // 原始回调备份，用于解绑时恢复
+  const originalCallbacks = {
+    onAttack: null,
+    onScore: null,
+    onPieceLock: null,
+    gameOver: null
+  }
+
+  // 页面可见性变化处理（iOS Safari 后台问题修复）
+  let lastHiddenTime = 0
+  let currentServerUrl = null
+
+  // � 定时器管理
+  const timers = {
+    snapshot: null,
+    scoreGap: null,
+    resume: null
+  }
+
+  const SNAPSHOT_INTERVAL = MULTIPLAYER_CONFIG.BOARD_SNAPSHOT_THROTTLE
   const SCORE_GAP_CHECK_INTERVAL = MULTIPLAYER_CONFIG.SCORE_GAP_CHECK_INTERVAL
 
   /**
    * 启动分差检测定时器
    */
   const startScoreGapChecker = () => {
-    // 使用房间级别的阈值
     const maxGap = roomMaxScoreGap.value
-
-    // 如果禁用了分差判负功能，不启动
-    if (!maxGap || maxGap <= 0) {
-      console.log('[Multiplayer] Score gap check disabled (maxScoreGap = 0)')
-      return
-    }
+    if (!maxGap || maxGap <= 0) return
 
     stopScoreGapChecker()
 
-    scoreGapCheckIntervalId = setInterval(() => {
-      // 检查条件：游戏进行中、有对手快照、有自己的分数
-      if (!isGamePlaying.value || !gameEngine.value || !opponentBoardSnapshot.value) {
-        return
-      }
+    timers.scoreGap = setInterval(() => {
+      if (!isGamePlaying.value || !gameEngine.value || !opponentBoardSnapshot.value) return
 
       const myScore = gameEngine.value.scoring?.score || 0
       const opponentScore = opponentBoardSnapshot.value.score || 0
-      const scoreGap = myScore - opponentScore
-
-      // 如果我方分数落后超过阈值，自动认输
-      if (scoreGap < -maxGap) {
-        console.log(`[Multiplayer] Score gap exceeded! My: ${myScore}, Opponent: ${opponentScore}, Gap: ${scoreGap}`)
-        console.log('[Multiplayer] Auto surrendering due to score gap...')
-
-        // 停止检测
+      
+      if (myScore - opponentScore < -maxGap) {
+        console.log('[Multiplayer] Auto surrendering due to score gap')
         stopScoreGapChecker()
-
-        // 发送认输信号
-        if (wsClient.value && isConnected.value) {
-          wsClient.value.sendSurrender()
-        }
+        if (wsClient.value && isConnected.value) wsClient.value.sendSurrender()
       }
     }, SCORE_GAP_CHECK_INTERVAL)
-
-    console.log(`[Multiplayer] Score gap checker started: MAX_GAP=${maxGap}, INTERVAL=${SCORE_GAP_CHECK_INTERVAL}ms`)
   }
 
-  /**
-   * 停止分差检测定时器
-   */
   const stopScoreGapChecker = () => {
-    if (scoreGapCheckIntervalId) {
-      clearInterval(scoreGapCheckIntervalId)
-      scoreGapCheckIntervalId = null
-      console.log('[Multiplayer] Score gap checker stopped')
+    if (timers.scoreGap) {
+      clearInterval(timers.scoreGap)
+      timers.scoreGap = null
     }
   }
 
   const startSnapshotTimer = () => {
-    if (snapshotIntervalId) {
-      clearInterval(snapshotIntervalId)
-    }
-    snapshotIntervalId = setInterval(() => {
+    stopSnapshotTimer()
+    timers.snapshot = setInterval(() => {
       if (!gameEngine.value || !wsClient.value || !isConnected.value ||
-          !currentRoom.value || gameEngine.value.state !== 'PLAYING') {
-        return
-      }
+          !currentRoom.value || gameEngine.value.state !== 'PLAYING') return
 
       const snapshot = {
         matrix: gameEngine.value.arena.exportMatrix(),
         currentPiece: gameEngine.value.currentPiece ? {
-          shape: gameEngine.value.currentPiece.matrix,  // matrix 是旋转后的实际形状
+          shape: gameEngine.value.currentPiece.matrix,
           x: gameEngine.value.currentPiece.x,
           y: gameEngine.value.currentPiece.y,
           type: gameEngine.value.currentPiece.type
         } : null,
         ghostY: gameEngine.value.ghostY,
         holdPiece: gameEngine.value.holdPiece ? {
-          shape: gameEngine.value.holdPiece.matrix,  // 同上
+          shape: gameEngine.value.holdPiece.matrix,
           type: gameEngine.value.holdPiece.type
         } : null,
         score: gameEngine.value.scoring.score,
@@ -194,7 +178,6 @@ export function useMultiplayer() {
         combo: gameEngine.value.scoring.combo,
         incomingGarbage: gameEngine.value.garbageSystem.getPendingAmount() || 0,
         outgoingGarbage: gameEngine.value.garbageSystem.outgoingQueue.reduce((sum, a) => sum + a.amount, 0) || 0,
-        // 🔧 添加详细的垃圾行队列状态（用于对手小窗显示）
         incomingQueue: gameEngine.value.garbageSystem.incomingQueue.map(g => ({
           amount: g.amount,
           status: g.status
@@ -206,14 +189,12 @@ export function useMultiplayer() {
 
       wsClient.value.sendBoardSnapshot(snapshot)
     }, SNAPSHOT_INTERVAL)
-    console.log(`[Multiplayer] Snapshot timer started: ${SNAPSHOT_INTERVAL}ms`)
   }
 
   const stopSnapshotTimer = () => {
-    if (snapshotIntervalId) {
-      clearInterval(snapshotIntervalId)
-      snapshotIntervalId = null
-      console.log('[Multiplayer] Snapshot timer stopped')
+    if (timers.snapshot) {
+      clearInterval(timers.snapshot)
+      timers.snapshot = null
     }
   }
 
@@ -241,6 +222,18 @@ export function useMultiplayer() {
     wsClient.value = new WebSocketClient(serverUrl)
 
     // 注册事件回调
+    registerEventHandlers()
+
+    // 建立连接
+    wsClient.value.connect()
+  }
+
+  /**
+   * 注册 WebSocket 事件处理器
+   */
+  const registerEventHandlers = () => {
+    if (!wsClient.value) return
+
     wsClient.value.on('Open', (data) => {
       isConnected.value = true
       connecting.value = false
@@ -373,7 +366,11 @@ export function useMultiplayer() {
         const amINewOwner = data.newOwnerId === wsClient.value.playerId
 
         if (amINewOwner) {
-          currentRoom.value.isOwner = true
+          // 🔑 修复：使用解构赋值确保 Vue 响应式更新
+          currentRoom.value = { 
+            ...currentRoom.value, 
+            isOwner: true 
+          }
           isReady.value = true // 新房主默认准备
           errorMessage.value = '你已成为新房主'
           console.log('[Multiplayer] I am the new owner')
@@ -483,9 +480,9 @@ export function useMultiplayer() {
       if (gameEngine.value && gameEngine.value.isPlaying) {
         if (data.isPaused) {
           // 🔑 修复：暂停时清理可能存在的恢复倒计时
-          if (resumeTimeoutRef.value) {
-            clearTimeout(resumeTimeoutRef.value)
-            resumeTimeoutRef.value = null
+          if (timers.resume) {
+            clearTimeout(timers.resume)
+            timers.resume = null
           }
           
           // 立即暂停
@@ -499,8 +496,8 @@ export function useMultiplayer() {
           if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 3) // 通知 UI 显示倒计时
           
           // 🔑 修复：存储 timeout 引用以便清理
-          resumeTimeoutRef.value = setTimeout(() => {
-            resumeTimeoutRef.value = null
+          timers.resume = setTimeout(() => {
+            timers.resume = null
             
             // 🔑 修复：在倒计时结束时，检查连接状态和房间状态，防止意外恢复
             if (isConnected.value && currentRoom.value && gameEngine.value && gameEngine.value.state === 'PAUSED') {
@@ -560,9 +557,6 @@ export function useMultiplayer() {
         opponentBoardSnapshot.value = data.snapshot
       }
     })
-
-    // 建立连接
-    wsClient.value.connect()
   }
 
   /**
@@ -570,14 +564,13 @@ export function useMultiplayer() {
    */
   const disconnect = () => {
     // 🔑 修复：断开连接时清理恢复倒计时
-    if (resumeTimeoutRef.value) {
-      clearTimeout(resumeTimeoutRef.value)
-      resumeTimeoutRef.value = null
+    if (timers.resume) {
+      clearTimeout(timers.resume)
+      timers.resume = null
     }
 
-    // 🔧 停止快照定时器
+    // 🔧 停止所有定时器
     stopSnapshotTimer()
-    // 🔧 停止分差检测定时器
     stopScoreGapChecker()
 
     if (wsClient.value) {
@@ -628,9 +621,9 @@ export function useMultiplayer() {
     }
 
     // 🔑 修复：离开房间时清理恢复倒计时
-    if (resumeTimeoutRef.value) {
-      clearTimeout(resumeTimeoutRef.value)
-      resumeTimeoutRef.value = null
+    if (timers.resume) {
+      clearTimeout(timers.resume)
+      timers.resume = null
     }
 
     // 🔧 停止快照定时器
@@ -703,14 +696,6 @@ export function useMultiplayer() {
     // 开始游戏时，清除上局结果
     errorMessage.value = ''
     wsClient.value.sendGameStart()
-  }
-
-  // 原始回调备份，用于解绑时恢复
-  const originalCallbacks = {
-    onAttack: null,
-    onScore: null,
-    onPieceLock: null,  // 🔧 新增：备份方块锁定回调
-    gameOver: null
   }
 
   /**
@@ -806,12 +791,6 @@ export function useMultiplayer() {
     }
   }
 
-  // ========== 页面可见性变化处理（iOS Safari 后台问题修复）==========
-  // 记录页面隐藏的时间
-  let lastHiddenTime = 0
-  // 存储当前的服务器 URL，用于重连
-  let currentServerUrl = null
-
   /**
    * 处理页面可见性变化
    * iOS Safari 在后台时会暂停 JS 执行，导致心跳停止，服务器会认为断开连接
@@ -884,15 +863,14 @@ export function useMultiplayer() {
   const handleConnectionLost = () => {
     console.log('[Multiplayer] Handling connection lost...')
 
-    // 停止快照定时器
+    // 停止所有定时器
     stopSnapshotTimer()
-    // 停止分差检测定时器
     stopScoreGapChecker()
 
     // 清理恢复倒计时
-    if (resumeTimeoutRef.value) {
-      clearTimeout(resumeTimeoutRef.value)
-      resumeTimeoutRef.value = null
+    if (timers.resume) {
+      clearTimeout(timers.resume)
+      timers.resume = null
     }
 
     // 重置连接状态
@@ -926,10 +904,14 @@ export function useMultiplayer() {
     // 移除可见性变化监听
     document.removeEventListener('visibilitychange', handleVisibilityChange)
 
-    // 🔧 停止快照定时器
+    // 🔧 停止所有定时器
     stopSnapshotTimer()
-    // 🔧 停止分差检测定时器
     stopScoreGapChecker()
+    if (timers.resume) {
+      clearTimeout(timers.resume)
+      timers.resume = null
+    }
+    
     disconnect()
     unbindGameEngine()
   })
@@ -983,7 +965,7 @@ export function useMultiplayer() {
   }
 
   return {
-    // 状态
+    // --- 状态 (State) ---
     isConnected,
     connecting,
     errorMessage,
@@ -993,10 +975,18 @@ export function useMultiplayer() {
     isReady,
     opponentReady,
     isGamePlaying,
-    roomPreset,  // 新增：房间难度预设
-    opponentBoardSnapshot,  // NEW: 对手棋盘快照
+    roomPreset,
+    opponentBoardSnapshot,
+    assignedPlayerName,
 
-    // 方法
+    // --- 计算属性 (Computed) ---
+    isInRoom: computed(() => currentRoom.value !== null),
+    playerName: computed(() => assignedPlayerName.value || '未连接'),
+    canStartGame: computed(() => {
+      return currentRoom.value?.isOwner && currentRoom.value?.opponentName && opponentReady.value
+    }),
+
+    // --- 核心动作 (Actions) ---
     connect,
     disconnect,
     createRoom,
@@ -1008,18 +998,15 @@ export function useMultiplayer() {
     sendPause,
     surrender,
     sendAttack,
+    
+    // --- 引擎绑定 (Engine Bridge) ---
     bindGameEngine,
     unbindGameEngine,
-    setOnGameStarting,  // 新增：设置游戏开始回调
-    setOnExecuteGameStart, // 新增：设置核心启动逻辑回调
-    setOnGamePauseSync, // 新增：设置暂停同步回调
-    setOnGameEnd: (cb) => { callbacks.onGameEnd = cb }, // 新增：设置游戏结束回调
 
-    // 计算属性
-    isInRoom: computed(() => currentRoom.value !== null),
-    playerName: computed(() => assignedPlayerName.value || '未连接'),
-    canStartGame: computed(() => {
-      return currentRoom.value?.isOwner && currentRoom.value?.opponentName && opponentReady.value
-    })
+    // --- 回调设置 (Callback Setters) ---
+    setOnGameStarting,
+    setOnExecuteGameStart,
+    setOnGamePauseSync,
+    setOnGameEnd: (cb) => { callbacks.onGameEnd = cb }
   }
 }

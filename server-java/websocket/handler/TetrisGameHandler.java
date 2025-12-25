@@ -267,8 +267,39 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                 "reason", "left"
         ), null);
 
-        // 如果房主离开或房间空了，删除房间
-        if (playerId.equals(room.getOwnerId()) || room.isEmpty()) {
+        // 房主离开处理
+        if (playerId.equals(room.getOwnerId())) {
+            if (room.isEmpty()) {
+                // 房间空了，删除房间
+                logger.info("房间 {} 因房主离开且无其他玩家而删除", room.getRoomName());
+                roomManager.removeRoom(roomId);
+            } else {
+                // 房间还有其他玩家，转移房主
+                Player newOwner = room.getPlayers().stream().findFirst().orElse(null);
+                if (newOwner != null) {
+                    room.setOwnerId(newOwner.getPlayerId());
+                    room.setOwnerName(newOwner.getPlayerName());
+                    newOwner.setReady(true); // 新房主默认准备
+                    logger.info("房间 {} 房主转移给 {}", room.getRoomName(), newOwner.getPlayerName());
+
+                    // 1. 通知房间内所有人房主变更
+                    broadcastToRoom(room, "owner_changed", ImmutableMap.of(
+                            "roomId", room.getRoomId(),
+                            "newOwnerId", newOwner.getPlayerId(),
+                            "newOwnerName", newOwner.getPlayerName()
+                    ), null);
+
+                    // 2. 广播新房主的准备状态
+                    broadcastToRoom(room, "player_ready", ImmutableMap.of(
+                            "playerId", newOwner.getPlayerId(),
+                            "playerName", newOwner.getPlayerName(),
+                            "isReady", true
+                    ), null);
+                }
+            }
+        } else if (room.isEmpty()) {
+            // 非房主离开但房间空了，删除房间
+            logger.info("房间 {} 因变空而删除", room.getRoomName());
             roomManager.removeRoom(roomId);
         }
 
@@ -730,11 +761,18 @@ public class TetrisGameHandler extends TextWebSocketHandler {
                                 newOwner.setReady(true); // 新房主默认准备
                                 logger.info("房间 {} 房主转移给 {}", room.getRoomName(), newOwner.getPlayerName());
 
-                                // 通知新房主
+                                // 1. 通知房间内所有人房主变更
                                 broadcastToRoom(room, "owner_changed", ImmutableMap.of(
                                         "roomId", room.getRoomId(),
                                         "newOwnerId", newOwner.getPlayerId(),
                                         "newOwnerName", newOwner.getPlayerName()
+                                ), null);
+
+                                // 2. 广播新房主的准备状态（房主默认准备）
+                                broadcastToRoom(room, "player_ready", ImmutableMap.of(
+                                        "playerId", newOwner.getPlayerId(),
+                                        "playerName", newOwner.getPlayerName(),
+                                        "isReady", true
                                 ), null);
                             }
                         }
