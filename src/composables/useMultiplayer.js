@@ -387,6 +387,12 @@ export function useMultiplayer() {
       isGamePlaying.value = true // 标记游戏开始
       const countdown = data.countdown || 3
 
+      // 提取共享种子（确保双方方块序列一致）
+      const sharedSeed = data.seed !== undefined ? data.seed : null
+      if (sharedSeed !== null) {
+        console.log('[Multiplayer] Received shared seed:', sharedSeed)
+      }
+
       // 触发外部回调（关闭大厅UI等）
       if (callbacks.onGameStarting) {
         callbacks.onGameStarting(data)
@@ -412,6 +418,12 @@ export function useMultiplayer() {
             }
           } else {
             console.log('[Multiplayer] No room preset, using default')
+          }
+
+          // 🎲 传递共享种子（确保双方方块序列一致）
+          if (sharedSeed !== null) {
+            startOptions.seed = sharedSeed
+            console.log('[Multiplayer] Using shared seed for randomizer:', sharedSeed)
           }
 
           // 🔧 FIX: 在联机模式启动时，重置主题到0分对应的主题（与单机模式保持一致）

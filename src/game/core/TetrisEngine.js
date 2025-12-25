@@ -140,6 +140,7 @@ export class TetrisEngine {
      * 启动游戏
      * @param {Object} startOptions - 启动配置（可选）
      * @param {Object} startOptions.garbageOptions - 垃圾行系统配置
+     * @param {number|null} startOptions.seed - 随机种子（联机模式使用，确保双方方块序列一致）
      */
     start(startOptions = {}) {
         console.log('[TetrisEngine] start() called with options:', startOptions)
@@ -168,7 +169,15 @@ export class TetrisEngine {
         this.holdDirty = true
         this.renderer.drawHoldPiece(null)
 
-        this.randomizer = new Randomizer()
+        // 重置随机器（支持种子）
+        // seed 为 null 时使用 Math.random（单机模式）
+        // seed 有值时使用种子随机（联机模式，确保双方序列一致）
+        const seed = startOptions.seed !== undefined ? startOptions.seed : null
+        this.randomizer.reset(seed)
+        if (seed !== null) {
+            console.log('[TetrisEngine] Using seeded randomizer, seed:', seed)
+        }
+
         this.callbacks.onScore({
             score: 0, lines: 0, level: 1, combo: this.scoring.combo,
             theme: this.renderer.currentTheme
@@ -180,6 +189,9 @@ export class TetrisEngine {
         this.nextPiece = this.previewQueue[0] // 保持兼容性
         this.nextDirty = true
         this.queueDirty = true
+
+        // 通知 Vue 队列已更新（确保游戏开始时预览队列立即显示）
+        this.callbacks.onQueueUpdate?.(this.previewQueue)
 
         this.updateGhost()
         this.renderer.drawNextPiece(this.nextPiece)

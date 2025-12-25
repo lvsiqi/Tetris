@@ -358,13 +358,18 @@ public class TetrisGameHandler extends TextWebSocketHandler {
         room.setStatus(RoomStatus.PLAYING);
         room.setStartedAt(System.currentTimeMillis());
 
-        logger.info("房间 {} 游戏开始", roomId);
+        // 生成共享随机种子（确保双方方块序列一致）
+        // 使用当前时间戳与随机数异或，生成更分散的种子
+        long seed = System.currentTimeMillis() ^ random.nextLong();
 
-        // 广播游戏开始（3秒倒计时）
+        logger.info("房间 {} 游戏开始, 随机种子: {}", roomId, seed);
+
+        // 广播游戏开始（3秒倒计时 + 共享种子）
         broadcastToRoom(room, "game_start", ImmutableMap.of(
                 "roomId", roomId,
                 "countdown", 3,
-                "startTime", System.currentTimeMillis() + 3000
+                "startTime", System.currentTimeMillis() + 3000,
+                "seed", seed  // 新增：共享随机种子
         ), null);
     }
 

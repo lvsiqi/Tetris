@@ -7,18 +7,47 @@ import { Piece } from '../models/Piece'
  * - 使用队列(queue)存储待取方块，支持预览任意数量
  * - 始终保持至少 14 个方块可预览（2 个完整 Bag）
  * - 炸弹在生成 Bag 时按概率随机插入，保证预览一致性
+ * - 支持种子随机：联机模式下双方使用相同种子，生成相同序列
  */
 export class Randomizer {
-    constructor() {
+    /**
+     * @param {number|null} seed - 随机种子（null 表示使用 Math.random）
+     */
+    constructor(seed = null) {
         // 使用队列代替栈，先进先出
         this.queue = []
         // 记录每个 Bag 的结束位置（索引，不含该位置）
         this.bagBoundaries = []
         // 预览数量（可配置）
         this.previewCount = 6
+
+        // 种子随机支持
+        this._seed = seed
+        this._seedState = seed  // 内部状态，用于迭代
+
         // 初始化时填充两个 Bag
         this._fillBag()
         this._fillBag()
+    }
+
+    /**
+     * 种子伪随机数生成器（Mulberry32 算法）
+     * - 轻量、快速、分布均匀
+     * - 相同种子产生相同序列
+     * @returns {number} 0-1 之间的随机数
+     * @private
+     */
+    _random() {
+        // 无种子时使用原生随机
+        if (this._seed === null) {
+            return Math.random()
+        }
+
+        // Mulberry32 算法
+        this._seedState = (this._seedState + 0x6D2B79F5) | 0
+        let t = Math.imul(this._seedState ^ (this._seedState >>> 15), 1 | this._seedState)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
     }
 
     /**
@@ -93,17 +122,17 @@ export class Randomizer {
         // 创建包含 1-7 的数组
         const pieces = [1, 2, 3, 4, 5, 6, 7]
 
-        // Fisher-Yates 洗牌算法
+        // Fisher-Yates 洗牌算法（使用种子随机）
         for (let i = pieces.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
+            const j = Math.floor(this._random() * (i + 1));
             [pieces[i], pieces[j]] = [pieces[j], pieces[i]]
         }
 
         // 按配置概率在这个 Bag 中插入一个炸弹
         // 每个 Bag 有 BOMB_BAG_PROBABILITY 的概率出现一个炸弹
-        if (Math.random() < BOMB_BAG_PROBABILITY) {
+        if (this._random() < BOMB_BAG_PROBABILITY) {
             // 随机位置插入炸弹
-            const bombIndex = Math.floor(Math.random() * (pieces.length + 1))
+            const bombIndex = Math.floor(this._random() * (pieces.length + 1))
             pieces.splice(bombIndex, 0, BLOCK_TYPES.BOMB)
         }
 
@@ -132,9 +161,16 @@ export class Randomizer {
 
     /**
      * 重置随机器（新游戏时调用）
+     * @param {number|null} seed - 新的随机种子（可选，null 表示使用 Math.random）
      */
-    reset() {
+    reset(seed = null) {
         this.queue = []
+        this.bagBoundaries = []
+
+        // 更新种子
+        this._seed = seed
+        this._seedState = seed
+
         this._fillBag()
         this._fillBag()
     }
