@@ -135,12 +135,11 @@ export default {
     // 获取分段样式
     const getSegmentStyle = (garbage) => {
       const height = (garbage.amount / MAX_CAPACITY) * 100
-      let color = '#00f2ff' // 默认青色 (Queued)
-      
+      // 两阶段状态机：pending(待激活/缓冲中) → active(已激活/红色)
+      let color = '#ffaa00' // 待激活 (Pending) - 橙黄色
+
       if (garbage.status === 'active') {
-        color = '#ff0044' // 红色 (Active)
-      } else if (garbage.status === 'winding') {
-        color = '#ffaa00' // 橙黄色 (Winding) - 稍微深一点，过渡更自然
+        color = '#ff0044' // 已激活 (Active) - 红色
       }
 
       return {
@@ -348,18 +347,14 @@ export default {
   box-sizing: border-box;
 }
 
-/* 不同状态的样式 */
+/* 不同状态的样式（两阶段状态机） */
 .energy-segment.active {
   z-index: 3;
   animation: active-glow-pulse 1.5s ease-in-out infinite;
 }
 
-.energy-segment.winding {
-  opacity: 0.9;
-}
-
-.energy-segment.queued {
-  opacity: 0.6;
+.energy-segment.pending {
+  opacity: 0.8;
 }
 
 /* 呼吸发光动画 */

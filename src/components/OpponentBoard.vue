@@ -286,18 +286,17 @@ export default {
 
     /**
      * 获取接收槽分段样式
+     * 两阶段状态机：pending(待激活) → active(已激活)
      */
     const getIncomingSegmentStyle = (garbage) => {
       const height = (garbage.amount / MAX_CAPACITY) * 100
-      let color = '#00f2ff' // 默认青色 (Queued)
-      let opacity = 0.6 // queued 状态透明度
+      // 两阶段状态机
+      let color = '#ffaa00' // 待激活 (Pending) - 橙黄色
+      let opacity = 0.8
 
       if (garbage.status === 'active') {
-        color = '#ff0044' // 红色 (Active)
+        color = '#ff0044' // 已激活 (Active) - 红色
         opacity = 1.0
-      } else if (garbage.status === 'winding') {
-        color = '#ffaa00' // 橙黄色 (Winding)
-        opacity = 0.9
       }
 
       return {

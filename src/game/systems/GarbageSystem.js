@@ -53,7 +53,14 @@ export class GarbageSystem {
         this.isTanking = false
 
         // 接收槽：对手发送给我的攻击（按时间排序）
+        // 状态机：pending(待激活/缓冲中) → active(已激活/红色)
         this.incomingQueue = []
+
+        // Windup 分批发送队列（进攻方）
+        this.windupSendQueue = []
+
+        // 🔑 防御性坦克标记：消行时锁定，本次不插入垃圾行
+        this.garbageLocked = false
 
         // B2B 状态
         this.b2bLevel = 0              // B2B 等级
@@ -190,18 +197,21 @@ export class GarbageSystem {
         const cancelled = this.cancelGarbage(finalDamage)
         const sent = finalDamage - cancelled
 
-        // 10.5 重置坦克计时器 (TETR.IO 风格)
+        // 10.5 坦克机制 (TETR.IO 风格)
         if (rowCount > 0) {
             // 进攻性坦克：延迟发送攻击
             this.tankTimer = this.options.tankDelay
             this.isTanking = true
 
-            // 防御性坦克：推迟接收槽垃圾行的激活时间
-            this._resetIncomingTimers()
+            // 🔑 防御性坦克：消行时锁定，本次锁定不插入垃圾行
+            this.garbageLocked = true
+        } else {
+            // 无消行时解锁，允许插入垃圾行
+            this.garbageLocked = false
         }
 
-        // 11. 更新状态（Combo 和 B2B）
-        this._updateState(rowCount, isDifficult, actionType)
+        // 11. 更新状态（B2B）
+        this._updateState(rowCount, isDifficult)
 
         // 12. 生成洞口列（由发送方决定）
         const holeColumn = this._generateHoleColumn()
@@ -317,37 +327,54 @@ export class GarbageSystem {
     // ==================== 接收槽管理 ====================
 
     /**
-     * 接收对手的攻击
+     * 接收对手的攻击（支持多洞口）
+     *
+     * 🔑 关键：垃圾行洞口是每次消行时决定的
+     * - 单次消行产生的垃圾行共享一个洞口
+     * - 坦克合并发送的多次攻击，每次攻击有独立洞口
+     *
      * @param {number} amount - 垃圾行数量
-     * @param {number} holeColumn - 洞口列
+     * @param {number|Array<number>} holeColumnOrHoles - 洞口列（单个数字）或每行洞口数组
      * @param {string} fromPlayer - 发送玩家ID
      * @returns {boolean} 是否成功接收
      */
-    receiveAttack(amount, holeColumn, fromPlayer = null) {
+    receiveAttack(amount, holeColumnOrHoles, fromPlayer = null) {
         if (amount <= 0) return false
 
+        // 🔑 兼容两种格式：单洞口（数字）或多洞口（数组）
+        let holes
+        if (Array.isArray(holeColumnOrHoles)) {
+            holes = holeColumnOrHoles
+        } else {
+            // 单洞口：扩展为数组
+            holes = Array(amount).fill(holeColumnOrHoles)
+        }
+
         let remainingIncoming = amount
+        let holeIndex = 0  // 当前处理到第几个洞口
 
         // 🔑 修复：TETR.IO 风格 - 接收攻击时，优先从自己的坦克槽 (Outgoing) 中抵消
         if (this.outgoingTotal > 0) {
             // 遍历发送槽（从最新的开始，即 LIFO）
             for (let i = this.outgoingQueue.length - 1; i >= 0; i--) {
                 const outgoing = this.outgoingQueue[i]
-                
+
                 if (remainingIncoming >= outgoing.amount) {
                     // 垃圾行更多，完全抵消这条攻击
                     remainingIncoming -= outgoing.amount
+                    holeIndex += outgoing.amount  // 跳过被抵消的洞口
                     this.stats.totalCancelled += outgoing.amount
                     this.outgoingTotal -= outgoing.amount
                     this.outgoingQueue.splice(i, 1)
                 } else {
                     // 攻击更多，部分抵消
+                    holeIndex += remainingIncoming  // 跳过被抵消的洞口
                     outgoing.amount -= remainingIncoming
                     this.stats.totalCancelled += remainingIncoming
                     this.outgoingTotal -= remainingIncoming
                     remainingIncoming = 0
                 }
-                
+
                 if (remainingIncoming <= 0) break
             }
         }
@@ -368,16 +395,44 @@ export class GarbageSystem {
 
         const now = Date.now()
 
-        // 添加到接收槽
-        this.incomingQueue.push({
-            amount: remainingIncoming,
-            holeColumn: holeColumn,
-            fromPlayer: fromPlayer,
-            receivedAt: now,
-            activateAt: now + this.options.activationDelay,
-            status: 'queued',  // 'queued' | 'winding' | 'active'
-            windupChunk: null  // Windup 分块索引
-        })
+        // 🔑 提取剩余未被抵消的洞口
+        const remainingHoles = holes.slice(holeIndex, holeIndex + remainingIncoming)
+
+        // 🔑 按洞口分组添加到接收槽
+        // 连续相同洞口的行合并为一条记录，不同洞口分开存储
+        let currentHole = remainingHoles[0]
+        let currentCount = 0
+
+        for (let i = 0; i < remainingHoles.length; i++) {
+            if (remainingHoles[i] === currentHole) {
+                currentCount++
+            } else {
+                // 洞口变化，保存当前组
+                this.incomingQueue.push({
+                    amount: currentCount,
+                    holeColumn: currentHole,
+                    fromPlayer: fromPlayer,
+                    receivedAt: now,
+                    activateAt: now + this.options.activationDelay,
+                    status: 'pending'
+                })
+                // 开始新组
+                currentHole = remainingHoles[i]
+                currentCount = 1
+            }
+        }
+
+        // 保存最后一组
+        if (currentCount > 0) {
+            this.incomingQueue.push({
+                amount: currentCount,
+                holeColumn: currentHole,
+                fromPlayer: fromPlayer,
+                receivedAt: now,
+                activateAt: now + this.options.activationDelay,
+                status: 'pending'
+            })
+        }
 
         this.stats.totalReceived += remainingIncoming
 
@@ -436,11 +491,10 @@ export class GarbageSystem {
         let remaining = amount
         let cancelled = 0
 
-        // 定义抵消优先级顺序
+        // 定义抵消优先级顺序（两阶段状态机）
         const priorities = []
         if (this.options.allowActiveCancel) priorities.push('active')
-        if (this.options.allowWindingCancel) priorities.push('winding')
-        if (this.options.allowQueuedCancel) priorities.push('queued')
+        if (this.options.allowPendingCancel) priorities.push('pending')
 
         const isFIFO = this.options.cancelStrategy === 'FIFO'
 
@@ -453,7 +507,7 @@ export class GarbageSystem {
                 for (let i = 0; i < this.incomingQueue.length; i++) {
                     if (remaining <= 0) break
                     const garbage = this.incomingQueue[i]
-                    
+
                     if (garbage.status !== status) continue
 
                     if (remaining >= garbage.amount) {
@@ -472,7 +526,7 @@ export class GarbageSystem {
                 for (let i = this.incomingQueue.length - 1; i >= 0; i--) {
                     if (remaining <= 0) break
                     const garbage = this.incomingQueue[i]
-                    
+
                     if (garbage.status !== status) continue
 
                     if (remaining >= garbage.amount) {
@@ -501,50 +555,147 @@ export class GarbageSystem {
         // 1. 更新坦克计时器 (TETR.IO 风格)
         if (this.isTanking && this.outgoingQueue.length > 0) {
             this.tankTimer -= deltaTime
-            
+
             if (this.tankTimer <= 0) {
                 this.tankTimer = 0
                 this.isTanking = false
-                
-                // 坦克到期，发送所有累积的攻击
-                const totalAmount = this.outgoingTotal
-                if (totalAmount > 0) {
-                    // 合并所有 pending 的攻击为一个大的攻击包发送
-                    const lastAttack = this.outgoingQueue[this.outgoingQueue.length - 1]
-                    
-                    // 提取所有攻击的结构（行数和洞口），用于接收端生成“杂乱”的垃圾行
-                    const structure = this.outgoingQueue.map(a => ({
-                        amount: a.amount,
-                        holeColumn: a.holeColumn
-                    }))
 
-                    const combinedAttack = {
-                        ...lastAttack,
-                        sent: totalAmount,
-                        damage: this.outgoingQueue.reduce((sum, a) => sum + a.damage, 0),
-                        amount: totalAmount,
-                        isTankRelease: true,
-                        structure: structure // 附带结构信息
-                    }
-                    
-                    // 🔑 修复：先清空队列，再执行回调，确保 UI 看到的是清空后的状态
-                    this.outgoingQueue = []
-                    this.outgoingTotal = 0
-                    
-                    if (onAttackCallback) {
-                        onAttackCallback(combinedAttack)
-                    }
-
-                    // 触发状态变化回调
-                    if (this.onStateChange) {
-                        this.onStateChange()
-                    }
-                }
+                // 坦克到期，发送累积的攻击
+                this._releaseTankAttacks(onAttackCallback)
             }
         }
 
-        // 2. 更新接收槽状态
+        // 2. 处理 Windup 分批发送队列
+        this._processWindupSending(deltaTime, onAttackCallback)
+
+        // 3. 更新接收槽状态
         this.updateIncoming(deltaTime)
+    }
+
+    /**
+     * 释放坦克累积的攻击
+     * 如果总量超过 Windup 阈值，分批发送
+     *
+     * 🔑 关键：每次消行产生的攻击有独立洞口
+     * - Tetris 产生的 4 行共享一个洞口
+     * - Double 产生的 2 行共享另一个洞口
+     * - 坦克合并发送时需要保留每个攻击的原始洞口结构
+     *
+     * @private
+     */
+    _releaseTankAttacks(onAttackCallback) {
+        const totalAmount = this.outgoingTotal
+        if (totalAmount <= 0) return
+
+        // 🔑 展开每一行的洞口信息
+        // 例如：[{amount:4, hole:3}, {amount:2, hole:7}]
+        //    → [3,3,3,3,7,7]（每行一个洞口）
+        const expandedHoles = []
+        for (const attack of this.outgoingQueue) {
+            for (let i = 0; i < attack.amount; i++) {
+                expandedHoles.push(attack.holeColumn)
+            }
+        }
+
+        // 提取所有攻击的结构（用于直接发送时保留完整信息）
+        const structure = this.outgoingQueue.map(a => ({
+            amount: a.amount,
+            holeColumn: a.holeColumn
+        }))
+
+        const lastAttack = this.outgoingQueue[this.outgoingQueue.length - 1]
+
+        // 清空发送槽
+        this.outgoingQueue = []
+        this.outgoingTotal = 0
+
+        // 判断是否需要 Windup 分批发送
+        if (totalAmount > this.options.windupThreshold) {
+            // 分批发送：按行分割，保留每行的原始洞口
+            const chunkSize = this.options.windupChunkSize
+            let lineIndex = 0  // 当前处理到第几行
+
+            while (lineIndex < expandedHoles.length) {
+                // 计算本批次的行数
+                const chunkAmount = Math.min(chunkSize, expandedHoles.length - lineIndex)
+
+                // 🔑 提取本批次每行的洞口
+                const chunkHoles = expandedHoles.slice(lineIndex, lineIndex + chunkAmount)
+
+                this.windupSendQueue.push({
+                    amount: chunkAmount,
+                    // 保留每行的洞口数组，供接收方使用
+                    holes: chunkHoles,
+                    // 兼容：单洞口字段使用第一行的洞口
+                    holeColumn: chunkHoles[0],
+                    state: { ...lastAttack.state },
+                    sendAt: Date.now() + (this.windupSendQueue.length * this.options.windupChunkDelay)
+                })
+
+                lineIndex += chunkAmount
+            }
+        } else {
+            // 直接发送（不分批），保留完整结构信息
+            const combinedAttack = {
+                ...lastAttack,
+                sent: totalAmount,
+                damage: totalAmount,
+                amount: totalAmount,
+                isTankRelease: true,
+                structure: structure,
+                // 🔑 同时传递展开的洞口数组
+                holes: expandedHoles
+            }
+
+            if (onAttackCallback) {
+                onAttackCallback(combinedAttack)
+            }
+        }
+
+        // 触发状态变化回调
+        if (this.onStateChange) {
+            this.onStateChange()
+        }
+    }
+
+    /**
+     * 处理 Windup 分批发送队列
+     * @private
+     */
+    _processWindupSending(_deltaTime, onAttackCallback) {
+        if (!this.windupSendQueue || this.windupSendQueue.length === 0) return
+
+        const now = Date.now()
+        const toSend = []
+
+        // 收集所有到期的攻击
+        this.windupSendQueue = this.windupSendQueue.filter(chunk => {
+            if (now >= chunk.sendAt) {
+                toSend.push(chunk)
+                return false // 从队列移除
+            }
+            return true
+        })
+
+        // 发送到期的攻击
+        for (const chunk of toSend) {
+            if (onAttackCallback) {
+                onAttackCallback({
+                    sent: chunk.amount,
+                    amount: chunk.amount,
+                    holeColumn: chunk.holeColumn,
+                    // 🔑 传递每行的洞口数组
+                    holes: chunk.holes,
+                    state: chunk.state,
+                    isWindupChunk: true,
+                    isTankRelease: true  // 🔑 修复：Windup 也是坦克释放的一部分
+                })
+            }
+        }
+
+        if (toSend.length > 0 && this.onStateChange) {
+            this.onStateChange()
+        }
     }
 
     /**
@@ -567,6 +718,7 @@ export class GarbageSystem {
 
     /**
      * 更新接收槽状态（每帧调用）
+     * 两阶段状态机：pending(待激活) → active(已激活)
      * @param {number} _deltaTime - 时间增量（ms）（保留参数以便未来扩展）
      */
     updateIncoming(_deltaTime) {
@@ -576,25 +728,17 @@ export class GarbageSystem {
         // 更新每个垃圾行的状态
         for (const garbage of this.incomingQueue) {
             const oldStatus = garbage.status
-            const timeUntilActive = garbage.activateAt - now
 
-            // 根据剩余时间更新状态
-            if (timeUntilActive <= 0) {
-                garbage.status = 'active'  // 已激活（红色）
-            } else if (timeUntilActive <= this.options.windingThreshold) {
-                garbage.status = 'winding'  // 即将激活（橙色）
-            } else {
-                garbage.status = 'queued'  // 排队中（黄色）
+            // 简化为两阶段：时间到了就激活
+            if (now >= garbage.activateAt) {
+                garbage.status = 'active'
             }
+            // 否则保持 pending 状态
 
-            // 检测状态变化
             if (oldStatus !== garbage.status) {
                 stateChanged = true
             }
         }
-
-        // Windup 分块处理（大量垃圾行时分批激活）
-        this._processWindup(now)
 
         // 🔑 优化：节流回调，最多每 100ms 触发一次
         if (stateChanged && this.onStateChange) {
@@ -607,43 +751,18 @@ export class GarbageSystem {
     }
 
     /**
-     * Windup 分块处理
-     * @private
-     */
-    _processWindup(now) {
-        // 计算总排队量
-        const totalQueued = this.incomingQueue
-            .filter(g => g.status === 'queued')
-            .reduce((sum, g) => sum + g.amount, 0)
-
-        // 如果总量超过阈值，应用 Windup
-        if (totalQueued > this.options.windupThreshold) {
-            const chunks = Math.ceil(totalQueued / this.options.windupChunkSize)
-            let chunkIndex = 0
-
-            for (const garbage of this.incomingQueue) {
-                // 只处理尚未分配 Windup 的排队垃圾行
-                if (garbage.status === 'queued' && garbage.windupChunk === null) {
-                    garbage.windupChunk = chunkIndex
-                    // 延迟激活时间
-                    garbage.activateAt = now +
-                        this.options.activationDelay +
-                        (chunkIndex * this.options.windupChunkDelay)
-
-                    chunkIndex = (chunkIndex + 1) % chunks
-                }
-            }
-        }
-    }
-
-    /**
      * 获取已激活的垃圾行（用于插入场地）
-     * 🔑 修复：将获取和移除操作合并为原子操作，避免时间窗口导致的状态不一致
+     * 🔑 防御性坦克：如果 garbageLocked=true，返回空数组（本次不插入）
      *
      * @param {boolean} removeFromQueue - 是否同时从队列中移除（默认true）
      * @returns {Array} 垃圾行数据 [{holeColumn, fromPlayer}]
      */
     getActiveGarbage(removeFromQueue = true) {
+        // 🔑 防御性坦克：消行时锁定，本次不插入垃圾行
+        if (this.garbageLocked) {
+            return []
+        }
+
         const garbageLines = []
         let totalFlushed = 0
 
@@ -686,38 +805,18 @@ export class GarbageSystem {
     }
 
     /**
-     * @deprecated 该方法已废弃，逻辑已合并到 getActiveGarbage 中
-     * 移除已插入的垃圾行
-     * @param {number} count - 已插入的数量
-     */
-    removeInserted(count) {
-        // 兼容性保留：防止旧代码调用出错
-        // 实际上 getActiveGarbage(true) 已经完成了移除操作
-        console.warn('[GarbageSystem] removeInserted is deprecated, use getActiveGarbage(true) instead')
-
-        let remaining = count
-
-        for (let i = 0; i < this.incomingQueue.length && remaining > 0; i++) {
-            const garbage = this.incomingQueue[i]
-
-            if (garbage.status !== 'active') continue
-
-            if (remaining >= garbage.amount) {
-                remaining -= garbage.amount
-                this.incomingQueue.splice(i, 1)
-                i--  // 调整索引
-            } else {
-                garbage.amount -= remaining
-                remaining = 0
-            }
-        }
-    }
-
-    /**
      * 获取待接收垃圾行总数
      */
     getPendingAmount() {
         return this.incomingQueue.reduce((sum, g) => sum + g.amount, 0)
+    }
+
+    /**
+     * 解锁垃圾行插入（方块锁定且无消行时调用）
+     * 允许下次插入垃圾行
+     */
+    unlockGarbage() {
+        this.garbageLocked = false
     }
 
     // ==================== 内部辅助方法 ====================
@@ -740,7 +839,7 @@ export class GarbageSystem {
      * 注意：Combo 由 ScoringSystem 统一管理
      * @private
      */
-    _updateState(rowCount, isDifficult, actionType) {
+    _updateState(rowCount, isDifficult) {
         // 更新 B2B
         if (isDifficult) {
             this.b2bLevel++
@@ -759,32 +858,6 @@ export class GarbageSystem {
             this.b2bLevel = 0
             this.b2bCharge = 0
             this.lastClearWasDifficult = false
-        }
-    }
-
-    /**
-     * 重置接收槽中所有垃圾行的激活计时器（防御性坦克）
-     * @private
-     */
-    _resetIncomingTimers() {
-        if (this.incomingQueue.length === 0) return
-
-        const now = Date.now()
-        for (const garbage of this.incomingQueue) {
-            // 1. 重新计算激活时间：从现在开始重新计时
-            garbage.activateAt = now + this.options.activationDelay
-            
-            // 2. 强制退回到最初始的“排队中”状态（黄色）
-            garbage.status = 'queued'
-            
-            // 3. 🔑 关键：重置 Windup 分块索引
-            // 这样 updateIncoming 中的 _processWindup 才会重新为它们分配分块时间
-            garbage.windupChunk = null
-        }
-
-        // 4. 立即触发状态变化回调，通知 Vue 更新 UI
-        if (this.onStateChange) {
-            this.onStateChange()
         }
     }
 

@@ -110,13 +110,13 @@ export const VISUAL_CONFIG = {
 // ==================== 延迟与激活配置 ====================
 export const DELAY_CONFIG = {
     // 垃圾行激活延迟（Activation Delay）
+    // 两阶段状态机：pending(待激活) → active(已激活)
     ACTIVATION_DELAY: 1000,      // 接收到激活的延迟（ms）
-    WINDING_THRESHOLD: 500,      // 进入 winding 状态的时间阈值（ms）
 
-    // Windup 分块机制（大量垃圾行时分批激活）
-    WINDUP_THRESHOLD: 8,         // 触发 Windup 的最小垃圾行数
-    WINDUP_CHUNK_SIZE: 4,        // 每块大小（行数）
-    WINDUP_CHUNK_DELAY: 500,     // 分块间隔（ms）
+    // Windup 分块机制（大量攻击时分批发送，防止瞬间暴毙）
+    WINDUP_THRESHOLD: 8,         // 触发 Windup 的最小攻击行数
+    WINDUP_CHUNK_SIZE: 4,        // 每批发送的行数
+    WINDUP_CHUNK_DELAY: 500,     // 分批间隔（ms）
 
     // 网络延迟（仅联机模式，服务端转发延迟）
     NETWORK_DELAY: 333           // 服务器转发延迟（ms）
@@ -127,10 +127,9 @@ export const CANCEL_CONFIG = {
     // 抵消策略
     STRATEGY: 'FIFO',             // 'LIFO' (后进先出) | 'FIFO' (先进先出)
 
-    // 抵消范围
+    // 抵消范围（两阶段状态机）
     ALLOW_ACTIVE_CANCEL: true,    // 允许抵消已激活的垃圾行（红色）
-    ALLOW_WINDING_CANCEL: true,   // 允许抵消即将激活的垃圾行（橙色）
-    ALLOW_QUEUED_CANCEL: false    // 允许抵消排队中的垃圾行（黄色，不推荐）
+    ALLOW_PENDING_CANCEL: true    // 允许抵消待激活的垃圾行（缓冲中）
 }
 
 // ==================== 洞口生成配置 ====================
@@ -196,7 +195,8 @@ function createBaseOptions() {
         maxActive: QUEUE_LIMITS.MAX_ACTIVE,
         maxFlushPerLock: QUEUE_LIMITS.MAX_FLUSH_PER_LOCK,
 
-        // Windup 配置
+        // Windup 分块配置
+        windupThreshold: DELAY_CONFIG.WINDUP_THRESHOLD,
         windupChunkSize: DELAY_CONFIG.WINDUP_CHUNK_SIZE,
         windupChunkDelay: DELAY_CONFIG.WINDUP_CHUNK_DELAY,
 
@@ -227,12 +227,9 @@ export const CONFIG_PRESETS = {
         options: {
             ...createBaseOptions(),
             activationDelay: 500,         // 0.5s（快速反馈）
-            windingThreshold: 250,        // 0.25s
-            windupThreshold: 10,          // 10 行以上才触发 Windup
             maxFlushPerLock: 20,
             allowActiveCancel: true,
-            allowWindingCancel: true,
-            allowQueuedCancel: false
+            allowPendingCancel: true
         }
     },
 
@@ -245,12 +242,9 @@ export const CONFIG_PRESETS = {
         options: {
             ...createBaseOptions(),
             activationDelay: DELAY_CONFIG.ACTIVATION_DELAY,  // 1s
-            windingThreshold: DELAY_CONFIG.WINDING_THRESHOLD,  // 0.5s
-            windupThreshold: DELAY_CONFIG.WINDUP_THRESHOLD,  // 8 行
             maxFlushPerLock: 20,
             allowActiveCancel: true,
-            allowWindingCancel: true,
-            allowQueuedCancel: false
+            allowPendingCancel: true
         }
     },
 
@@ -263,13 +257,10 @@ export const CONFIG_PRESETS = {
         options: {
             ...createBaseOptions(),
             activationDelay: 1500,        // 1.5s
-            windingThreshold: 750,        // 0.75s
-            windupThreshold: 6,           // 6 行触发
             maxFlushPerLock: 10,          // 单次最多 10 行
             maxB2BLevel: 10,              // B2B 上限降低
             allowActiveCancel: true,
-            allowWindingCancel: true,
-            allowQueuedCancel: false
+            allowPendingCancel: true
         }
     },
 
@@ -282,13 +273,10 @@ export const CONFIG_PRESETS = {
         options: {
             ...createBaseOptions(),
             activationDelay: 500,         // 0.5s
-            windingThreshold: 250,        // 0.25s
-            windupThreshold: 12,          // 12 行才触发
             maxFlushPerLock: 30,          // 单次最多 30 行
             maxB2BLevel: 20,              // B2B 上限提高
             allowActiveCancel: true,
-            allowWindingCancel: true,
-            allowQueuedCancel: false
+            allowPendingCancel: true
         }
     },
 
@@ -301,13 +289,10 @@ export const CONFIG_PRESETS = {
         options: {
             ...createBaseOptions(),
             activationDelay: 200,         // 0.2s（瞬间）
-            windingThreshold: 100,        // 0.1s
-            windupThreshold: 999,         // 禁用 Windup
             maxFlushPerLock: 50,          // 单次最多 50 行
             maxB2BLevel: 30,              // B2B 无限制
             allowActiveCancel: true,
-            allowWindingCancel: true,
-            allowQueuedCancel: false
+            allowPendingCancel: true
         }
     }
 }
