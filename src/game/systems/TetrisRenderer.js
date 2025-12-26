@@ -198,8 +198,10 @@ export class TetrisRenderer {
         const dpr = window.devicePixelRatio || 1
         
         // 1. 计算逻辑尺寸
+        // 增加 2 格高度作为“缓冲区”（Vanishing Zone），模拟主流游戏的 22 格高度
+        this.bufferRows = 2
         const logicalWidth = COLS * BLOCK_SIZE
-        const logicalHeight = ROWS * BLOCK_SIZE
+        const logicalHeight = (ROWS + this.bufferRows) * BLOCK_SIZE
         const previewSize = 4 * NEXT_BLOCK_SIZE
 
         // 2. 设置主画布 (物理尺寸 * dpr)
@@ -211,7 +213,6 @@ export class TetrisRenderer {
         // --- 静态层 Canvas (离屏) ---
         this.staticCanvas.width = this.canvas.width
         this.staticCanvas.height = this.canvas.height
-        // 静态层不需要 style 尺寸，因为它不直接上屏
         this.staticCtx.scale(dpr, dpr)
         
         // --- 预览画布 (Next) ---
@@ -264,12 +265,12 @@ export class TetrisRenderer {
 
     render(game, particleSystem) {
         const logicalWidth = COLS * BLOCK_SIZE
-        const logicalHeight = ROWS * BLOCK_SIZE
+        const logicalHeight = (ROWS + this.bufferRows) * BLOCK_SIZE
 
         // 更新物理偏移
         this.updateOffset()
 
-        // 1. 仅当静态层脏了才重绘 (炸弹不再导致重绘)
+        // 1. 仅当静态层脏了才重绘
         if (this.isDirty) {
             this.renderStaticLayer(game.board)
             this.isDirty = false
@@ -278,19 +279,20 @@ export class TetrisRenderer {
         // 2. 清空主画布
         this.ctx.clearRect(0, 0, logicalWidth, logicalHeight)
 
-        // 应用偏移（下沉效果）
+        // 应用偏移（下沉效果 + 缓冲区偏移）
         this.ctx.save()
-        if (this.yOffset !== 0) {
-            this.ctx.translate(0, this.yOffset)
-        }
+        
+        // 基础偏移：将游戏区域下移，留出顶部的缓冲区
+        this.ctx.translate(0, this.bufferRows * BLOCK_SIZE + this.yOffset)
 
         // 3. 绘制静态层到主画布
-        // 关键修复：指定目标尺寸为逻辑尺寸，因为 ctx 已经缩放了 dpr 倍
-        // 而 staticCanvas 本身已经是 dpr 倍的物理尺寸
-        this.ctx.drawImage(this.staticCanvas, 0, 0, logicalWidth, logicalHeight)
+        // 注意：staticCanvas 也是包含缓冲区的，所以从 -bufferRows * BLOCK_SIZE 开始画
+        this.ctx.drawImage(this.staticCanvas, 0, -this.bufferRows * BLOCK_SIZE, logicalWidth, logicalHeight)
 
-        // 3.5 绘制炸弹 (动态闪烁效果，独立于静态层)
-        // Optimization: Use cached bomb locations instead of scanning the whole board
+        // 3.2 绘制缓冲区视觉提示（Vanishing Zone）
+        this.drawVanishingZone()
+
+        // 3.5 绘制炸弹
         if (this.bombLocations.length > 0) {
             this.bombLocations.forEach(bomb => {
                 // Re-verify bomb is still there (safety check)
@@ -363,23 +365,41 @@ export class TetrisRenderer {
         this.forceRedrawNext = false;
     }
     
+    drawVanishingZone() {
+        const width = COLS * BLOCK_SIZE
+        const height = this.bufferRows * BLOCK_SIZE
+        const y = -height
+
+        this.ctx.save()
+        // 绘制一个半透明的遮罩或渐变，表示这是缓冲区
+        const gradient = this.ctx.createLinearGradient(0, y, 0, 0)
+        gradient.addColorStop(0, 'rgba(0, 0, 0, 0.5)')
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        
+        this.ctx.fillStyle = gradient
+        this.ctx.fillRect(0, y, width, height)
+
+        // 绘制一条虚线分隔缓冲区和正式区域
+        this.ctx.beginPath()
+        this.ctx.setLineDash([5, 5])
+        this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)'
+        this.ctx.moveTo(0, 0)
+        this.ctx.lineTo(width, 0)
+        this.ctx.stroke()
+        this.ctx.restore()
+    }
+
     renderStaticLayer(board) {
-        // 使用逻辑尺寸清空，因为 staticCtx 已经缩放
-        this.staticCtx.clearRect(0, 0, COLS * BLOCK_SIZE, ROWS * BLOCK_SIZE)
-        this.bombLocations = [] // Reset cache
+        const logicalWidth = COLS * BLOCK_SIZE
+        const logicalHeight = (ROWS + this.bufferRows) * BLOCK_SIZE
         
-        // 绘制已锁定的方块，但跳过炸弹 (type 8)
-        // 炸弹由主循环每一帧单独绘制以实现动画效果
-        // Optimization: Collect bombs while iterating
-        // We can't use drawMatrix here because we need to hook into the loop to find bombs
-        // But drawMatrix delegates to strategy.
-        // We can iterate board manually to find bombs, THEN call drawMatrix to draw static blocks.
-        // This adds one loop over board (200 items).
-        // Is it worth it?
-        // Yes, because renderStaticLayer is called rarely (only on lock/clear).
-        // render() is called every frame (60fps).
-        // So moving the O(N) scan from render() to renderStaticLayer() is a huge win.
+        this.staticCtx.clearRect(0, 0, logicalWidth, logicalHeight)
+        this.bombLocations = [] 
         
+        // 静态层也需要平移，以便 y=0 对应到正确位置
+        this.staticCtx.save()
+        this.staticCtx.translate(0, this.bufferRows * BLOCK_SIZE)
+
         for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
                 if (isDynamic(board[y][x])) {
@@ -389,6 +409,7 @@ export class TetrisRenderer {
         }
         
         this.drawMatrix(this.staticCtx, board, { x: 0, y: 0 }, BLOCK_SIZE, (val) => !isDynamic(val))
+        this.staticCtx.restore()
     }
 
     // 增量绘制：仅将新锁定的方块绘制到静态层，避免全量重绘
@@ -405,7 +426,10 @@ export class TetrisRenderer {
             });
         });
         
+        this.staticCtx.save()
+        this.staticCtx.translate(0, this.bufferRows * BLOCK_SIZE)
         this.drawMatrix(this.staticCtx, piece.matrix, { x: piece.x, y: piece.y }, BLOCK_SIZE, (val) => !isDynamic(val))
+        this.staticCtx.restore()
     }
 
     drawMatrix(ctx, matrix, offset, blockSize = BLOCK_SIZE, filter = null) {

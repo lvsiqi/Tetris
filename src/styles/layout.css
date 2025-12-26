@@ -15,7 +15,7 @@
 /* 桌面端主画布尺寸限制 */
 .game-board canvas {
     width: 300px;
-    height: 600px;
+    height: 660px; /* 20 + 2 缓冲区 */
     display: block;
 }
 
@@ -25,5 +25,5 @@
     flex-direction: column;
     gap: 10px;
     width: 200px;
-    height: 604px;
+    height: 660px;
 }

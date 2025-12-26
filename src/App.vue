@@ -21,7 +21,7 @@
           :incomingQueue="incomingQueue"
           :outgoingColor="outgoingColor"
         />
-        <canvas ref="gameCanvas" width="300" height="600"></canvas>
+        <canvas ref="gameCanvas" width="300" height="660"></canvas>
 
         <!-- 特效层 (放回游戏区域，通过CSS控制溢出) -->
         <Transition name="combo">
