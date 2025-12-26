@@ -113,11 +113,53 @@ export function useMultiplayer() {
   let lastHiddenTime = 0
   let currentServerUrl = null
 
-  // � 定时器管理
-  const timers = {
-    snapshot: null,
-    scoreGap: null,
-    resume: null
+  // 定时器统一管理器
+  const timerManager = {
+    _timers: new Map(),
+
+    /**
+     * 启动定时器
+     * @param {string} name - 定时器名称
+     * @param {Function} fn - 回调函数
+     * @param {number} interval - 间隔时间(ms)
+     * @param {boolean} isInterval - true=setInterval, false=setTimeout
+     */
+    start(name, fn, interval, isInterval = true) {
+      this.stop(name)
+      const id = isInterval ? setInterval(fn, interval) : setTimeout(() => {
+        this._timers.delete(name)
+        fn()
+      }, interval)
+      this._timers.set(name, { id, isInterval })
+    },
+
+    /**
+     * 停止指定定时器
+     */
+    stop(name) {
+      const timer = this._timers.get(name)
+      if (timer) {
+        timer.isInterval ? clearInterval(timer.id) : clearTimeout(timer.id)
+        this._timers.delete(name)
+      }
+    },
+
+    /**
+     * 停止所有定时器
+     */
+    stopAll() {
+      this._timers.forEach((timer) => {
+        timer.isInterval ? clearInterval(timer.id) : clearTimeout(timer.id)
+      })
+      this._timers.clear()
+    },
+
+    /**
+     * 检查定时器是否在运行
+     */
+    isRunning(name) {
+      return this._timers.has(name)
+    }
   }
 
   const SNAPSHOT_INTERVAL = MULTIPLAYER_CONFIG.BOARD_SNAPSHOT_THROTTLE
@@ -130,32 +172,26 @@ export function useMultiplayer() {
     const maxGap = roomMaxScoreGap.value
     if (!maxGap || maxGap <= 0) return
 
-    stopScoreGapChecker()
-
-    timers.scoreGap = setInterval(() => {
+    timerManager.start('scoreGap', () => {
       if (!isGamePlaying.value || !gameEngine.value || !opponentBoardSnapshot.value) return
 
       const myScore = gameEngine.value.scoring?.score || 0
       const opponentScore = opponentBoardSnapshot.value.score || 0
-      
+
       if (myScore - opponentScore < -maxGap) {
         console.log('[Multiplayer] Auto surrendering due to score gap')
-        stopScoreGapChecker()
+        timerManager.stop('scoreGap')
         if (wsClient.value && isConnected.value) wsClient.value.sendSurrender()
       }
     }, SCORE_GAP_CHECK_INTERVAL)
   }
 
   const stopScoreGapChecker = () => {
-    if (timers.scoreGap) {
-      clearInterval(timers.scoreGap)
-      timers.scoreGap = null
-    }
+    timerManager.stop('scoreGap')
   }
 
   const startSnapshotTimer = () => {
-    stopSnapshotTimer()
-    timers.snapshot = setInterval(() => {
+    timerManager.start('snapshot', () => {
       if (!gameEngine.value || !wsClient.value || !isConnected.value ||
           !currentRoom.value || gameEngine.value.state !== 'PLAYING') return
 
@@ -192,10 +228,7 @@ export function useMultiplayer() {
   }
 
   const stopSnapshotTimer = () => {
-    if (timers.snapshot) {
-      clearInterval(timers.snapshot)
-      timers.snapshot = null
-    }
+    timerManager.stop('snapshot')
   }
 
   // 外部回调
@@ -479,12 +512,9 @@ export function useMultiplayer() {
       console.log('[Multiplayer] Game pause sync:', data)
       if (gameEngine.value && gameEngine.value.isPlaying) {
         if (data.isPaused) {
-          // 🔑 修复：暂停时清理可能存在的恢复倒计时
-          if (timers.resume) {
-            clearTimeout(timers.resume)
-            timers.resume = null
-          }
-          
+          // 暂停时清理可能存在的恢复倒计时
+          timerManager.stop('resume')
+
           // 立即暂停
           gameEngine.value._remotePause = true
           gameEngine.value.pause(true)
@@ -494,19 +524,17 @@ export function useMultiplayer() {
           // 恢复时增加 3 秒倒计时（主流竞技做法）
           console.log('[Multiplayer] Resuming in 3 seconds...')
           if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 3) // 通知 UI 显示倒计时
-          
-          // 🔑 修复：存储 timeout 引用以便清理
-          timers.resume = setTimeout(() => {
-            timers.resume = null
-            
-            // 🔑 修复：在倒计时结束时，检查连接状态和房间状态，防止意外恢复
+
+          // 使用 timerManager 管理恢复倒计时
+          timerManager.start('resume', () => {
+            // 在倒计时结束时，检查连接状态和房间状态，防止意外恢复
             if (isConnected.value && currentRoom.value && gameEngine.value && gameEngine.value.state === 'PAUSED') {
               gameEngine.value._remotePause = true
               gameEngine.value.pause(false)
               gameEngine.value._remotePause = false
               if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 0)
             }
-          }, 3000)
+          }, 3000, false)
         }
       }
     })
@@ -563,15 +591,8 @@ export function useMultiplayer() {
    * 断开连接
    */
   const disconnect = () => {
-    // 🔑 修复：断开连接时清理恢复倒计时
-    if (timers.resume) {
-      clearTimeout(timers.resume)
-      timers.resume = null
-    }
-
-    // 🔧 停止所有定时器
-    stopSnapshotTimer()
-    stopScoreGapChecker()
+    // 停止所有定时器
+    timerManager.stopAll()
 
     if (wsClient.value) {
       wsClient.value.disconnect()
@@ -620,16 +641,8 @@ export function useMultiplayer() {
       return
     }
 
-    // 🔑 修复：离开房间时清理恢复倒计时
-    if (timers.resume) {
-      clearTimeout(timers.resume)
-      timers.resume = null
-    }
-
-    // 🔧 停止快照定时器
-    stopSnapshotTimer()
-    // 🔧 停止分差检测定时器
-    stopScoreGapChecker()
+    // 停止所有定时器
+    timerManager.stopAll()
 
     wsClient.value.leaveRoom()
     currentRoom.value = null
@@ -643,7 +656,7 @@ export function useMultiplayer() {
     // 重置分差阈值为默认值
     roomMaxScoreGap.value = MULTIPLAYER_CONFIG.MAX_SCORE_GAP
 
-    // 🔑 优化：使用提取的重置函数
+    // 使用提取的重置函数
     resetGameEngine(gameEngine.value)
 
     console.log('[Multiplayer] Left room, game reset to initial state')
@@ -864,14 +877,7 @@ export function useMultiplayer() {
     console.log('[Multiplayer] Handling connection lost...')
 
     // 停止所有定时器
-    stopSnapshotTimer()
-    stopScoreGapChecker()
-
-    // 清理恢复倒计时
-    if (timers.resume) {
-      clearTimeout(timers.resume)
-      timers.resume = null
-    }
+    timerManager.stopAll()
 
     // 重置连接状态
     isConnected.value = false
@@ -904,14 +910,9 @@ export function useMultiplayer() {
     // 移除可见性变化监听
     document.removeEventListener('visibilitychange', handleVisibilityChange)
 
-    // 🔧 停止所有定时器
-    stopSnapshotTimer()
-    stopScoreGapChecker()
-    if (timers.resume) {
-      clearTimeout(timers.resume)
-      timers.resume = null
-    }
-    
+    // 停止所有定时器
+    timerManager.stopAll()
+
     disconnect()
     unbindGameEngine()
   })
