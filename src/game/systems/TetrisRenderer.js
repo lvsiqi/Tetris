@@ -490,8 +490,33 @@ export class TetrisRenderer {
     drawPreviewMatrix(ctx, matrix) {
         // 居中计算
         const blockSize = NEXT_BLOCK_SIZE
-        const offsetX = (4 - matrix[0].length) / 2
-        const offsetY = (4 - matrix.length) / 2
+        
+        // 计算实际占据的边界以实现精确居中
+        let minX = matrix[0].length, maxX = -1, minY = matrix.length, maxY = -1
+        let hasBlocks = false
+        
+        matrix.forEach((row, y) => {
+            row.forEach((val, x) => {
+                if (val !== 0) {
+                    minX = Math.min(minX, x)
+                    maxX = Math.max(maxX, x)
+                    minY = Math.min(minY, y)
+                    maxY = Math.max(maxY, y)
+                    hasBlocks = true
+                }
+            })
+        })
+
+        if (!hasBlocks) return
+
+        const pieceWidth = maxX - minX + 1
+        const pieceHeight = maxY - minY + 1
+        
+        // 预览画布逻辑尺寸固定为 4 * NEXT_BLOCK_SIZE = 100
+        const previewSize = 4 * NEXT_BLOCK_SIZE
+        
+        const offsetX = (previewSize / blockSize - pieceWidth) / 2 - minX
+        const offsetY = (previewSize / blockSize - pieceHeight) / 2 - minY
         
         this.drawMatrix(ctx, matrix, { x: offsetX, y: offsetY }, blockSize)
     }

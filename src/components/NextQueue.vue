@@ -102,12 +102,34 @@ const drawPiecePreview = (ctx, piece, canvasSize = 100) => {
 
   const matrix = piece.matrix
   
-  // 使用与 TetrisRenderer.drawPreviewMatrix 相同的逻辑
-  // Canvas 逻辑尺寸 100px，按 4x4 格子计算，每格 25px
+  // 计算实际占据的边界以实现精确居中
+  let minX = matrix[0].length, maxX = -1, minY = matrix.length, maxY = -1
+  let hasBlocks = false
+  
+  matrix.forEach((row, y) => {
+    row.forEach((val, x) => {
+      if (val !== 0) {
+        minX = Math.min(minX, x)
+        maxX = Math.max(maxX, x)
+        minY = Math.min(minY, y)
+        maxY = Math.max(maxY, y)
+        hasBlocks = true
+      }
+    })
+  })
+
+  if (!hasBlocks) return
+
+  const pieceWidth = maxX - minX + 1
+  const pieceHeight = maxY - minY + 1
+  
+  // 基础方块大小
   const blockSize = 25
-  // 居中计算：基于 4x4 的格子空间
-  const offsetX = (4 - matrix[0].length) / 2
-  const offsetY = (4 - matrix.length) / 2
+  
+  // 居中计算：将方块的几何中心对齐到画布中心
+  // (canvasSize / blockSize) 是画布在方块坐标系下的宽度
+  const offsetX = (canvasSize / blockSize - pieceWidth) / 2 - minX
+  const offsetY = (canvasSize / blockSize - pieceHeight) / 2 - minY
 
   // 清空画布
   ctx.clearRect(0, 0, canvasSize, canvasSize)
