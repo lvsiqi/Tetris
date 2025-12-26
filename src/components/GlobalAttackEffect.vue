@@ -1,18 +1,20 @@
 <template>
-  <div class="global-attack-layer">
-    <div 
-      v-for="effect in effects" 
-      :key="effect.id" 
-      class="tank-attack-particle"
-      :style="effect.style"
-    >
-      <div class="particle-visual">
-        <div class="particle-core" :style="{ backgroundColor: effect.color }"></div>
-        <div class="particle-trail" :style="{ background: `linear-gradient(to right, transparent, ${effect.color})` }"></div>
+  <Teleport to="body">
+    <div class="global-attack-layer">
+      <div 
+        v-for="effect in effects" 
+        :key="effect.id" 
+        class="tank-attack-particle"
+        :style="effect.style"
+      >
+        <div class="particle-visual">
+          <div class="particle-core" :style="{ backgroundColor: effect.color }"></div>
+          <div class="particle-trail" :style="{ background: `linear-gradient(to right, transparent, ${effect.color})` }"></div>
+        </div>
+        <div class="particle-number">{{ effect.amount }}</div>
       </div>
-      <div class="particle-number">{{ effect.amount }}</div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <script setup>
@@ -48,6 +50,9 @@ const trigger = (amount, colorOverride) => {
   const endEl = props.opponentBoardRef.incomingQueueRef
   if (!endEl) return
   const endRect = endEl.getBoundingClientRect()
+
+  // 如果元素不可见（宽高为0），则不触发
+  if (startRect.width === 0 || endRect.width === 0) return
 
   // 计算中心点
   const startX = startRect.left + startRect.width / 2

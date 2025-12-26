@@ -147,23 +147,6 @@
     />
 
     <!-- NEW: 对手棋盘小窗 -->
-    <OpponentBoard
-      ref="opponentBoardRef"
-      v-if="multiplayer.isInRoom.value && multiplayer.isGamePlaying.value"
-      :visible="true"
-      :opponent-snapshot="multiplayer.opponentBoardSnapshot.value"
-      :opponent-name="multiplayer.currentRoom.value?.opponentName"
-      :scale="0.4"
-    />
-
-    <!-- 全局攻击特效层 -->
-    <GlobalAttackEffect
-      ref="attackEffectRef"
-      :garbage-queue-ref="garbageQueueRef"
-      :opponent-board-ref="opponentBoardRef"
-      :default-color="outgoingColor"
-    />
-
     <!-- 移动端控制器 -->
     <MobileControls
       @start-action="startMobileAction"
@@ -173,6 +156,24 @@
       @hardcore-mode-change="handleHardcoreModeChange"
     />
   </div>
+
+  <!-- NEW: 对手棋盘小窗 -->
+  <OpponentBoard
+    ref="opponentBoardRef"
+    v-if="multiplayer.isInRoom.value && multiplayer.isGamePlaying.value"
+    :visible="true"
+    :opponent-snapshot="multiplayer.opponentBoardSnapshot.value"
+    :opponent-name="multiplayer.currentRoom.value?.opponentName"
+    :scale="0.4"
+  />
+
+  <!-- 全局攻击特效层 -->
+  <GlobalAttackEffect
+    ref="attackEffectRef"
+    :garbage-queue-ref="garbageQueueRef"
+    :opponent-board-ref="opponentBoardRef"
+    :default-color="outgoingColor"
+  />
 </template>
 <script setup>
 // Vue Tetris App

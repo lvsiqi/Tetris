@@ -161,7 +161,10 @@ export default {
 
     // 统一的指针按下事件处理
     const onPointerDown = (e) => {
-      e.preventDefault()
+      // 只有在事件可取消时才调用 preventDefault，避免滚动时的警告
+      if (e.cancelable) {
+        e.preventDefault()
+      }
       e.stopPropagation()
 
       hasDragged.value = false  // 重置拖拽标记

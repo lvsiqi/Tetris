@@ -707,7 +707,7 @@ export class TetrisEngine {
         if (this.state === GAME_STATES.GAMEOVER) return
 
         this.sound.drop()
-        this.renderer.applyImpulse(5) // 增加基础冲量 (2 -> 5)
+        this.renderer.applyImpulse(8) // 增加基础冲量 (2 -> 8)
         const { rowCount } = this.arenaSweep(spinLabel, hasExploded)
 
         // 🔧 FIX: 在 arenaSweep() 之后清除 currentPiece
@@ -916,8 +916,7 @@ export class TetrisEngine {
             this.currentPiece.floatY = this.gravitySystem.getFloatY()
 
             // 应用硬降冲量（下沉效果）- 增加最小冲量保证打击感
-            // 即使只下落 1 格，也保证至少有 5 的冲量（强于普通落地的 4）
-            this.renderer.applyImpulse(Math.max(5, Math.min(result.distance * 0.55, 9)))
+            this.renderer.applyImpulse(Math.max(10, Math.min(result.distance * 0.55, 12)))
 
             this.lastMoveWasRotate = false
             this.lastMoveWasRotate180 = false
