@@ -59,7 +59,38 @@
         width: auto;
         height: auto;
         overflow: visible;
+        /* 桌面端也采用深色半透明 + 毛玻璃效果 */
+        background: rgba(0, 0, 0, 0.4);
+        backdrop-filter: blur(12px) saturate(150%);
+        -webkit-backdrop-filter: blur(12px) saturate(150%);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--macos-radius-sm);
+        box-shadow: 
+            0 10px 30px rgba(0, 0, 0, 0.3),
+            inset 0 0 20px rgba(0, 0, 0, 0.4);
     }
+
+    /* 桌面端明暗交替方格效果 */
+    .game-board::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-image: conic-gradient(
+            rgba(255, 255, 255, 0.02) 90deg, 
+            transparent 90deg 180deg, 
+            rgba(255, 255, 255, 0.02) 180deg 270deg, 
+            transparent 270deg
+        );
+        /* 桌面端也是 10x22 网格 */
+        background-size: 20% 9.0909%; 
+        pointer-events: none;
+        z-index: 0;
+        border-radius: var(--macos-radius-sm);
+    }
+
     .game-board canvas {
         border-radius: calc(var(--macos-radius-sm) - 1px);
     }
