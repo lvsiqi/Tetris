@@ -979,10 +979,12 @@ export class TetrisEngine {
             clone.y = p.y - dy // SRS Y-Up: Positive dy means UP, so we subtract from Y-Down coordinate
 
             if (!CollisionDetector.check(this.board, clone.matrix, clone.x, clone.y)) {
+                const subOffset = this.currentPiece.subGridOffset // 保存亚格偏移
                 this.currentPiece.matrix = clone.matrix
                 this.currentPiece.rotation = newRotation
                 this.currentPiece.x = clone.x
                 this.currentPiece.y = clone.y
+                this.currentPiece.floatY = clone.y + subOffset // 恢复亚格偏移，防止重力重置
                 this.currentPiece.lastKickIndex = kickIndex
                 this.sound.rotate()
                 if (this.haptics) this.haptics.light()
