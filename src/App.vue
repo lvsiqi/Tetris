@@ -148,11 +148,20 @@
 
     <!-- NEW: 对手棋盘小窗 -->
     <OpponentBoard
+      ref="opponentBoardRef"
       v-if="multiplayer.isInRoom.value && multiplayer.isGamePlaying.value"
       :visible="true"
       :opponent-snapshot="multiplayer.opponentBoardSnapshot.value"
       :opponent-name="multiplayer.currentRoom.value?.opponentName"
       :scale="0.4"
+    />
+
+    <!-- 全局攻击特效层 -->
+    <GlobalAttackEffect
+      ref="attackEffectRef"
+      :garbage-queue-ref="garbageQueueRef"
+      :opponent-board-ref="opponentBoardRef"
+      :default-color="outgoingColor"
     />
 
     <!-- 移动端控制器 -->
@@ -180,6 +189,7 @@ import NextQueue from './components/NextQueue.vue'
 import MultiplayerLobby from './components/MultiplayerLobby.vue'
 import GarbageQueue from './components/GarbageQueue.vue'
 import OpponentBoard from './components/OpponentBoard.vue'
+import GlobalAttackEffect from './components/GlobalAttackEffect.vue'
 import { useMultiplayer } from './composables/useMultiplayer'
 import { MULTIPLAYER_CONFIG } from './game/config/gameConfig'
 
@@ -187,6 +197,8 @@ const gameCanvas = ref(null)
 const nextCanvas = ref(null)
 const holdCanvas = ref(null)
 const garbageQueueRef = ref(null)
+const opponentBoardRef = ref(null)
+const attackEffectRef = ref(null)
 
 // 多人游戏状态
 const multiplayer = useMultiplayer()
@@ -311,13 +323,21 @@ const {
   inputType, toggleAI, isAIEnabled,
   previewQueue, bagEndIndex, getDrawStrategy,
   outgoingQueue, incomingQueue, outgoingColor, b2bLevel, b2bCharge,
-  lastAttackAmount, attackTrigger
+  lastAttackAmount, attackTrigger,
+  lastTankSendAmount, tankSendTrigger
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
 
-// 监听攻击触发特效
+// 监听攻击产生（飞入本地坦克槽）
 watch(attackTrigger, () => {
   if (garbageQueueRef.value) {
     garbageQueueRef.value.triggerAttack(lastAttackAmount.value)
+  }
+})
+
+// 监听坦克发送（从本地坦克槽飞向对手小窗）
+watch(tankSendTrigger, () => {
+  if (attackEffectRef.value) {
+    attackEffectRef.value.trigger(lastTankSendAmount.value)
   }
 })
 

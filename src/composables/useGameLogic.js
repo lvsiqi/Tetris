@@ -33,6 +33,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   const outgoingColor = ref('#00f2ff') // 新增：发送槽颜色
   const lastAttackAmount = ref(0)
   const attackTrigger = ref(0)
+  const lastTankSendAmount = ref(0)
+  const tankSendTrigger = ref(0)
 
   // 1. 游戏状态管理
   const gameState = useGameState()
@@ -215,15 +217,18 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
       },
       onAttack: (attack) => {
-        // 1. 坦克释放事件：仅用于清空 UI 队列（单机模式）
+        // 1. 坦克释放事件：触发向对手小窗飞行的特效
         if (attack.isTankRelease) {
+          lastTankSendAmount.value = attack.damage || attack.amount
+          tankSendTrigger.value++
+
           if (!multiplayerInstance || !multiplayerInstance.isInRoom.value) {
              outgoingQueue.value = []
           }
           return
         }
 
-        // 2. 攻击产生事件：触发 UI 特效
+        // 2. 攻击产生事件：触发本地产生攻击的特效（飞入坦克槽）
         lastAttackAmount.value = attack.damage
         attackTrigger.value++
       }
@@ -623,6 +628,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     b2bCharge,
     lastAttackAmount,
     attackTrigger,
+    lastTankSendAmount,
+    tankSendTrigger,
 
     // 方法
     handleStartBtn,

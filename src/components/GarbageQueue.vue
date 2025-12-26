@@ -30,7 +30,12 @@
     </div>
 
     <!-- 对手的垃圾行槽（右侧，接收我的攻击） -->
-    <div class="queue-side opponent-side" :class="{ 'active': outgoingTotal > 0 }" :style="{ color: outgoingColor }">
+    <div 
+      ref="outgoingTankRef"
+      class="queue-side opponent-side" 
+      :class="{ 'active': outgoingTotal > 0 }" 
+      :style="{ color: outgoingColor }"
+    >
       <div class="energy-tank">
         <div class="tank-frame"></div>
         <div class="tank-glass"></div>
@@ -90,6 +95,7 @@ export default {
   setup(props) {
     const MAX_CAPACITY = 20 // 最大容量（对应游戏区高度）
     const attackEffects = ref([])
+    const outgoingTankRef = ref(null)
     let effectId = 0
 
     // 触发攻击特效
@@ -167,7 +173,8 @@ export default {
       sortedIncomingQueue,
       getSegmentStyle,
       attackEffects,
-      triggerAttack
+      triggerAttack,
+      outgoingTankRef
     }
   }
 }

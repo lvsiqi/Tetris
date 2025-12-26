@@ -56,8 +56,9 @@ export class GarbageSystem {
         // 状态机：pending(待激活/缓冲中) → active(已激活/红色)
         this.incomingQueue = []
 
-        // Windup 分批发送队列（进攻方）
-        this.windupSendQueue = []
+        // Windup 分批发送状态
+        this.isWindupActive = false
+        this.windupTimer = 0
 
         // 🔑 防御性坦克标记：消行时锁定，本次不插入垃圾行
         this.garbageLocked = false
@@ -462,6 +463,7 @@ export class GarbageSystem {
             // 遍历发送槽（从最新的开始，即 LIFO）
             for (let i = this.outgoingQueue.length - 1; i >= 0; i--) {
                 const outgoing = this.outgoingQueue[i]
+
                 const cancelledByTank = this._cancelFromAmount(outgoing.amount)
                 
                 if (cancelledByTank > 0) {
@@ -583,73 +585,24 @@ export class GarbageSystem {
      *
      * @private
      */
+    /**
+     * 释放坦克累积的攻击
+     * 如果总量超过 Windup 阈值，开启分批发送模式
+     *
+     * @private
+     */
     _releaseTankAttacks(onAttackCallback) {
         const totalAmount = this.outgoingTotal
         if (totalAmount <= 0) return
 
-        // 🔑 展开每一行的洞口信息
-        // 例如：[{amount:4, hole:3}, {amount:2, hole:7}]
-        //    → [3,3,3,3,7,7]（每行一个洞口）
-        const expandedHoles = []
-        for (const attack of this.outgoingQueue) {
-            for (let i = 0; i < attack.amount; i++) {
-                expandedHoles.push(attack.holeColumn)
-            }
-        }
-
-        // 提取所有攻击的结构（用于直接发送时保留完整信息）
-        const structure = this.outgoingQueue.map(a => ({
-            amount: a.amount,
-            holeColumn: a.holeColumn
-        }))
-
-        const lastAttack = this.outgoingQueue[this.outgoingQueue.length - 1]
-
-        // 清空发送槽
-        this.outgoingQueue = []
-        this.outgoingTotal = 0
-
         // 判断是否需要 Windup 分批发送
         if (totalAmount > this.options.windupThreshold) {
-            // 分批发送：按行分割，保留每行的原始洞口
-            const chunkSize = this.options.windupChunkSize
-            let lineIndex = 0  // 当前处理到第几行
-
-            while (lineIndex < expandedHoles.length) {
-                // 计算本批次的行数
-                const chunkAmount = Math.min(chunkSize, expandedHoles.length - lineIndex)
-
-                // 🔑 提取本批次每行的洞口
-                const chunkHoles = expandedHoles.slice(lineIndex, lineIndex + chunkAmount)
-
-                this.windupSendQueue.push({
-                    amount: chunkAmount,
-                    // 保留每行的洞口数组，供接收方使用
-                    holes: chunkHoles,
-                    // 兼容：单洞口字段使用第一行的洞口
-                    holeColumn: chunkHoles[0],
-                    state: { ...lastAttack.state },
-                    sendAt: Date.now() + (this.windupSendQueue.length * this.options.windupChunkDelay)
-                })
-
-                lineIndex += chunkAmount
-            }
+            // 🔑 开启分批模式，不再预设队列，而是动态提取
+            this.isWindupActive = true
+            this.windupTimer = 0 // 立即触发第一批
         } else {
-            // 直接发送（不分批），保留完整结构信息
-            const combinedAttack = {
-                ...lastAttack,
-                sent: totalAmount,
-                damage: totalAmount,
-                amount: totalAmount,
-                isTankRelease: true,
-                structure: structure,
-                // 🔑 同时传递展开的洞口数组
-                holes: expandedHoles
-            }
-
-            if (onAttackCallback) {
-                onAttackCallback(combinedAttack)
-            }
+            // 直接发送（不分批）
+            this._sendAllOutgoing(onAttackCallback)
         }
 
         // 触发状态变化回调
@@ -659,42 +612,111 @@ export class GarbageSystem {
     }
 
     /**
-     * 处理 Windup 分批发送队列
+     * 直接发送所有发送槽中的攻击
      * @private
      */
-    _processWindupSending(_deltaTime, onAttackCallback) {
-        if (!this.windupSendQueue || this.windupSendQueue.length === 0) return
+    _sendAllOutgoing(onAttackCallback) {
+        if (this.outgoingTotal <= 0) return
 
-        const now = Date.now()
-        const toSend = []
+        const totalAmount = this.outgoingTotal
+        const expandedHoles = []
+        const structure = []
+        const lastAttack = this.outgoingQueue[this.outgoingQueue.length - 1]
 
-        // 收集所有到期的攻击
-        this.windupSendQueue = this.windupSendQueue.filter(chunk => {
-            if (now >= chunk.sendAt) {
-                toSend.push(chunk)
-                return false // 从队列移除
-            }
-            return true
-        })
-
-        // 发送到期的攻击
-        for (const chunk of toSend) {
-            if (onAttackCallback) {
-                onAttackCallback({
-                    sent: chunk.amount,
-                    amount: chunk.amount,
-                    holeColumn: chunk.holeColumn,
-                    // 🔑 传递每行的洞口数组
-                    holes: chunk.holes,
-                    state: chunk.state,
-                    isWindupChunk: true,
-                    isTankRelease: true  // 🔑 修复：Windup 也是坦克释放的一部分
-                })
+        for (const attack of this.outgoingQueue) {
+            structure.push({ amount: attack.amount, holeColumn: attack.holeColumn })
+            for (let i = 0; i < attack.amount; i++) {
+                expandedHoles.push(attack.holeColumn)
             }
         }
 
-        if (toSend.length > 0 && this.onStateChange) {
-            this.onStateChange()
+        const combinedAttack = {
+            ...lastAttack,
+            sent: totalAmount,
+            damage: totalAmount,
+            amount: totalAmount,
+            isTankRelease: true,
+            structure: structure,
+            holes: expandedHoles
+        }
+
+        if (onAttackCallback) {
+            onAttackCallback(combinedAttack)
+        }
+
+        this.outgoingQueue = []
+        this.outgoingTotal = 0
+    }
+
+    /**
+     * 处理 Windup 分批发送逻辑
+     * @private
+     */
+    _processWindupSending(deltaTime, onAttackCallback) {
+        if (!this.isWindupActive) return
+
+        // 如果发送槽已经空了（可能被抵消完了），结束分批模式
+        if (this.outgoingTotal <= 0) {
+            this.isWindupActive = false
+            return
+        }
+
+        this.windupTimer -= deltaTime
+
+        if (this.windupTimer <= 0) {
+            // 重置计时器
+            this.windupTimer = this.options.windupChunkDelay
+
+            // 提取本批次的行数
+            const chunkSize = this.options.windupChunkSize
+            const amountToSend = Math.min(chunkSize, this.outgoingTotal)
+
+            if (amountToSend > 0) {
+                // 🔑 动态提取洞口信息
+                const holes = []
+                let remaining = amountToSend
+                const structure = []
+
+                // 从队列头部提取（FIFO 发送）
+                while (remaining > 0 && this.outgoingQueue.length > 0) {
+                    const attack = this.outgoingQueue[0]
+                    const take = Math.min(remaining, attack.amount)
+                    
+                    structure.push({ amount: take, holeColumn: attack.holeColumn })
+                    for (let i = 0; i < take; i++) {
+                        holes.push(attack.holeColumn)
+                    }
+
+                    remaining -= take
+                    attack.amount -= take
+                    this.outgoingTotal -= take
+
+                    if (attack.amount <= 0) {
+                        this.outgoingQueue.shift()
+                    }
+                }
+
+                // 发送本批次
+                if (onAttackCallback) {
+                    onAttackCallback({
+                        sent: amountToSend,
+                        amount: amountToSend,
+                        holeColumn: holes[0],
+                        holes: holes,
+                        structure: structure,
+                        isWindupChunk: true,
+                        isTankRelease: true
+                    })
+                }
+
+                // 触发状态变化回调（UI 更新）
+                if (this.onStateChange) this.onStateChange()
+            }
+
+            // 检查是否发送完毕
+            if (this.outgoingTotal <= 0) {
+                this.isWindupActive = false
+            }
         }
     }
 

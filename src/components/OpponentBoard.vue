@@ -31,7 +31,7 @@
     <!-- 棋盘区域（带槽位） -->
     <div class="board-game-area">
       <!-- 左侧：接收槽 (对手接收的攻击) - 分段显示 -->
-      <div class="mini-queue left-queue">
+      <div ref="incomingQueueRef" class="mini-queue left-queue">
         <div class="mini-tank">
           <!-- 分段显示垃圾行状态 -->
           <div class="mini-segments">
@@ -108,6 +108,7 @@ export default {
   },
   setup(props) {
     const boardCanvas = ref(null)
+    const incomingQueueRef = ref(null)
     const BLOCK_SIZE = 20  // 基础方块大小
 
     // Canvas 尺寸（使用 computed）
@@ -483,6 +484,7 @@ export default {
 
     return {
       boardCanvas,
+      incomingQueueRef,
       canvasWidth,
       canvasHeight,
       formatScore,
