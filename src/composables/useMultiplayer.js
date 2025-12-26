@@ -104,7 +104,6 @@ export function useMultiplayer() {
   // 原始回调备份，用于解绑时恢复
   const originalCallbacks = {
     onAttack: null,
-    onScore: null,
     onPieceLock: null,
     gameOver: null
   }
@@ -178,7 +177,7 @@ export function useMultiplayer() {
       const myScore = gameEngine.value.scoring?.score || 0
       const opponentScore = opponentBoardSnapshot.value.score || 0
 
-      if (myScore - opponentScore < -maxGap) {
+      if (myScore - opponentScore <= -maxGap) {
         console.log('[Multiplayer] Auto surrendering due to score gap')
         timerManager.stop('scoreGap')
         if (wsClient.value && isConnected.value) wsClient.value.sendSurrender()
@@ -721,8 +720,7 @@ export function useMultiplayer() {
 
     // 备份原始回调
     originalCallbacks.onAttack = engine.callbacks.onAttack
-    originalCallbacks.onScore = engine.callbacks.onScore
-    originalCallbacks.onPieceLock = engine.callbacks.onPieceLock  // 🔧 备份
+    originalCallbacks.onPieceLock = engine.callbacks.onPieceLock
     originalCallbacks.gameOver = engine.gameOver
 
     // 包装攻击事件
@@ -740,28 +738,6 @@ export function useMultiplayer() {
       if (wsClient.value && isConnected.value && currentRoom.value) {
         // 直接发送攻击包（GarbageSystem 已经合并好了）
         wsClient.value.sendAttack(attack)
-      }
-    }
-
-    // 包装分数事件，用于同步状态
-    let lastStateSync = 0
-    const SYNC_THROTTLE = 1000 // 增加到 1000ms 同步一次状态，减少网络负担
-
-    engine.callbacks.onScore = (state) => {
-      if (originalCallbacks.onScore) originalCallbacks.onScore(state)
-
-      const now = Date.now()
-      if (now - lastStateSync > SYNC_THROTTLE && wsClient.value && isConnected.value && currentRoom.value) {
-        // 发送游戏状态给对手
-        wsClient.value.sendGameState({
-          score: state.score,
-          lines: state.lines,
-          level: state.level,
-          combo: engine.scoring.combo,  // 修复：使用 ScoringSystem 的 combo
-          b2bLevel: engine.garbageSystem.b2bLevel,
-          pendingGarbage: engine.garbageSystem.getPendingAmount()
-        })
-        lastStateSync = now
       }
     }
 
@@ -792,9 +768,6 @@ export function useMultiplayer() {
       // 恢复原始回调
       if (originalCallbacks.onAttack !== undefined) {
         gameEngine.value.callbacks.onAttack = originalCallbacks.onAttack
-      }
-      if (originalCallbacks.onScore !== undefined) {
-        gameEngine.value.callbacks.onScore = originalCallbacks.onScore
       }
       if (originalCallbacks.gameOver) {
         gameEngine.value.gameOver = originalCallbacks.gameOver
