@@ -92,8 +92,7 @@ export const QUEUE_LIMITS = {
 
     // 接收槽（Incoming Queue）
     MAX_INCOMING: 99,         // 最大接收槽容量
-    MAX_ACTIVE: 20,           // 最大激活垃圾行数（超过部分排队）
-    MAX_FLUSH_PER_LOCK: 20     // 每次锁定最多插入垃圾行数（建议 8-10，防止瞬间暴毙）
+    MAX_FLUSH_PER_LOCK: 20    // 每次锁定最多插入垃圾行数（建议 8-10，防止瞬间暴毙）房间设置会覆盖
 }
 
 // ==================== 视觉反馈配置 ====================
@@ -199,7 +198,6 @@ function createBaseOptions() {
         maxOutgoing: QUEUE_LIMITS.MAX_OUTGOING,
         tankDelay: QUEUE_LIMITS.TANK_DELAY,
         maxIncoming: QUEUE_LIMITS.MAX_INCOMING,
-        maxActive: QUEUE_LIMITS.MAX_ACTIVE,
         maxFlushPerLock: QUEUE_LIMITS.MAX_FLUSH_PER_LOCK,
 
         // Windup 分块配置
@@ -249,7 +247,7 @@ export const CONFIG_PRESETS = {
         options: {
             ...createBaseOptions(),
             activationDelay: DELAY_CONFIG.ACTIVATION_DELAY,  // 1s
-            maxFlushPerLock: 20,
+            maxFlushPerLock: 10,
             allowActiveCancel: true,
             allowPendingCancel: true
         }
@@ -264,7 +262,7 @@ export const CONFIG_PRESETS = {
         options: {
             ...createBaseOptions(),
             activationDelay: 1500,        // 1.5s
-            maxFlushPerLock: 10,          // 单次最多 10 行
+            maxFlushPerLock: 5,          // 单次最多 5 行
             maxB2BLevel: 10,              // B2B 上限降低
             allowActiveCancel: true,
             allowPendingCancel: true

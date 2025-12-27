@@ -59,13 +59,14 @@
         width: auto;
         height: auto;
         overflow: visible;
+        z-index: 10; /* 确保特效层在信息面板之上 */
         /* 桌面端也采用深色半透明 + 毛玻璃效果 */
         background: rgba(0, 0, 0, 0.4);
         backdrop-filter: blur(12px) saturate(150%);
         -webkit-backdrop-filter: blur(12px) saturate(150%);
         border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: var(--macos-radius-sm);
-        box-shadow: 
+        box-shadow:
             0 10px 30px rgba(0, 0, 0, 0.3),
             inset 0 0 20px rgba(0, 0, 0, 0.4);
     }
