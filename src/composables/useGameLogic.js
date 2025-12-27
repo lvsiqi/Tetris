@@ -68,11 +68,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     let text = ''
     let level = 2
 
+    // 行数名称映射
+    const lineNames = { 1: 'SINGLE', 2: 'DOUBLE', 3: 'TRIPLE' }
+
     if (event.includes('b2b')) {
       text += 'B2B '
       level = 4
     }
-    
+
     if (event.includes('tetris')) {
       text += 'TETRIS!'
       level = Math.max(level, 3)
@@ -86,19 +89,40 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       text += 'PERFECT CLEAR!'
       level = 5
     } else if (event.includes('t-spin-mini')) {
-      text += 'T-SPIN MINI!'
+      // 解析行数: t-spin-mini-0, t-spin-mini-1, t-spin-mini-2
+      const match = event.match(/t-spin-mini-(\d)/)
+      const lines = match ? parseInt(match[1]) : 0
+      text += 'T-SPIN MINI'
+      if (lines > 0 && lineNames[lines]) {
+        text += ' ' + lineNames[lines]
+      }
+      text += '!'
       level = Math.max(level, 2)
     } else if (event.includes('t-spin')) {
-      text += 'T-SPIN!'
+      // 解析行数: t-spin-0, t-spin-1, t-spin-2, t-spin-3
+      const match = event.match(/t-spin-(\d)/)
+      const lines = match ? parseInt(match[1]) : 0
+      text += 'T-SPIN'
+      if (lines > 0 && lineNames[lines]) {
+        text += ' ' + lineNames[lines]
+      }
+      text += '!'
       level = Math.max(level, 3)
     } else if (event.includes('-spin')) {
-      const spinName = event.split(' ').find(s => s.endsWith('-spin'))
-      if (spinName) {
-        text += spinName.toUpperCase() + '!'
+      // All-Spin: i-spin-2, s-spin-1 等
+      const match = event.match(/([a-z])-spin-(\d)/)
+      if (match) {
+        const pieceName = match[1].toUpperCase()
+        const lines = parseInt(match[2])
+        text += pieceName + '-SPIN'
+        if (lines > 0 && lineNames[lines]) {
+          text += ' ' + lineNames[lines]
+        }
+        text += '!'
         level = Math.max(level, 3)
       }
     }
-    
+
     return { text, level }
   }
 

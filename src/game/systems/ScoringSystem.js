@@ -36,14 +36,14 @@ export class ScoringSystem {
         // Base Score Calculation
         if (spinType === 't-spin') {
             roundScore = (SCORING.T_SPIN[rowCount] || SCORING.T_SPIN[3]) * scoreMultiplier
-            specialEvent = 't-spin'
+            specialEvent = `t-spin-${rowCount}`
             isDifficult = true
         } else if (spinType === 't-spin-mini') {
             roundScore = (SCORING.MINI_T_SPIN[rowCount] || SCORING.MINI_T_SPIN[0]) * scoreMultiplier
-            specialEvent = 't-spin-mini'
+            specialEvent = `t-spin-mini-${rowCount}`
             isDifficult = true
         } else if (spinType && spinType.endsWith('-spin')) {
-            specialEvent = spinType
+            specialEvent = `${spinType}-${rowCount}`
             if (rowCount > 0) {
                 roundScore = SCORING.ALL_SPIN_PER_LINE * rowCount * scoreMultiplier
                 isDifficult = true
