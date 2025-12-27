@@ -39,7 +39,8 @@
         <!-- 分数鼓励提示 -->
         <div v-if="showEncouragement"
              class="encouragement-display"
-             :class="`level-${encouragementLevel}`">
+             :class="`level-${encouragementLevel}`"
+             :key="encouragementText">
           {{ encouragementText }}
         </div>
 
@@ -231,10 +232,7 @@ const handleStartRelease = () => {
 
 const handleStartBtnClick = () => {
   if (multiplayer.isInRoom.value) {
-    encouragementText.value = '多人模式下请在对战大厅操作'
-    encouragementLevel.value = 2
-    showEncouragement.value = true
-    setTimeout(() => showEncouragement.value = false, 2000)
+    showEncouragementText('多人模式下请在对战大厅操作', 2)
     return
   }
   handleStartBtn()
@@ -242,10 +240,7 @@ const handleStartBtnClick = () => {
 
 const handleAIClick = () => {
   if (multiplayer.isInRoom.value && MULTIPLAYER_CONFIG.AUTO_DISABLE_AI_IN_ROOM) {
-    encouragementText.value = '多人模式下禁用 AI'
-    encouragementLevel.value = 2
-    showEncouragement.value = true
-    setTimeout(() => showEncouragement.value = false, 2000)
+    showEncouragementText('多人模式下禁用 AI', 2)
     return
   }
   toggleAI()
@@ -254,18 +249,12 @@ const handleAIClick = () => {
 const handleHardcoreModeChange = (value) => {
   isHardcoreMode.value = value
   // 显示模式切换提示
-  encouragementText.value = value ? '硬核模式' : '普通模式'
-  encouragementLevel.value = 1
-  showEncouragement.value = true
-  setTimeout(() => showEncouragement.value = false, 2000)
+  showEncouragementText(value ? '硬核模式' : '普通模式', 1)
 }
 
 const handleThemeLock = () => {
   const locked = toggleThemeLock()
-  encouragementText.value = locked ? '特效已锁定' : '特效已解锁'
-  encouragementLevel.value = 1
-  showEncouragement.value = true
-  setTimeout(() => showEncouragement.value = false, 2000)
+  showEncouragementText(locked ? '特效已锁定' : '特效已解锁', 1)
 }
 
 const getComboColor = (c) => {
@@ -317,7 +306,7 @@ const {
   leaderboard, showLeaderboard, toggleLeaderboard,
   showModal, modalTitle, finalScore, showForm, showSubmitBtn, showRestartBtn,
   playerName, playerMsg, isSubmitting, submitBtnText,
-  encouragementText, showEncouragement, encouragementLevel,
+  encouragementText, showEncouragement, encouragementLevel, showEncouragementText,
   handleStartBtn, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, currentThemeName,

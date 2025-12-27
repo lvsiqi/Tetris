@@ -637,6 +637,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     showEncouragement: gameState.showEncouragement,
     encouragementText: gameState.encouragementText,
     encouragementLevel: gameState.encouragementLevel,
+    showEncouragementText: gameState.showEncouragementText,
     pauseCountdown: gameState.pauseCountdown,
     inputType,
     isAIEnabled,
