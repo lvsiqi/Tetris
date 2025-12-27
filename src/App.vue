@@ -342,6 +342,13 @@ watch(tankSendTrigger, () => {
   }
 })
 
+// 监听接收攻击（从对手小窗飞向本地接收槽）
+watch(() => multiplayer.incomingAttackTrigger.value, () => {
+  if (attackEffectRef.value && multiplayer.lastIncomingAmount.value > 0) {
+    attackEffectRef.value.triggerIncoming(multiplayer.lastIncomingAmount.value)
+  }
+})
+
 // 禁止右键菜单（防止移动端长按弹出菜单）
 const preventContextMenu = (e) => {
   e.preventDefault()

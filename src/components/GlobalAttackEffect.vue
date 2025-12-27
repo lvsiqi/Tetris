@@ -38,6 +38,9 @@ const props = defineProps({
 const effects = ref([])
 let effectId = 0
 
+/**
+ * 发送攻击特效：从本地发送槽 -> 对手接收槽
+ */
 const trigger = (amount, colorOverride) => {
   if (!props.garbageQueueRef || !props.opponentBoardRef) return
 
@@ -51,6 +54,34 @@ const trigger = (amount, colorOverride) => {
   if (!endEl) return
   const endRect = endEl.getBoundingClientRect()
 
+  createEffect(startRect, endRect, amount, colorOverride || props.defaultColor)
+}
+
+/**
+ * 接收攻击特效：从对手发送槽 -> 本地接收槽
+ */
+const triggerIncoming = (amount, colorOverride) => {
+  if (!props.garbageQueueRef || !props.opponentBoardRef) return
+
+  // 1. 获取起点：对手小窗的发送槽位置（右侧槽）
+  // 由于小窗没有单独暴露发送槽 ref，使用整个小窗容器作为起点
+  const opponentContainer = props.opponentBoardRef.$el || props.opponentBoardRef
+  if (!opponentContainer) return
+  const startRect = opponentContainer.getBoundingClientRect()
+
+  // 2. 获取终点：本地接收槽 (incomingTankRef)
+  const endEl = props.garbageQueueRef.incomingTankRef
+  if (!endEl) return
+  const endRect = endEl.getBoundingClientRect()
+
+  // 使用红色/橙色表示接收到的攻击
+  createEffect(startRect, endRect, amount, colorOverride || '#ff4444')
+}
+
+/**
+ * 通用特效创建函数
+ */
+const createEffect = (startRect, endRect, amount, color) => {
   // 如果元素不可见（宽高为0），则不触发
   if (startRect.width === 0 || endRect.width === 0) return
 
@@ -64,7 +95,6 @@ const trigger = (amount, colorOverride) => {
   const angle = Math.atan2(endY - startY, endX - startX) * 180 / Math.PI
 
   const id = effectId++
-  const color = colorOverride || props.defaultColor
 
   const effect = {
     id,
@@ -88,7 +118,8 @@ const trigger = (amount, colorOverride) => {
 }
 
 defineExpose({
-  trigger
+  trigger,
+  triggerIncoming
 })
 </script>
 

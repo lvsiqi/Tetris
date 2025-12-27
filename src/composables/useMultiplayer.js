@@ -101,6 +101,10 @@ export function useMultiplayer() {
   // 房间最大分差阈值
   const roomMaxScoreGap = ref(0)
 
+  // 接收攻击触发器（用于特效）
+  const lastIncomingAmount = ref(0)
+  const incomingAttackTrigger = ref(0)
+
   // 原始回调备份，用于解绑时恢复
   const originalCallbacks = {
     onAttack: null,
@@ -544,7 +548,7 @@ export function useMultiplayer() {
       if (gameEngine.value && gameEngine.value.isPlaying) {
         // 注意：WebSocketClient 发送的数据结构中，attack 是嵌套在 data 里的
         const attack = data.attack || data
-        
+
         // 优先使用 structure (如果存在)，否则回退到 holeColumn
         // structure 包含了坦克释放时的多段攻击详情
         const targetHole = attack.structure || attack.holeColumn
@@ -555,6 +559,10 @@ export function useMultiplayer() {
           targetHole,
           data.fromPlayerName || data.fromPlayer
         )
+
+        // 触发接收攻击特效
+        lastIncomingAmount.value = attack.sent
+        incomingAttackTrigger.value++
       }
     })
 
@@ -952,6 +960,10 @@ export function useMultiplayer() {
     roomPreset,
     opponentBoardSnapshot,
     assignedPlayerName,
+
+    // --- 接收攻击触发器 (用于特效) ---
+    lastIncomingAmount,
+    incomingAttackTrigger,
 
     // --- 计算属性 (Computed) ---
     isInRoom: computed(() => currentRoom.value !== null),

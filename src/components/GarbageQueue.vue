@@ -1,7 +1,11 @@
 <template>
   <div class="garbage-queue-wrapper">
     <!-- 我的垃圾行槽（左侧，接收对手的攻击） -->
-    <div class="queue-side mine-side" :class="{ 'danger': incomingTotal >= 12, 'warning': incomingTotal >= 6 }">
+    <div
+      ref="incomingTankRef"
+      class="queue-side mine-side"
+      :class="{ 'danger': incomingTotal >= 12, 'warning': incomingTotal >= 6 }"
+    >
       <div class="energy-tank">
         <div class="tank-frame"></div>
         <div class="tank-glass"></div>
@@ -96,6 +100,7 @@ export default {
     const MAX_CAPACITY = 20 // 最大容量（对应游戏区高度）
     const attackEffects = ref([])
     const outgoingTankRef = ref(null)
+    const incomingTankRef = ref(null)
     let effectId = 0
 
     // 触发攻击特效
@@ -174,7 +179,8 @@ export default {
       getSegmentStyle,
       attackEffects,
       triggerAttack,
-      outgoingTankRef
+      outgoingTankRef,
+      incomingTankRef
     }
   }
 }
