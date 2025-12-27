@@ -39,7 +39,7 @@ const effects = ref([])
 let effectId = 0
 
 /**
- * 发送攻击特效：从本地发送槽 -> 对手接收槽
+ * 发送攻击特效：从本地发送槽 -> 对手小窗
  */
 const trigger = (amount, colorOverride) => {
   if (!props.garbageQueueRef || !props.opponentBoardRef) return
@@ -49,8 +49,8 @@ const trigger = (amount, colorOverride) => {
   if (!startEl) return
   const startRect = startEl.getBoundingClientRect()
 
-  // 2. 获取终点：对手接收槽 (incomingQueueRef)
-  const endEl = props.opponentBoardRef.incomingQueueRef
+  // 2. 获取终点：对手小窗容器
+  const endEl = props.opponentBoardRef.$el
   if (!endEl) return
   const endRect = endEl.getBoundingClientRect()
 
@@ -58,23 +58,22 @@ const trigger = (amount, colorOverride) => {
 }
 
 /**
- * 接收攻击特效：从对手发送槽 -> 本地接收槽
+ * 接收攻击特效：从对手小窗 -> 本地接收槽
  */
 const triggerIncoming = (amount, colorOverride) => {
   if (!props.garbageQueueRef || !props.opponentBoardRef) return
 
-  // 1. 获取起点：对手小窗的发送槽位置（右侧槽）
-  // 由于小窗没有单独暴露发送槽 ref，使用整个小窗容器作为起点
-  const opponentContainer = props.opponentBoardRef.$el || props.opponentBoardRef
-  if (!opponentContainer) return
-  const startRect = opponentContainer.getBoundingClientRect()
+  // 1. 获取起点：对手小窗容器
+  const startEl = props.opponentBoardRef.$el
+  if (!startEl) return
+  const startRect = startEl.getBoundingClientRect()
 
   // 2. 获取终点：本地接收槽 (incomingTankRef)
   const endEl = props.garbageQueueRef.incomingTankRef
   if (!endEl) return
   const endRect = endEl.getBoundingClientRect()
 
-  // 使用红色/橙色表示接收到的攻击
+  // 使用红色表示接收到的攻击
   createEffect(startRect, endRect, amount, colorOverride || '#ff4444')
 }
 
@@ -154,30 +153,30 @@ defineExpose({
 }
 
 .particle-core {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  box-shadow: 0 0 15px currentColor, 0 0 30px currentColor;
+  box-shadow: 0 0 18px currentColor, 0 0 35px currentColor, 0 0 50px currentColor;
   z-index: 2;
 }
 
 .particle-trail {
   position: absolute;
-  right: 6px;
-  width: 80px;
-  height: 4px;
-  border-radius: 2px;
+  right: 8px;
+  width: 100px;
+  height: 5px;
+  border-radius: 3px;
   transform-origin: right center;
 }
 
 .particle-number {
   position: absolute;
-  top: -25px;
+  top: -30px;
   color: #fff;
   font-family: 'Orbitron', sans-serif;
   font-weight: 900;
-  font-size: 20px;
-  text-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  font-size: 23px;
+  text-shadow: 0 0 13px rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.5);
   font-style: italic;
   z-index: 3;
 }
@@ -189,10 +188,10 @@ defineExpose({
   }
   20% {
     opacity: 1;
-    transform: translate(var(--start-x), var(--start-y)) scale(1.2);
+    transform: translate(var(--start-x), var(--start-y)) scale(1.3);
   }
   100% {
-    transform: translate(var(--end-x), var(--end-y)) scale(0.8);
+    transform: translate(var(--end-x), var(--end-y)) scale(0.9);
     opacity: 0;
   }
 }
