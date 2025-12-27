@@ -109,7 +109,7 @@ export default {
   setup(props) {
     const boardCanvas = ref(null)
     const incomingQueueRef = ref(null)
-    const BLOCK_SIZE = 20  // 基础方块大小
+    const BLOCK_SIZE = 30  // 提高基础方块大小，获得更好的渲染质量
 
     // Canvas 尺寸（使用 computed）
     const scaledBlockSize = computed(() => BLOCK_SIZE * props.scale)
@@ -147,7 +147,7 @@ export default {
 
       // 移动端缩放（必须放在 translate 后面，这样 translate 的值不会被缩放影响）
       if (isMobile.value) {
-        transforms.push('scale(0.7)')
+        transforms.push('scale(0.6)')
       }
 
       if (transforms.length > 0) {
@@ -384,28 +384,50 @@ export default {
     }
 
     /**
-     * 绘制单个方块
+     * 绘制单个方块 - 增强版
      */
     const drawBlock = (ctx, x, y, colorIndex, blockSize) => {
       const color = COLORS[colorIndex] || '#888888'
+      const px = x * blockSize
+      const py = y * blockSize
+      const size = blockSize
+      const gap = Math.max(1, size * 0.08) // 方块间隙
+      const radius = Math.max(2, size * 0.15) // 圆角
 
-      // 方块主体
+      // 方块主体（带圆角）
       ctx.fillStyle = color
-      ctx.fillRect(
-        x * blockSize + 1,
-        y * blockSize + 1,
-        blockSize - 2,
-        blockSize - 2
-      )
+      ctx.beginPath()
+      ctx.roundRect(px + gap, py + gap, size - gap * 2, size - gap * 2, radius)
+      ctx.fill()
 
-      // 高光效果
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
-      ctx.fillRect(
-        x * blockSize + 2,
-        y * blockSize + 2,
-        blockSize - 4,
-        (blockSize - 4) / 3
+      // 内发光效果
+      const innerGlow = ctx.createLinearGradient(px, py, px, py + size)
+      innerGlow.addColorStop(0, 'rgba(255, 255, 255, 0.35)')
+      innerGlow.addColorStop(0.4, 'rgba(255, 255, 255, 0.1)')
+      innerGlow.addColorStop(1, 'rgba(0, 0, 0, 0.2)')
+      ctx.fillStyle = innerGlow
+      ctx.beginPath()
+      ctx.roundRect(px + gap, py + gap, size - gap * 2, size - gap * 2, radius)
+      ctx.fill()
+
+      // 顶部高光条
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)'
+      ctx.beginPath()
+      ctx.roundRect(
+        px + gap + 2,
+        py + gap + 1,
+        size - gap * 2 - 4,
+        Math.max(2, (size - gap * 2) * 0.2),
+        [radius * 0.5, radius * 0.5, 0, 0]
       )
+      ctx.fill()
+
+      // 边框
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.roundRect(px + gap, py + gap, size - gap * 2, size - gap * 2, radius)
+      ctx.stroke()
     }
 
     /**
@@ -429,13 +451,15 @@ export default {
     }
 
     /**
-     * 绘制幽灵方块
+     * 绘制幽灵方块 - 增强版
      */
     const drawGhostPiece = (ctx, piece, ghostY, blockSize) => {
       if (!piece || !piece.shape) return
 
       const shape = piece.shape
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.15)'
+      const color = COLORS[piece.type] || '#888888'
+      const gap = Math.max(1, blockSize * 0.08)
+      const radius = Math.max(2, blockSize * 0.15)
 
       for (let row = 0; row < shape.length; row++) {
         for (let col = 0; col < shape[row].length; col++) {
@@ -443,12 +467,23 @@ export default {
             const x = piece.x + col
             const y = ghostY + row
             if (y >= 0) {
-              ctx.fillRect(
-                x * blockSize + 1,
-                y * blockSize + 1,
-                blockSize - 2,
-                blockSize - 2
-              )
+              const px = x * blockSize
+              const py = y * blockSize
+
+              // 半透明填充
+              ctx.fillStyle = color + '30'
+              ctx.beginPath()
+              ctx.roundRect(px + gap, py + gap, blockSize - gap * 2, blockSize - gap * 2, radius)
+              ctx.fill()
+
+              // 虚线边框
+              ctx.strokeStyle = color + '60'
+              ctx.lineWidth = 1.5
+              ctx.setLineDash([3, 3])
+              ctx.beginPath()
+              ctx.roundRect(px + gap, py + gap, blockSize - gap * 2, blockSize - gap * 2, radius)
+              ctx.stroke()
+              ctx.setLineDash([])
             }
           }
         }
@@ -512,37 +547,80 @@ export default {
   top: 80px;
   right: 20px;
   width: auto;
-  background: rgba(20, 20, 30, 0.95);
-  border: 2px solid rgba(0, 242, 255, 0.5);
-  border-radius: 8px;
-  padding: 8px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px);
+  background: linear-gradient(135deg, rgba(15, 25, 45, 0.98) 0%, rgba(25, 35, 55, 0.95) 100%);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow:
+    0 0 0 1px rgba(0, 242, 255, 0.3),
+    0 4px 20px rgba(0, 0, 0, 0.6),
+    0 8px 40px rgba(0, 242, 255, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
   z-index: 100;
-  cursor: grab;  /* 整个容器显示抓取手势 */
-  user-select: none;  /* 防止拖动时选中文字 */
-  /* 只在非拖拽时有过渡动画 */
-  transition: border-color 0.3s ease, box-shadow 0.3s ease, width 0.3s ease, height 0.3s ease;
+  cursor: grab;
+  user-select: none;
+  transition: box-shadow 0.3s ease, width 0.3s ease, height 0.3s ease;
+}
+
+/* 顶部装饰光条 */
+.opponent-board-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(0, 242, 255, 0.8), transparent);
+  border-radius: 2px;
+}
+
+/* 角落装饰 */
+.opponent-board-container::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 6px;
+  height: 6px;
+  background: #00f2ff;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(0, 242, 255, 0.8);
+  animation: corner-pulse 2s ease-in-out infinite;
+}
+
+@keyframes corner-pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
 }
 
 /* 最小化状态 */
 .opponent-board-container.is-minimized {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   cursor: pointer;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 242, 255, 0.2);
-  border: 2px solid rgba(0, 242, 255, 0.6);
+  background: radial-gradient(circle, rgba(0, 242, 255, 0.25) 0%, rgba(15, 25, 45, 0.95) 70%);
+  box-shadow:
+    0 0 0 2px rgba(0, 242, 255, 0.5),
+    0 0 20px rgba(0, 242, 255, 0.3),
+    inset 0 0 15px rgba(0, 242, 255, 0.2);
+}
+
+.opponent-board-container.is-minimized::before,
+.opponent-board-container.is-minimized::after {
+  display: none;
 }
 
 .opponent-board-container.is-minimized:hover {
-  background: rgba(0, 242, 255, 0.3);
-  border-color: rgba(0, 242, 255, 1);
-  box-shadow: 0 0 20px rgba(0, 242, 255, 0.8);
+  background: radial-gradient(circle, rgba(0, 242, 255, 0.4) 0%, rgba(15, 25, 45, 0.95) 70%);
+  box-shadow:
+    0 0 0 2px rgba(0, 242, 255, 0.8),
+    0 0 30px rgba(0, 242, 255, 0.5);
   transform: scale(1.1);
 }
 
@@ -557,19 +635,19 @@ export default {
 }
 
 .dot-inner {
-  width: 12px;
-  height: 12px;
-  background: #00f2ff;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle, #fff 0%, #00f2ff 50%, #0088aa 100%);
   border-radius: 50%;
-  box-shadow: 0 0 10px rgba(0, 242, 255, 0.8), inset 0 0 5px rgba(255, 255, 255, 0.5);
+  box-shadow: 0 0 12px rgba(0, 242, 255, 0.9);
   z-index: 2;
   animation: dot-glow 2s ease-in-out infinite;
 }
 
 .dot-pulse {
   position: absolute;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   background: rgba(0, 242, 255, 0.3);
   border-radius: 50%;
   animation: pulse-expand 2s ease-in-out infinite;
@@ -577,20 +655,20 @@ export default {
 
 @keyframes dot-glow {
   0%, 100% {
-    box-shadow: 0 0 10px rgba(0, 242, 255, 0.8), inset 0 0 5px rgba(255, 255, 255, 0.5);
+    box-shadow: 0 0 12px rgba(0, 242, 255, 0.9);
   }
   50% {
-    box-shadow: 0 0 20px rgba(0, 242, 255, 1), inset 0 0 8px rgba(255, 255, 255, 0.8);
+    box-shadow: 0 0 20px rgba(0, 242, 255, 1), 0 0 30px rgba(0, 242, 255, 0.5);
   }
 }
 
 @keyframes pulse-expand {
   0%, 100% {
     transform: scale(1);
-    opacity: 0.3;
+    opacity: 0.4;
   }
   50% {
-    transform: scale(1.5);
+    transform: scale(1.8);
     opacity: 0;
   }
 }
@@ -600,25 +678,40 @@ export default {
 }
 
 .opponent-board-container:hover {
-  border-color: rgba(0, 242, 255, 0.8);
-  box-shadow: 0 8px 32px rgba(0, 242, 255, 0.3);
+  box-shadow:
+    0 0 0 1px rgba(0, 242, 255, 0.5),
+    0 4px 20px rgba(0, 0, 0, 0.6),
+    0 12px 50px rgba(0, 242, 255, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 /* ========== 头部信息 ========== */
 .board-header {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 242, 255, 0.2);
+  position: relative;
+}
+
+.board-header::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 242, 255, 0.5), transparent);
 }
 
 /* 拖拽中状态 */
 .opponent-board-container.is-dragging {
-  opacity: 0.9;
-  box-shadow: 0 12px 40px rgba(0, 242, 255, 0.4);
-  /* 拖拽时禁用所有过渡动画，确保立即跟随鼠标 */
+  opacity: 0.95;
+  box-shadow:
+    0 0 0 2px rgba(0, 242, 255, 0.6),
+    0 12px 50px rgba(0, 242, 255, 0.4);
   transition: none !important;
 }
 
@@ -626,81 +719,105 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
 .opponent-name {
-  font-size: 11px;
-  font-weight: bold;
+  font-size: 12px;
+  font-weight: 700;
   color: #00f2ff;
-  text-shadow: 0 0 8px rgba(0, 242, 255, 0.5);
+  text-shadow: 0 0 10px rgba(0, 242, 255, 0.6);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 60px;
+  max-width: 70px;
+  letter-spacing: 0.5px;
 }
 
 .opponent-score {
-  font-size: 13px;
-  font-weight: bold;
+  font-size: 14px;
+  font-weight: 700;
   color: #ffcc00;
-  text-shadow: 0 0 8px rgba(255, 204, 0, 0.5);
+  text-shadow: 0 0 10px rgba(255, 204, 0, 0.6);
   white-space: nowrap;
+  font-family: 'Orbitron', 'Consolas', monospace;
 }
 
 /* 统计信息芯片 */
 .opponent-stats {
   display: flex;
-  gap: 3px;
+  gap: 4px;
   justify-content: flex-start;
 }
 
 .stat-chip {
-  font-size: 9px;
-  font-weight: bold;
-  padding: 2px 5px;
-  background: rgba(0, 242, 255, 0.15);
-  border: 1px solid rgba(0, 242, 255, 0.3);
-  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 6px;
+  background: linear-gradient(135deg, rgba(0, 242, 255, 0.15) 0%, rgba(0, 180, 200, 0.1) 100%);
+  border: 1px solid rgba(0, 242, 255, 0.35);
+  border-radius: 4px;
   color: #00f2ff;
   white-space: nowrap;
   transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .stat-chip.combo {
-  background: rgba(255, 102, 0, 0.2);
-  border-color: rgba(255, 102, 0, 0.5);
+  background: linear-gradient(135deg, rgba(255, 102, 0, 0.25) 0%, rgba(255, 60, 0, 0.15) 100%);
+  border-color: rgba(255, 102, 0, 0.6);
   color: #ff6600;
+  box-shadow: 0 0 12px rgba(255, 102, 0, 0.3);
   animation: combo-pulse 0.5s ease-in-out infinite alternate;
 }
 
 @keyframes combo-pulse {
-  from { transform: scale(1); }
-  to { transform: scale(1.05); }
+  from { transform: scale(1); box-shadow: 0 0 12px rgba(255, 102, 0, 0.3); }
+  to { transform: scale(1.08); box-shadow: 0 0 18px rgba(255, 102, 0, 0.5); }
 }
 
 /* ========== 游戏区域（棋盘+槽位） ========== */
 .board-game-area {
   display: flex;
   align-items: stretch;
-  gap: 3px;
+  gap: 4px;
 }
 
 /* 迷你槽位 */
 .mini-queue {
-  width: 6px;
+  width: 8px;
   flex-shrink: 0;
 }
 
 .mini-tank {
   width: 100%;
-  height: 160px; /* 对应 canvasHeight */
-  background: rgba(0, 20, 40, 0.4);
-  border: 1px solid rgba(0, 242, 255, 0.2);
-  border-radius: 2px;
+  height: 240px;
+  background: linear-gradient(180deg, rgba(0, 20, 40, 0.6) 0%, rgba(0, 10, 25, 0.8) 100%);
+  border: 1px solid rgba(0, 242, 255, 0.25);
+  border-radius: 4px;
   position: relative;
   overflow: hidden;
-  box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    inset 0 0 10px rgba(0, 0, 0, 0.6),
+    0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* 槽位刻度线装饰 */
+.mini-tank::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 11px,
+    rgba(255, 255, 255, 0.05) 11px,
+    rgba(255, 255, 255, 0.05) 12px
+  );
+  pointer-events: none;
 }
 
 /* 槽位填充 */
@@ -713,7 +830,7 @@ export default {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 3px;
+  padding-top: 4px;
 }
 
 /* 接收槽分段容器 */
@@ -724,7 +841,7 @@ export default {
   width: 100%;
   height: 100%;
   display: flex;
-  flex-direction: column-reverse; /* 从下往上堆叠 */
+  flex-direction: column-reverse;
   justify-content: flex-start;
 }
 
@@ -733,15 +850,15 @@ export default {
   width: 100%;
   position: relative;
   transition: height 0.3s ease, background 0.3s ease, opacity 0.3s ease, box-shadow 0.5s ease;
-  border-top: 1px solid rgba(0, 0, 0, 0.3);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid rgba(0, 0, 0, 0.4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
   box-sizing: border-box;
 }
 
 /* 不同状态的样式 */
 .mini-segment.active {
   z-index: 3;
-  animation: mini-active-pulse 1.5s ease-in-out infinite;
+  animation: mini-active-pulse 1.2s ease-in-out infinite;
 }
 
 /* Active 状态呼吸动画 */
@@ -750,26 +867,26 @@ export default {
   inset: 0;
   background: var(--segment-color);
   opacity: 0;
-  animation: mini-pulse-opacity 1.5s ease-in-out infinite;
-  filter: blur(2px);
+  animation: mini-pulse-opacity 1.2s ease-in-out infinite;
+  filter: blur(3px);
 }
 
 @keyframes mini-active-pulse {
-  0% { box-shadow: 0 0 4px var(--segment-color), inset 0 0 2px var(--segment-color); }
-  50% { box-shadow: 0 0 10px var(--segment-color), inset 0 0 5px var(--segment-color); }
-  100% { box-shadow: 0 0 4px var(--segment-color), inset 0 0 2px var(--segment-color); }
+  0% { box-shadow: 0 0 6px var(--segment-color), inset 0 0 3px var(--segment-color); }
+  50% { box-shadow: 0 0 14px var(--segment-color), inset 0 0 6px var(--segment-color); }
+  100% { box-shadow: 0 0 6px var(--segment-color), inset 0 0 3px var(--segment-color); }
 }
 
 @keyframes mini-pulse-opacity {
-  0% { opacity: 0.1; }
-  50% { opacity: 0.4; }
-  100% { opacity: 0.1; }
+  0% { opacity: 0.15; }
+  50% { opacity: 0.5; }
+  100% { opacity: 0.15; }
 }
 
 /* 总数标签覆盖层 */
 .mini-label-overlay {
   position: absolute;
-  top: 2px;
+  top: 3px;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
@@ -777,24 +894,24 @@ export default {
 }
 
 .mini-label-text {
-  font-size: 7px;
-  font-weight: bold;
+  font-size: 8px;
+  font-weight: 700;
   color: #fff;
-  text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(255, 100, 0, 0.5);
   display: block;
 }
 
 /* 发送槽样式 */
 .mini-fill.outgoing {
-  box-shadow: 0 0 8px currentColor;
+  box-shadow: 0 0 12px currentColor;
 }
 
 /* 槽位数值 */
 .mini-value {
-  font-size: 8px;
-  font-weight: bold;
+  font-size: 9px;
+  font-weight: 700;
   color: #fff;
-  text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
   writing-mode: vertical-rl;
   text-orientation: upright;
   letter-spacing: -1px;
@@ -803,16 +920,38 @@ export default {
 /* Canvas 容器 */
 .board-canvas-wrapper {
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+  border: 1px solid rgba(0, 242, 255, 0.2);
+  border-radius: 6px;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.3);
+  background: linear-gradient(180deg, rgba(0, 10, 20, 0.8) 0%, rgba(0, 5, 15, 0.9) 100%);
+  box-shadow:
+    inset 0 0 20px rgba(0, 0, 0, 0.5),
+    0 4px 16px rgba(0, 0, 0, 0.4);
+  position: relative;
+}
+
+/* 扫描线效果 */
+.board-canvas-wrapper::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(0, 0, 0, 0.03) 2px,
+    rgba(0, 0, 0, 0.03) 4px
+  );
+  pointer-events: none;
 }
 
 .board-canvas-wrapper canvas {
   display: block;
-  width: 80px !important;   /* 强制固定宽度 */
-  height: 160px !important; /* 强制固定高度 */
+  width: 120px !important;
+  height: 240px !important;
 }
 
 /* 移动端适配 */
@@ -820,8 +959,16 @@ export default {
   .opponent-board-container {
     top: 65px;
     right: 10px;
-    padding: 6px;
-    /* transform 由 JS 控制（合并 translate 和 scale） */
+    padding: 8px;
+  }
+
+  .board-canvas-wrapper canvas {
+    width: 100px !important;
+    height: 200px !important;
+  }
+
+  .mini-tank {
+    height: 200px;
   }
 }
 </style>
