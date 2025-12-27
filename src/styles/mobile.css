@@ -171,7 +171,8 @@
 
     .info-panel {
         width: 100%;
-        height: auto;
+        height: 66px; /* 固定高度，防止在窄屏下被撑高 */
+        overflow: hidden; /* 溢出隐藏，遮挡内容没关系 */
         flex: 0 0 auto;
         flex-direction: row;
         flex-wrap: nowrap;
