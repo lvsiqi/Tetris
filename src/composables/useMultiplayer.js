@@ -13,7 +13,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { WebSocketClient } from '../api/WebSocketClient'
 import { MULTIPLAYER_CONFIG, THEME_THRESHOLDS } from '../game/config/gameConfig'
-import { getPresetById } from '../game/config/garbageConfig'
+import { getPresetById, VISUAL_CONFIG } from '../game/config/garbageConfig'
 
 export function useMultiplayer() {
   // 🔑 优化：提取重复的引擎重置逻辑
@@ -103,7 +103,24 @@ export function useMultiplayer() {
 
   // 接收攻击触发器（用于特效）
   const lastIncomingAmount = ref(0)
+  const lastIncomingColor = ref('#ff4444')  // 动态颜色
   const incomingAttackTrigger = ref(0)
+
+  /**
+   * 根据攻击量计算接收攻击颜色
+   */
+  const getIncomingColor = (amount) => {
+    const configs = VISUAL_CONFIG.INCOMING_COLORS
+    let activeConfig = configs[0]
+    for (const config of configs) {
+      if (amount >= config.threshold) {
+        activeConfig = config
+      } else {
+        break
+      }
+    }
+    return activeConfig.color
+  }
 
   // 原始回调备份，用于解绑时恢复
   const originalCallbacks = {
@@ -562,6 +579,7 @@ export function useMultiplayer() {
 
         // 触发接收攻击特效
         lastIncomingAmount.value = attack.sent
+        lastIncomingColor.value = getIncomingColor(attack.sent)
         incomingAttackTrigger.value++
       }
     })
@@ -963,6 +981,7 @@ export function useMultiplayer() {
 
     // --- 接收攻击触发器 (用于特效) ---
     lastIncomingAmount,
+    lastIncomingColor,
     incomingAttackTrigger,
 
     // --- 计算属性 (Computed) ---

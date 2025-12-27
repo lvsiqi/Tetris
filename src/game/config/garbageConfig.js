@@ -98,8 +98,15 @@ export const QUEUE_LIMITS = {
 
 // ==================== 视觉反馈配置 ====================
 export const VISUAL_CONFIG = {
-    // 攻击槽颜色阈值（根据行数变色）
+    // 发送攻击槽颜色阈值（根据行数变色）
     OUTGOING_COLORS: [
+        { threshold: 0, color: '#00f2ff', label: 'safe' },      // 青色 (0-3行)
+        { threshold: 4, color: '#ffcc00', label: 'warning' },   // 黄色 (4-7行)
+        { threshold: 8, color: '#ff6600', label: 'danger' },    // 橙色 (8-11行)
+        { threshold: 12, color: '#ff0033', label: 'critical' }  // 红色 (12行以上)
+    ],
+    // 接收攻击颜色阈值（飞星特效使用）
+    INCOMING_COLORS: [
         { threshold: 0, color: '#00f2ff', label: 'safe' },      // 青色 (0-3行)
         { threshold: 4, color: '#ffcc00', label: 'warning' },   // 黄色 (4-7行)
         { threshold: 8, color: '#ff6600', label: 'danger' },    // 橙色 (8-11行)
@@ -114,12 +121,12 @@ export const DELAY_CONFIG = {
     ACTIVATION_DELAY: 1000,      // 接收到激活的延迟（ms）
 
     // Windup 分块机制（大量攻击时分批发送，防止瞬间暴毙）
-    WINDUP_THRESHOLD: 8,         // 触发 Windup 的最小攻击行数
+    WINDUP_THRESHOLD: 10,         // 触发 Windup 的最小攻击行数
     WINDUP_CHUNK_SIZE: 4,        // 每批发送的行数
     WINDUP_CHUNK_DELAY: 500,     // 分批间隔（ms）
 
     // 网络延迟（仅联机模式，服务端转发延迟）
-    NETWORK_DELAY: 333           // 服务器转发延迟（ms）
+    NETWORK_DELAY: 111           // 服务器转发延迟（ms）
 }
 
 // ==================== 抵消策略配置 ====================

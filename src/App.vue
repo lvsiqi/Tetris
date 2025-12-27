@@ -345,7 +345,10 @@ watch(tankSendTrigger, () => {
 // 监听接收攻击（从对手小窗飞向本地接收槽）
 watch(() => multiplayer.incomingAttackTrigger.value, () => {
   if (attackEffectRef.value && multiplayer.lastIncomingAmount.value > 0) {
-    attackEffectRef.value.triggerIncoming(multiplayer.lastIncomingAmount.value)
+    attackEffectRef.value.triggerIncoming(
+      multiplayer.lastIncomingAmount.value,
+      multiplayer.lastIncomingColor.value
+    )
   }
 })
 
