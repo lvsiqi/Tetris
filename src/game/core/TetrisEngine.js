@@ -6,7 +6,7 @@ import { GarbageSystem } from '../systems/GarbageSystem'
 import { GravitySystem } from '../systems/GravitySystem'
 import { SOLO_MODE_OPTIONS, MULTIPLAYER_MODE_OPTIONS } from '../config/garbageConfig'
 import {
-    COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES
+    COLS, ROWS, SHAPES, COLORS, BLOCK_TYPES, GAME_STATES, GAME_MODES
 } from '../config/constants'
 import {
     LOCK_DELAY_MS, FPS, MAX_LOCK_RESETS,
@@ -36,6 +36,10 @@ export class TetrisEngine {
 
         this.arena = dependencies.arena || new Arena(COLS, ROWS)
         this.bombSystem = new BombSystem(this.arena, this.particleSystem, this.sound, this.renderer)
+
+        // 游戏模式与计时器
+        this.mode = dependencies.mode || GAME_MODES.CLASSIC
+        this.timer = 0
 
         // 现代重力系统
         this.gravitySystem = dependencies.gravitySystem || new GravitySystem()
@@ -144,6 +148,12 @@ export class TetrisEngine {
      */
     start(startOptions = {}) {
         console.log('[TetrisEngine] start() called with options:', startOptions)
+
+        // 应用游戏模式
+        if (startOptions.mode) {
+            this.mode = startOptions.mode
+        }
+        this.timer = 0
 
         // 应用垃圾行配置（如果提供）
         if (startOptions.garbageOptions) {
@@ -308,6 +318,13 @@ export class TetrisEngine {
     }
 
     updateLogic(dt) {
+        // 更新计时器
+        if (this.state === GAME_STATES.PLAYING) {
+            this.timer += dt
+            // 实时触发计时更新回调
+            this.callbacks.onTimerUpdate?.(this.timer)
+        }
+
         // AI Auto Play Logic
         if (this.isAutoPlay) {
             const currentLevel = this.scoring ? this.scoring.level : 1
@@ -702,13 +719,27 @@ export class TetrisEngine {
             }
         }
 
-        const { hasExploded } = this.merge(this.board, this.currentPiece) || {}
+        const { hasExploded, isOffScreen } = this.merge(this.board, this.currentPiece) || {}
 
-        if (this.state === GAME_STATES.GAMEOVER) return
+        // 🔧 FIX: 不再在这里检查 GAMEOVER 状态，改为先消行再判断
+        // if (this.state === GAME_STATES.GAMEOVER) return
 
         this.sound.drop()
         this.renderer.applyImpulse(8) // 增加基础冲量 (2 -> 8)
-        const { rowCount } = this.arenaSweep(spinLabel, hasExploded)
+        const { rowCount, isWin } = this.arenaSweep(spinLabel, hasExploded)
+
+        // 🔧 FIX: 优先检测40行胜利，再检测溢出失败
+        if (isWin) {
+            this.currentPiece = null
+            return
+        }
+
+        // 🔧 FIX: 如果方块溢出屏幕上方（且没有胜利），则游戏结束
+        if (isOffScreen) {
+            this.currentPiece = null
+            this.gameOver()
+            return
+        }
 
         // 🔧 FIX: 在 arenaSweep() 之后清除 currentPiece
         // 必须在 arenaSweep() 之后（因为需要用到 currentPiece 信息）
@@ -814,6 +845,9 @@ export class TetrisEngine {
         // 智能预加载：根据当前分数预加载下一个即将解锁的主题
         this.renderer.preloadByScore(result.score)
 
+        // 注入计时器信息
+        result.timer = this.timer
+
         if (result.roundScore > 0 || result.event) {
              if (result.event) {
                 this.particleSystem.createConfetti()
@@ -846,6 +880,12 @@ export class TetrisEngine {
              if (result.combo === 0) {
                  this.callbacks.onScore(result)
              }
+        }
+
+        // 检查 40 行竞速模式是否完成
+        if (this.mode === GAME_MODES.SPRINT && this.scoring.lines >= 40) {
+            this.gameOver(true) // 传入 true 表示胜利完成
+            return { rowCount, clearedGarbage, attack, isWin: true } // 标记胜利，阻止后续生成新方块
         }
 
         return { rowCount, clearedGarbage, attack }
@@ -1050,28 +1090,34 @@ export class TetrisEngine {
             this.bombSystem.process(bombs)
         }
 
-        if (isOffScreen) {
-            this.gameOver()
-            return { hasExploded: bombs.length > 0 }
-        }
-        
-        return { hasExploded: bombs.length > 0 }
+        // 🔧 FIX: 不再在这里直接调用 gameOver()，而是返回 isOffScreen 给调用方判断
+        // 这样可以先执行消行逻辑，优先检测40行胜利条件
+        return { hasExploded: bombs.length > 0, isOffScreen }
     }
 
 
 
-    gameOver() {
+    gameOver(isWin = false) {
         if (this.state === GAME_STATES.GAMEOVER) return
         
         this.state = GAME_STATES.GAMEOVER
-        this.sound.gameOver()
+        if (isWin) {
+            this.sound.milestone() // 胜利音效
+        } else {
+            this.sound.gameOver()
+        }
         
         // 确保最后一次渲染，让玩家看到是怎么死的
         this.renderer.markDirty()
         this.renderer.render(this, this.particleSystem)
         
         cancelAnimationFrame(this.animationId)
-        this.callbacks.onGameOver(this.scoring.score)
+        this.callbacks.onGameOver({
+            score: this.scoring.score,
+            lines: this.scoring.lines,
+            timer: this.timer,
+            isWin: isWin
+        })
     }
 
     // ==================== 垃圾行系统方法 ====================

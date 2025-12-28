@@ -191,10 +191,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
           if (text) gameState.showEncouragementText(text, level)
         }
       },
+      onTimerUpdate: (timer) => {
+        gameState.gameTimer.value = timer
+      },
       onGameOver: async (final) => {
+        gameState.state.value = GAME_STATES.GAMEOVER
         // 延迟显示结算弹窗，让玩家看清最后的场地状态
         setTimeout(async () => {
-          await leaderboardState.handleGameOver(final)
+          await leaderboardState.handleGameOver(final, gameState.gameMode.value)
 
           // 如果是多人对战且还在房间内，覆盖标题显示输赢，并隐藏保存记录按钮
           if (multiplayerInstance && multiplayerInstance.isInRoom.value && multiplayerInstance.gameResult.value) {
@@ -396,6 +400,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       startGame()
     } else {
       gameState.isPaused.value = engine.pause()
+      gameState.state.value = gameState.isPaused.value ? GAME_STATES.PAUSED : GAME_STATES.PLAYING
       gameState.startBtnText.value = gameState.isPaused.value ? '继续游戏' : '暂停游戏'
       document.activeElement.blur()
       
@@ -410,7 +415,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     if (engine.sound) engine.sound.init()
 
     // 准备启动配置
-    const startOptions = { ...options }
+    const startOptions = { 
+      mode: gameState.gameMode.value,
+      ...options 
+    }
 
     // 联机模式：如果没有传入配置，则尝试从房间预设获取
     if (!startOptions.garbageOptions && multiplayerInstance && multiplayerInstance.roomPreset) {
@@ -445,6 +453,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     // 统一通过 start() 方法启动，配置会自动应用
     engine.start(startOptions)
+    gameState.state.value = GAME_STATES.PLAYING
     document.activeElement.blur()
 
     // 确保输入循环运行
@@ -624,6 +633,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     showModal: leaderboardState.showModal,
     modalTitle: leaderboardState.modalTitle,
     finalScore: leaderboardState.finalScore,
+    finalLines: leaderboardState.finalLines,
+    finalTimer: leaderboardState.finalTimer,
     showForm: leaderboardState.showForm,
     showSubmitBtn: leaderboardState.showSubmitBtn,
     showRestartBtn: leaderboardState.showRestartBtn,
@@ -655,6 +666,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     attackTrigger,
     lastTankSendAmount,
     tankSendTrigger,
+
+    // 游戏模式
+    gameMode: gameState.gameMode,
+    gameTimer: gameState.gameTimer,
+    gameState: gameState,
 
     // 方法
     handleStartBtn,

@@ -10,6 +10,9 @@ export function useLeaderboard() {
   const showModal = ref(false)
   const modalTitle = ref('游戏结束')
   const finalScore = ref(0)
+  const finalLines = ref(0)
+  const finalTimer = ref(0)
+  const isWin = ref(false)
   const showForm = ref(false)
   const showSubmitBtn = ref(false)
   const showRestartBtn = ref(false)
@@ -35,13 +38,34 @@ export function useLeaderboard() {
     return '新手上路'
   }
 
-  async function handleGameOver(scoreVal) {
+  async function handleGameOver(final, mode = 'CLASSIC') {
+    const scoreVal = typeof final === 'object' ? final.score : final
+    const linesVal = typeof final === 'object' ? final.lines : 0
+    const timerVal = typeof final === 'object' ? final.timer : 0
+    const winVal = typeof final === 'object' ? final.isWin : false
+
     finalScore.value = scoreVal
+    finalLines.value = linesVal
+    finalTimer.value = timerVal
+    isWin.value = winVal
+
     showModal.value = true
     showForm.value = false
     showSubmitBtn.value = false
     showRestartBtn.value = false
-    modalTitle.value = '计算中...'
+
+    // 40行竞速模式逻辑
+    if (mode === 'SPRINT') {
+      if (winVal) {
+        modalTitle.value = '挑战成功！'
+      } else {
+        modalTitle.value = '挑战失败'
+      }
+      showRestartBtn.value = true
+      return // 竞速模式不参与经典模式排行榜
+    }
+
+    modalTitle.value = winVal ? '挑战成功！' : '计算中...'
 
     const user = getCurrentUser()
     
@@ -50,25 +74,25 @@ export function useLeaderboard() {
         modalTitle.value = '正在更新分数...'
         const success = await updateUser(scoreVal)
         if (success) {
-          modalTitle.value = '新纪录已保存！'
+          modalTitle.value = winVal ? '挑战成功！' : '新纪录已保存！'
           user.score = scoreVal
           refreshLeaderboard()
         } else {
           modalTitle.value = '分数更新失败'
         }
       } else {
-        modalTitle.value = '游戏结束'
+        modalTitle.value = winVal ? '挑战成功！' : '游戏结束'
       }
       showRestartBtn.value = true
     } else {
       if (scoreVal > 0) {
-        modalTitle.value = '创造新纪录！'
+        modalTitle.value = winVal ? '挑战成功！' : '创造新纪录！'
         showForm.value = true
         showSubmitBtn.value = true
         playerName.value = ''
         playerMsg.value = ''
       } else {
-        modalTitle.value = '游戏结束'
+        modalTitle.value = winVal ? '挑战成功！' : '游戏结束'
         showRestartBtn.value = true
       }
     }
@@ -140,7 +164,7 @@ export function useLeaderboard() {
 
   return {
     leaderboard, showLeaderboard, refreshLeaderboard, toggleLeaderboard, getRankByScore,
-    showModal, modalTitle, finalScore, showForm, showSubmitBtn, showRestartBtn,
+    showModal, modalTitle, finalScore, finalLines, finalTimer, isWin, showForm, showSubmitBtn, showRestartBtn,
     playerName, playerMsg, isSubmitting, submitBtnText,
     handleGameOver, handleSubmit, handleCancelSave
   }

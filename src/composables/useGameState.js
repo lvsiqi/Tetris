@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { SCORE_MILESTONES, THEME_THRESHOLDS } from '../game/config/gameConfig'
+import { GAME_MODES } from '../game/config/constants'
 
 export function useGameState() {
   // 游戏基础状态
@@ -10,6 +11,9 @@ export function useGameState() {
   const isPaused = ref(false)
   const startBtnText = ref('开始游戏')
   const pauseCountdown = ref(0) // 暂停/开始倒计时
+  const gameMode = ref(GAME_MODES.CLASSIC)
+  const gameTimer = ref(0) // 毫秒
+  const state = ref('READY') // 游戏状态: READY, PLAYING, PAUSED, GAMEOVER
 
   // 鼓励系统状态
   const encouragementText = ref('')
@@ -31,6 +35,7 @@ export function useGameState() {
     combo.value = 0
     isPaused.value = false
     startBtnText.value = '暂停游戏'
+    gameTimer.value = 0
     
     // 游戏重置时，将主题重置为默认主题 (classic)
     // 这样可以确保分数归零后，主题与分数匹配
@@ -44,6 +49,9 @@ export function useGameState() {
     score.value = stats.score
     lines.value = stats.lines
     level.value = stats.level
+    if (stats.timer !== undefined) {
+        gameTimer.value = stats.timer
+    }
     
     // 更新主题名
     if (stats.theme) {
@@ -100,6 +108,7 @@ export function useGameState() {
 
   return {
     score, lines, level, combo, isPaused, startBtnText,
+    gameMode, gameTimer, state,
     encouragementText, showEncouragement, encouragementLevel, currentThemeName,
     pauseCountdown,
     resetGameState, updateStats, showEncouragementText, updateCombo

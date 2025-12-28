@@ -769,12 +769,12 @@ export function useMultiplayer() {
 
     // 监听游戏结束
     const originalGameOver = engine.gameOver.bind(engine)
-    engine.gameOver = () => {
+    engine.gameOver = (isWin = false) => {
       // 如果已经是结束状态，不再处理
       if (engine.state === 'GAMEOVER') return
 
-      // 先调用原始的gameOver
-      originalGameOver()
+      // 先调用原始的gameOver，传递 isWin 参数
+      originalGameOver(isWin)
 
       // 发送游戏结束信号（仅当不是由远程消息触发时）
       if (!engine._remoteGameOver && wsClient.value && isConnected.value && currentRoom.value) {

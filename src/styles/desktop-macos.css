@@ -316,7 +316,18 @@
 
     /* ========== 按钮组 ========== */
     .btn-group {
-        gap: 8px;
+        gap: 10px;
+        margin-top: 15px;
+    }
+
+    .btn-row {
+        display: flex;
+        gap: 10px;
+        width: 100%;
+    }
+
+    .btn-row button {
+        flex: 1;
     }
 
     /* ========== 主按钮 - macOS 风格 ========== */
@@ -326,71 +337,98 @@
         border-radius: var(--macos-radius-sm);
         color: white;
         font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
-        font-size: 0.9rem;
+        font-size: 1rem;
         font-weight: 600;
-        height: 40px;
-        line-height: 40px;
+        height: 44px;
+        line-height: 44px;
         padding: 0;
         text-transform: none;
-        letter-spacing: 0;
+        letter-spacing: 0.5px;
         clip-path: none;
-        box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+        box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3);
         text-shadow: none;
-        transition: all 0.2s ease;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        width: 100%;
     }
 
     #start-btn:hover {
         background: var(--macos-accent-hover);
-        transform: none;
-        box-shadow: 0 4px 12px rgba(0, 122, 255, 0.4);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(0, 122, 255, 0.4);
     }
 
     #start-btn:active {
-        transform: scale(0.98);
+        transform: translateY(0) scale(0.98);
         filter: brightness(0.95);
     }
 
-    /* 次级按钮 (排行榜, AI, 多人) */
-    #rank-btn, #ai-btn, #multiplayer-btn {
-        background: rgba(255, 255, 255, 0.1);
+    /* 次级按钮 (排行榜, AI, 多人, 模式) */
+    #rank-btn, #ai-btn, #multiplayer-btn, #mode-btn {
+        background: rgba(255, 255, 255, 0.08);
         border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: var(--macos-radius-sm);
         color: var(--macos-text);
         font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
         font-size: 0.85rem;
         font-weight: 500;
-        height: 32px;
-        line-height: 30px;
-        padding: 0;
+        height: 38px;
+        line-height: 36px;
+        padding: 0 12px;
         cursor: pointer;
         transition: all 0.2s ease;
         backdrop-filter: blur(10px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
     }
 
-    #rank-btn:hover, #ai-btn:hover, #multiplayer-btn:hover {
+    #rank-btn:hover, #ai-btn:hover, #multiplayer-btn:hover, #mode-btn:hover {
         background: rgba(255, 255, 255, 0.15);
         border-color: rgba(255, 255, 255, 0.2);
+        transform: translateY(-1px);
     }
 
-    #rank-btn:active, #ai-btn:active, #multiplayer-btn:active {
-        background: rgba(255, 255, 255, 0.08);
-        transform: scale(0.98);
+    #rank-btn:active, #ai-btn:active, #multiplayer-btn:active, #mode-btn:active {
+        background: rgba(255, 255, 255, 0.05);
+        transform: translateY(0) scale(0.98);
+    }
+
+    /* 多人按钮独立样式 - 稍微宽一点或更有特色 */
+    #multiplayer-btn {
+        width: 100%;
+        margin-top: 2px;
+        background: rgba(138, 43, 226, 0.15);
+        border-color: rgba(138, 43, 226, 0.3);
+    }
+
+    #multiplayer-btn:hover {
+        background: rgba(138, 43, 226, 0.25);
+        border-color: rgba(138, 43, 226, 0.4);
+    }
+
+    /* 模式按钮激活状态 (变橙) */
+    #mode-btn.active {
+        background: var(--macos-orange);
+        color: white;
+        border-color: transparent;
+        box-shadow: 0 4px 10px rgba(255, 159, 10, 0.3);
     }
 
     /* AI 按钮激活状态 */
     #ai-btn.active {
-        background: var(--macos-accent);
+        background: var(--macos-green); /* AI 托管用绿色表示运行中可能更好 */
         color: white;
         border-color: transparent;
-        box-shadow: 0 0 10px rgba(0, 122, 255, 0.4);
+        box-shadow: 0 4px 10px rgba(48, 209, 88, 0.3);
     }
 
-    /* 多人按钮激活状态 (变红) */
+    /* 多人按钮激活状态 (变红/紫) */
     #multiplayer-btn.active {
         background: var(--macos-red);
         color: white;
         border-color: transparent;
-        box-shadow: 0 0 10px rgba(255, 69, 58, 0.4);
+        box-shadow: 0 4px 10px rgba(255, 69, 58, 0.3);
     }
 
     /* ========== 排行榜面板 ========== */
@@ -552,6 +590,31 @@
         color: var(--macos-accent);
         text-shadow: none;
         font-variant-numeric: tabular-nums;
+        margin: 20px 0;
+    }
+
+    .sprint-stats {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--macos-border);
+        border-radius: var(--macos-radius-sm);
+        margin: 16px 0;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .sprint-stats p {
+        color: var(--macos-text);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Mono', monospace;
+        font-size: 1rem;
+        margin: 0;
+    }
+
+    .sprint-stats .stat-time {
+        color: var(--macos-accent);
+        font-weight: 600;
+        font-size: 1.2rem;
     }
 
     .highlight {

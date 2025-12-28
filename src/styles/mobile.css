@@ -7,10 +7,11 @@
 /* Desktop defaults */
 .mobile-header { display: none; }
 .desktop-header { display: block; }
-#rank-btn { display: none; }
+#rank-btn { display: none; }  /* 桌面端也隐藏排行榜按钮，通过其他方式访问 */
 #ai-btn { display: block; }
 
 @media (max-width: 768px) {
+    #rank-btn { display: none; }
     #ai-btn { display: none; }
     
     .container {
@@ -100,6 +101,12 @@
     }
     
     /* 新增：游戏内容容器，严格保持 10:22 比例 (20行 + 2行缓冲区) */
+    .sprint-timer {
+        font-size: 1.2rem;
+        padding: 3px 10px;
+        top: 5px;
+    }
+
     .game-board {
         position: relative;
         width: auto;
@@ -459,8 +466,16 @@
         display: none;
     }
 
+    /* 按钮行容器 - 移动端改为纵向排列 */
+    .btn-row {
+        display: flex;
+        flex-direction: column; /* 移动端改为纵向 */
+        gap: 4px; /* 与 .btn-group 保持一致的间距 */
+        flex-shrink: 0;
+    }
+
     /* 按钮样式：机甲硬朗风格 */
-    #start-btn, #rank-btn, #multiplayer-btn, #ai-btn {
+    #start-btn, #rank-btn, #multiplayer-btn, #ai-btn, #mode-btn {
         display: block;
         flex-shrink: 0; /* 防止被压缩 */
         padding: 0;
@@ -472,7 +487,7 @@
         text-align: center;
         scroll-snap-align: start; /* 滚动吸附点 */
         
-        /* 默认红色按钮 */
+        /* 默认红色按钮 (start-btn) */
         background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
         border: 1px solid #ef5350;
         color: white;
@@ -482,6 +497,19 @@
         /* 按钮切角 */
         clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
         transition: all 0.1s;
+    }
+
+    #mode-btn {
+        /* 绿色按钮 */
+        background: linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%);
+        border: 1px solid #4caf50;
+    }
+
+    #mode-btn.active {
+        /* 激活时变橙 */
+        background: linear-gradient(135deg, #f57c00 0%, #e65100 100%);
+        border-color: #ff9800;
+        box-shadow: 0 0 8px rgba(245, 124, 0, 0.5);
     }
 
     #rank-btn {
@@ -515,7 +543,7 @@
         box-shadow: 0 0 10px #00ffcc;
     }
 
-    #start-btn:active, #rank-btn:active, #multiplayer-btn:active, #ai-btn:active {
+    #start-btn:active, #rank-btn:active, #multiplayer-btn:active, #ai-btn:active, #mode-btn:active {
         transform: scale(0.95);
         filter: brightness(0.8);
     }
@@ -1352,6 +1380,32 @@
     @keyframes scanline {
         0% { background-position: 0 0; }
         100% { background-position: 0 100%; }
+    }
+
+    /* Sprint Stats - Tech Box */
+    .sprint-stats {
+        background: rgba(0, 243, 255, 0.05);
+        border: 1px solid rgba(0, 243, 255, 0.2);
+        border-left: 4px solid #00f3ff;
+        border-radius: 2px;
+        margin: 15px 0;
+        padding: 12px;
+        text-align: left;
+        position: relative;
+    }
+
+    .sprint-stats p {
+        margin: 4px 0;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9rem;
+        color: rgba(0, 243, 255, 0.8);
+    }
+
+    .sprint-stats .stat-time {
+        color: #00f3ff;
+        font-size: 1.2rem;
+        font-weight: bold;
+        text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
     }
 
     /* Highlight Text - Energy Pulse */

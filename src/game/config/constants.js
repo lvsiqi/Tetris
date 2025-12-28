@@ -83,6 +83,11 @@ export const GAME_STATES = {
     ANIMATING: 'ANIMATING'  // 动画播放中 (预留)
 }
 
+export const GAME_MODES = {
+    CLASSIC: 'CLASSIC',     // 经典模式 (无限)
+    SPRINT: 'SPRINT'        // 40行竞速
+}
+
 export const ACTIONS = {
     LEFT: 'left',
     RIGHT: 'right',

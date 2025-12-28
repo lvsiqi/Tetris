@@ -48,6 +48,11 @@
           <span>已暂停</span>
         </div>
         
+        <!-- 40行竞速计时器 -->
+        <div v-if="gameMode === 'SPRINT' && (gameState.state.value === 'PLAYING' || gameState.state.value === 'GAMEOVER')" class="sprint-timer">
+          {{ formatTime(gameTimer) }}
+        </div>
+
         <!-- 倒计时覆盖层 -->
         <div v-if="pauseCountdown > 0" id="countdown-overlay">
           <span>{{ pauseCountdown }}</span>
@@ -81,8 +86,8 @@
       <GameControls :input-type="inputType" />
 
       <div class="btn-group">
-        <button 
-          id="start-btn" 
+        <button
+          id="start-btn"
           @mousedown="handleStartPress"
           @mouseup="handleStartRelease"
           @mouseleave="handleStartRelease"
@@ -92,9 +97,14 @@
         >
           {{ startBtnText }}
         </button>
-        <button id="rank-btn" @click="toggleLeaderboard">排行榜</button>
         <button id="multiplayer-btn" :class="{ active: multiplayer.isInRoom.value }" @click="toggleMultiplayerLobby">多人对战</button>
-        <button id="ai-btn" @click="handleAIClick" :class="{ active: isAIEnabled }">AI 托管</button>
+        <div class="btn-row">
+          <button id="mode-btn" @click="toggleGameMode" :class="{ active: gameMode === 'SPRINT' }">
+            {{ gameMode === 'CLASSIC' ? '经典模式' : '40行竞速' }}
+          </button>
+          <button id="ai-btn" @click="handleAIClick" :class="{ active: isAIEnabled }">AI 托管</button>
+        </div>
+        <button id="rank-btn" @click="toggleLeaderboard">排行榜</button>
       </div>
     </div>
 
@@ -110,6 +120,8 @@
       :visible="showModal"
       :title="modalTitle"
       :score="finalScore"
+      :lines="finalLines"
+      :timer="finalTimer"
       :show-form="showForm"
       :show-submit-btn="showSubmitBtn"
       :show-restart-btn="showRestartBtn"
@@ -117,6 +129,7 @@
       :submit-btn-text="submitBtnText"
       :is-multiplayer="multiplayer.isInRoom.value"
       :result="multiplayer.gameResult.value"
+      :mode="gameMode"
       v-model:player-name="playerName"
       v-model:player-msg="playerMsg"
       @cancel="handleCancelSave"
@@ -304,7 +317,7 @@ const handleCancelSave = () => {
 const {
   score, lines, level, combo, isPaused, pauseCountdown, startBtnText,
   leaderboard, showLeaderboard, toggleLeaderboard,
-  showModal, modalTitle, finalScore, showForm, showSubmitBtn, showRestartBtn,
+  showModal, modalTitle, finalScore, finalLines, finalTimer, showForm, showSubmitBtn, showRestartBtn,
   playerName, playerMsg, isSubmitting, submitBtnText,
   encouragementText, showEncouragement, encouragementLevel, showEncouragementText,
   handleStartBtn, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
@@ -314,8 +327,26 @@ const {
   previewQueue, bagEndIndex, getDrawStrategy,
   outgoingQueue, incomingQueue, outgoingColor, b2bLevel, b2bCharge,
   lastAttackAmount, attackTrigger,
-  lastTankSendAmount, tankSendTrigger
+  lastTankSendAmount, tankSendTrigger,
+  gameMode, gameTimer, gameState
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
+
+const formatTime = (ms) => {
+  const totalSeconds = Math.floor(ms / 1000)
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  const milliseconds = Math.floor((ms % 1000) / 10)
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${milliseconds.toString().padStart(2, '0')}`
+}
+
+const toggleGameMode = () => {
+  if (gameState.state.value !== 'READY' && gameState.state.value !== 'GAMEOVER') {
+    showEncouragementText('游戏进行中无法切换模式', 2)
+    return
+  }
+  gameMode.value = gameMode.value === 'CLASSIC' ? 'SPRINT' : 'CLASSIC'
+  showEncouragementText(gameMode.value === 'CLASSIC' ? '经典模式' : '40行竞速', 1)
+}
 
 // 监听攻击产生（飞入本地坦克槽）
 watch(attackTrigger, () => {
