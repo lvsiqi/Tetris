@@ -187,10 +187,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
             }
         })
 
-        // 处理特殊事件显示的文字
+        // 处理特殊事件显示的文字（技术特效：T-Spin、Tetris等）
         if (stats.event) {
           const { text, level } = formatEventText(stats.event)
-          if (text) gameState.showEncouragementText(text, level)
+          if (text) gameState.showSkillText(text, level)
         }
       },
       onTimerUpdate: (timer) => {
@@ -348,7 +348,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       onPause: () => {
         // 多人模式下禁止手动暂停/继续
         if (multiplayerInstance && multiplayerInstance.isInRoom.value) {
-          gameState.showEncouragementText('多人模式下请在对战大厅操作', 2)
+          gameState.showSkillText('多人模式下请在对战大厅操作', 2)
           return
         }
         
@@ -524,7 +524,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
     }
     
-    gameState.showEncouragementText(isThemeLocked.value ? '特效已锁定' : '特效已解锁', 1)
+    gameState.showSkillText(isThemeLocked.value ? '特效已锁定' : '特效已解锁', 1)
     return isThemeLocked.value
   }
 
@@ -558,7 +558,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         // 5. 手动切换后，自动开启锁定
         if (!isThemeLocked.value) {
             isThemeLocked.value = true
-            gameState.showEncouragementText('特效已锁定', 1)
+            gameState.showSkillText('特效已锁定', 1)
         }
     }
   }
@@ -571,17 +571,17 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         if (engine.isAutoPlay) {
           engine.toggleAutoPlay()
           isAIEnabled.value = engine.isAutoPlay
-          gameState.showEncouragementText('AI 托管关闭', 1)
+          gameState.showSkillText('AI 托管关闭', 1)
         } else {
           // 如果 AI 是关闭的，且试图开启，则阻止
-          gameState.showEncouragementText('多人对战禁用 AI', 2)
+          gameState.showSkillText('多人对战禁用 AI', 2)
         }
         return
       }
 
       engine.toggleAutoPlay()
       isAIEnabled.value = engine.isAutoPlay
-      gameState.showEncouragementText(engine.isAutoPlay ? 'AI 托管开启' : 'AI 托管关闭', 1)
+      gameState.showSkillText(engine.isAutoPlay ? 'AI 托管开启' : 'AI 托管关闭', 1)
     }
   }
 
@@ -594,7 +594,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     if (engine && engine.isPlaying) {
       const randomHole = Math.floor(Math.random() * 10)
       engine.receiveGarbage(lines, randomHole, 'Test')
-      gameState.showEncouragementText(`接收${lines}行垃圾`, 2)
+      gameState.showSkillText(`接收${lines}行垃圾`, 2)
     }
   }
 
@@ -607,7 +607,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 允许在联机模式下使用（只要游戏正在进行）
     if (engine && engine.isPlaying) {
       engine.debugAttack(lines)
-      gameState.showEncouragementText(`产生${lines}行攻击`, 2)
+      gameState.showSkillText(`产生${lines}行攻击`, 2)
     }
   }
 
@@ -649,10 +649,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     showLeaderboard: leaderboardState.showLeaderboard,
     leaderboardTab: leaderboardState.leaderboardTab,
     currentThemeName: gameState.currentThemeName,
-    showEncouragement: gameState.showEncouragement,
-    encouragementText: gameState.encouragementText,
-    encouragementLevel: gameState.encouragementLevel,
-    showEncouragementText: gameState.showEncouragementText,
+    // 技术特效状态
+    showSkill: gameState.showSkill,
+    skillText: gameState.skillText,
+    skillLevel: gameState.skillLevel,
+    // 里程碑成就状态
+    showMilestone: gameState.showMilestone,
+    milestoneText: gameState.milestoneText,
+    milestoneLevel: gameState.milestoneLevel,
     pauseCountdown: gameState.pauseCountdown,
     inputType,
     isAIEnabled,
@@ -690,6 +694,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     cycleTheme,
     getDrawStrategy,
     toggleAI,
+    showSkillText: gameState.showSkillText,
     getComboColor: (c) => {
         const colors = ['#fff', '#fff', '#4ec9b0', '#ce9178', '#dcdcaa', '#569cd6', '#c586c0']
         return colors[Math.min(c, colors.length - 1)]

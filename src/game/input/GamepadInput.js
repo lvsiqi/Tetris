@@ -171,13 +171,6 @@ export class GamepadInput {
     }
 
     updateContinuousState(action, isPressed) {
-        // 2. Update States
-        this.updateContinuousState(ACTIONS.LEFT, dpadLeft || stickLeft)
-        this.updateContinuousState(ACTIONS.RIGHT, dpadRight || stickRight)
-        this.updateContinuousState(ACTIONS.SOFT_DROP, dpadDown || stickDown)
-    }
-
-    updateContinuousState(action, isPressed) {
         const state = this.actionStates[action]
         if (isPressed) {
             if (!state.pressed) {

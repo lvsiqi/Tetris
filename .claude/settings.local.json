@@ -35,7 +35,13 @@
       "Bash(wc -l /Users/xmppbj/Desktop/Tetris/src/game/systems/*.js)",
       "Bash(ls -lh /Users/xmppbj/Desktop/Tetris/src/components/*.vue)",
       "Bash(pkill -f \"vite\")",
-      "Bash(tree -L 3 /Users/xmppbj/Desktop/Tetris/src -I 'node_modules')"
+      "Bash(tree -L 3 /Users/xmppbj/Desktop/Tetris/src -I 'node_modules')",
+      "Bash(cat /d/devlopData/Tetris/package.json)",
+      "Bash(cat /d/devlopData/Tetris/vite.config.js)",
+      "Bash(cat /d/devlopData/Tetris/src/main.js)",
+      "Bash(wc -l /d/devlopData/Tetris/src/composables/*.js /d/devlopData/Tetris/src/game/core/*.js /d/devlopData/Tetris/src/game/systems/*.js)",
+      "Bash(tree -L 3 -I 'node_modules|dist|minigame' /d/devlopData/Tetris/src)",
+      "Bash(wc -l d:/devlopData/Tetris/src/game/input/*.js)"
     ]
   }
 }

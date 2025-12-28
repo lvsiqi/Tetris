@@ -15,17 +15,23 @@ export function useGameState() {
   const gameTimer = ref(0) // 毫秒
   const state = ref('READY') // 游戏状态: READY, PLAYING, PAUSED, GAMEOVER
 
-  // 鼓励系统状态
-  const encouragementText = ref('')
-  const showEncouragement = ref(false)
-  const encouragementLevel = ref(1) // 1: 普通, 2: 进阶, 3: 高级, 4: 史诗, 5: 传说
-  
+  // 技术特效状态 (T-Spin、Tetris、Perfect Clear等)
+  const skillText = ref('')
+  const showSkill = ref(false)
+  const skillLevel = ref(1) // 1: 普通, 2: 进阶, 3: 高级, 4: 史诗, 5: 传说
+
+  // 里程碑成就状态 (分数成就)
+  const milestoneText = ref('')
+  const showMilestone = ref(false)
+  const milestoneLevel = ref(1) // 1: 普通, 2: 进阶, 3: 高级, 4: 史诗, 5: 传说
+
   // 动态获取默认主题
   const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
-  const currentThemeName = ref(defaultTheme) // 新增：当前主题名称
-  
+  const currentThemeName = ref(defaultTheme) // 当前主题名称
+
   const triggeredMilestones = new Set()
-  let encouragementTimeout = null
+  let skillTimeout = null
+  let milestoneTimeout = null
   let comboTimeout = null
 
   function resetGameState() {
@@ -42,7 +48,8 @@ export function useGameState() {
     currentThemeName.value = defaultTheme 
     
     triggeredMilestones.clear()
-    showEncouragement.value = false
+    showSkill.value = false
+    showMilestone.value = false
   }
 
   function updateStats(stats, callbacks = {}) {
@@ -70,24 +77,38 @@ export function useGameState() {
         else if (i >= 12) level = 4
         else if (i >= 8) level = 3
         else if (i >= 4) level = 2
-        
-        showEncouragementText(milestone.text, level)
+
+        showMilestoneText(milestone.text, level)
         triggeredMilestones.add(milestone.score)
-        
+
         callbacks.onMilestone?.()
       }
     }
   }
 
-  function showEncouragementText(text, level = 1) {
-    encouragementText.value = text
-    encouragementLevel.value = level
-    showEncouragement.value = true
-    
-    if (encouragementTimeout) clearTimeout(encouragementTimeout)
-    
-    encouragementTimeout = setTimeout(() => {
-      showEncouragement.value = false
+  // 显示技术特效文字 (T-Spin、Tetris等)
+  function showSkillText(text, level = 1) {
+    skillText.value = text
+    skillLevel.value = level
+    showSkill.value = true
+
+    if (skillTimeout) clearTimeout(skillTimeout)
+
+    skillTimeout = setTimeout(() => {
+      showSkill.value = false
+    }, 3000)
+  }
+
+  // 显示里程碑成就文字 (分数成就)
+  function showMilestoneText(text, level = 1) {
+    milestoneText.value = text
+    milestoneLevel.value = level
+    showMilestone.value = true
+
+    if (milestoneTimeout) clearTimeout(milestoneTimeout)
+
+    milestoneTimeout = setTimeout(() => {
+      showMilestone.value = false
     }, 3000)
   }
 
@@ -109,8 +130,10 @@ export function useGameState() {
   return {
     score, lines, level, combo, isPaused, startBtnText,
     gameMode, gameTimer, state,
-    encouragementText, showEncouragement, encouragementLevel, currentThemeName,
+    skillText, showSkill, skillLevel,
+    milestoneText, showMilestone, milestoneLevel,
+    currentThemeName,
     pauseCountdown,
-    resetGameState, updateStats, showEncouragementText, updateCombo
+    resetGameState, updateStats, showSkillText, showMilestoneText, updateCombo
   }
 }

@@ -36,12 +36,21 @@
             <span class="combo-count">{{ combo }}</span> COMBO!
           </div>
         </Transition>
-        <!-- 分数鼓励提示 -->
-        <div v-if="showEncouragement"
-             class="encouragement-display"
-             :class="`level-${encouragementLevel}`"
-             :key="encouragementText">
-          {{ encouragementText }}
+
+        <!-- 技术特效文字 (T-Spin、Tetris等) -->
+        <div v-if="showSkill"
+             class="skill-display"
+             :class="`level-${skillLevel}`"
+             :key="skillText">
+          {{ skillText }}
+        </div>
+
+        <!-- 里程碑成就文字 (分数成就) -->
+        <div v-if="showMilestone"
+             class="milestone-display"
+             :class="`level-${milestoneLevel}`"
+             :key="milestoneText">
+          {{ milestoneText }}
         </div>
 
         <div v-if="isPaused" id="pause-overlay">
@@ -248,7 +257,7 @@ const handleStartRelease = () => {
 
 const handleStartBtnClick = () => {
   if (multiplayer.isInRoom.value) {
-    showEncouragementText('多人模式下请在对战大厅操作', 2)
+    showSkillText('多人模式下请在对战大厅操作', 2)
     return
   }
   handleStartBtn()
@@ -256,7 +265,7 @@ const handleStartBtnClick = () => {
 
 const handleAIClick = () => {
   if (multiplayer.isInRoom.value && MULTIPLAYER_CONFIG.AUTO_DISABLE_AI_IN_ROOM) {
-    showEncouragementText('多人模式下禁用 AI', 2)
+    showSkillText('多人模式下禁用 AI', 2)
     return
   }
   toggleAI()
@@ -265,12 +274,12 @@ const handleAIClick = () => {
 const handleHardcoreModeChange = (value) => {
   isHardcoreMode.value = value
   // 显示模式切换提示
-  showEncouragementText(value ? '硬核模式' : '普通模式', 1)
+  showSkillText(value ? '硬核模式' : '普通模式', 1)
 }
 
 const handleThemeLock = () => {
   const locked = toggleThemeLock()
-  showEncouragementText(locked ? '特效已锁定' : '特效已解锁', 1)
+  showSkillText(locked ? '特效已锁定' : '特效已解锁', 1)
 }
 
 const getComboColor = (c) => {
@@ -322,7 +331,8 @@ const {
   leaderboard, sprintLeaderboard, showLeaderboard, leaderboardTab, toggleLeaderboard, setLeaderboardTab,
   showModal, modalTitle, finalScore, finalLines, finalTimer, showForm, showSubmitBtn, showRestartBtn,
   playerName, playerMsg, isSubmitting, submitBtnText,
-  encouragementText, showEncouragement, encouragementLevel, showEncouragementText,
+  skillText, showSkill, skillLevel,
+  milestoneText, showMilestone, milestoneLevel,
   handleStartBtn, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, currentThemeName,
@@ -331,7 +341,8 @@ const {
   outgoingQueue, incomingQueue, outgoingColor, b2bLevel, b2bCharge,
   lastAttackAmount, attackTrigger,
   lastTankSendAmount, tankSendTrigger,
-  gameMode, gameTimer, gameState
+  gameMode, gameTimer, gameState,
+  showSkillText
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
 
 const formatTime = (ms) => {
@@ -344,11 +355,11 @@ const formatTime = (ms) => {
 
 const toggleGameMode = () => {
   if (gameState.state.value !== 'READY' && gameState.state.value !== 'GAMEOVER') {
-    showEncouragementText('游戏进行中无法切换模式', 2)
+    showSkillText('游戏进行中无法切换模式', 2)
     return
   }
   gameMode.value = gameMode.value === 'CLASSIC' ? 'SPRINT' : 'CLASSIC'
-  showEncouragementText(gameMode.value === 'CLASSIC' ? '经典模式' : '40行竞速', 1)
+  showSkillText(gameMode.value === 'CLASSIC' ? '经典模式' : '40行竞速', 1)
 }
 
 // 监听攻击产生（飞入本地坦克槽）

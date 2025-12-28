@@ -76,7 +76,8 @@
         3px 3px 0 #fff;
 }
 
-.encouragement-display {
+/* ==================== 技术特效文字 (T-Spin、Tetris等) ==================== */
+.skill-display {
     position: absolute;
     top: 30%;
     left: 50%;
@@ -91,99 +92,269 @@
 }
 
 /* Level 1: Basic (Blue/White) */
-.encouragement-display.level-1 {
+.skill-display.level-1 {
     font-size: 2.5rem;
     color: #fff;
     text-shadow: 0 0 10px #00f0ff;
-    animation: encouragement-flash 3s ease-out forwards;
+    animation: skill-flash 3s ease-out forwards;
 }
 
 /* Level 2: Advanced (Cyan/Green) */
-.encouragement-display.level-2 {
+.skill-display.level-2 {
     font-size: 3rem;
     color: #e0ffff;
-    text-shadow: 
+    text-shadow:
         0 0 10px #00ffaa,
         0 0 20px #00ffaa;
-    animation: encouragement-flash 3s ease-out forwards;
+    animation: skill-flash 3s ease-out forwards;
 }
 
 /* Level 3: Expert (Gold/Orange) */
-.encouragement-display.level-3 {
+.skill-display.level-3 {
     font-size: 3.5rem;
     color: #fffde7;
-    text-shadow: 
+    text-shadow:
         0 0 10px #ffd700,
         0 0 20px #ffd700,
         0 0 40px #ff8c00;
-    animation: encouragement-flash-shake 3s ease-out forwards;
+    animation: skill-flash-shake 3s ease-out forwards;
 }
 
 /* Level 4: Master (Purple/Pink) */
-.encouragement-display.level-4 {
+.skill-display.level-4 {
     font-size: 4rem;
     color: #ffe0ff;
-    text-shadow: 
+    text-shadow:
         0 0 10px #ff00ff,
         0 0 20px #ff00ff,
         0 0 40px #800080,
         2px 2px 0 #fff;
-    animation: encouragement-flash-shake 3s ease-out forwards;
+    animation: skill-flash-shake 3s ease-out forwards;
 }
 
 /* Level 5: Legendary (Rainbow/Fire) */
-.encouragement-display.level-5 {
+.skill-display.level-5 {
     font-size: 4.5rem;
     /* 使用空心字效果，减少对游戏画面的遮挡 */
     color: rgba(255, 255, 255, 0.1);
     -webkit-text-stroke: 2px #ffeb3b;
     background: none;
     filter: drop-shadow(0 0 5px rgba(255, 87, 34, 0.8));
-    animation: encouragement-flash-extreme 3s ease-out forwards;
+    animation: skill-flash-extreme 3s ease-out forwards;
 }
 
-@keyframes encouragement-flash {
-    0% { 
-        opacity: 0; 
-        transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); 
+@keyframes skill-flash {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.85) skewX(-10deg);
     }
-    10% { 
-        opacity: 1; 
-        transform: translate(-50%, -50%) scale(1.2) skewX(-10deg); 
+    12% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.08) skewX(-10deg);
     }
-    20% { 
-        transform: translate(-50%, -50%) scale(1) skewX(-10deg); 
+    18% {
+        transform: translate(-50%, -50%) scale(1) skewX(-10deg);
     }
-    80% { 
-        opacity: 1; 
-        transform: translate(-50%, -50%) scale(1) skewX(-10deg); 
+    85% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1) skewX(-10deg);
+        filter: brightness(1.15);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.2) skewX(-10deg);
+    }
+}
+
+@keyframes skill-flash-shake {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.85) skewX(-10deg); }
+    12% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) skewX(-10deg); }
+    15% { transform: translate(-51%, -51%) scale(1.05) skewX(-10deg) rotate(-2deg); }
+    18% { transform: translate(-49%, -49%) scale(1.05) skewX(-10deg) rotate(2deg); }
+    21% { transform: translate(-50%, -50%) scale(1) skewX(-10deg) rotate(0deg); }
+    85% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-10deg); filter: brightness(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2) skewX(-10deg); }
+}
+
+@keyframes skill-flash-extreme {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.8) skewX(-10deg);
+        filter: drop-shadow(0 0 5px rgba(255, 87, 34, 0.8)) hue-rotate(0deg);
+    }
+    12% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.15) skewX(-10deg);
+        filter: drop-shadow(0 0 20px rgba(255, 87, 34, 1)) hue-rotate(0deg);
+    }
+    18% {
+        transform: translate(-50%, -50%) scale(1.05) skewX(-10deg);
+    }
+    22%, 26%, 30% {
+        transform: translate(-50%, -50%) scale(1.02) skewX(-10deg) rotate(-1.5deg);
+    }
+    24%, 28% {
+        transform: translate(-50%, -50%) scale(1.02) skewX(-10deg) rotate(1.5deg);
+    }
+    35% {
+        transform: translate(-50%, -50%) scale(1) skewX(-10deg) rotate(0deg);
+    }
+    85% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1) skewX(-10deg);
+        filter: drop-shadow(0 0 15px rgba(255, 87, 34, 1)) hue-rotate(360deg) brightness(1.25);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.3) skewX(-10deg);
+        filter: drop-shadow(0 0 25px rgba(255, 87, 34, 0.4));
+    }
+}
+
+/* ==================== 里程碑成就文字 (分数成就) ==================== */
+.milestone-display {
+    position: absolute;
+    top: 40%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Impact', 'Arial Black', sans-serif;
+    font-style: italic;
+    font-weight: 900;
+    pointer-events: none;
+    z-index: 101; /* 高于技术特效，确保不被遮挡 */
+    white-space: nowrap;
+    letter-spacing: 3px;
+}
+
+/* Level 1: Basic (Blue/White) */
+.milestone-display.level-1 {
+    font-size: 2rem;
+    color: #fff;
+    text-shadow: 0 0 8px #00f0ff;
+    animation: milestone-rise 3s ease-out forwards;
+}
+
+/* Level 2: Advanced (Cyan/Green) */
+.milestone-display.level-2 {
+    font-size: 2.3rem;
+    color: #e0ffff;
+    text-shadow:
+        0 0 10px #00ffaa,
+        0 0 20px #00ffaa;
+    animation: milestone-rise 3s ease-out forwards;
+}
+
+/* Level 3: Expert (Gold/Orange) */
+.milestone-display.level-3 {
+    font-size: 2.6rem;
+    color: #fffde7;
+    text-shadow:
+        0 0 10px #ffd700,
+        0 0 20px #ffd700,
+        0 0 40px #ff8c00;
+    animation: milestone-rise-glow 3s ease-out forwards;
+}
+
+/* Level 4: Master (Purple/Pink) */
+.milestone-display.level-4 {
+    font-size: 3rem;
+    color: #ffe0ff;
+    text-shadow:
+        0 0 10px #ff00ff,
+        0 0 20px #ff00ff,
+        0 0 40px #800080,
+        2px 2px 0 #fff;
+    animation: milestone-rise-glow 3s ease-out forwards;
+}
+
+/* Level 5: Legendary (Rainbow/Fire) */
+.milestone-display.level-5 {
+    font-size: 3.5rem;
+    color: rgba(255, 215, 0, 0.9);
+    text-shadow:
+        0 0 15px #ff0000,
+        0 0 30px #ff8800,
+        0 0 45px #ffff00,
+        3px 3px 0 #fff;
+    animation: milestone-rise-rainbow 3s ease-out forwards;
+}
+
+@keyframes milestone-rise {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -40%) scale(0.9);
+    }
+    15% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.05);
+    }
+    20% {
+        transform: translate(-50%, -50%) scale(1);
+    }
+    85% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -60%) scale(0.95);
+    }
+}
+
+@keyframes milestone-rise-glow {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -40%) scale(0.9);
+    }
+    15% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.08);
+        filter: brightness(1.3);
+    }
+    20% {
+        transform: translate(-50%, -50%) scale(1);
         filter: brightness(1.2);
     }
-    100% { 
+    85% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+        filter: brightness(1.2);
+    }
+    100% {
         opacity: 0;
-        transform: translate(-50%, -50%) scale(1.5) skewX(-10deg);
-        filter: blur(10px);
+        transform: translate(-50%, -60%) scale(0.95);
+        filter: brightness(0.8);
     }
 }
 
-@keyframes encouragement-flash-shake {
-    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); }
-    10% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) skewX(-10deg); }
-    15% { transform: translate(-52%, -52%) scale(1.1) skewX(-10deg) rotate(-3deg); }
-    20% { transform: translate(-48%, -48%) scale(1.1) skewX(-10deg) rotate(3deg); }
-    25% { transform: translate(-50%, -50%) scale(1) skewX(-10deg) rotate(0deg); }
-    80% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-10deg); filter: brightness(1.2); }
-    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) skewX(-10deg); filter: blur(10px); }
-}
-
-@keyframes encouragement-flash-extreme {
-    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); }
-    10% { opacity: 1; transform: translate(-50%, -50%) scale(1.5) skewX(-10deg); }
-    15% { transform: translate(-55%, -55%) scale(1.3) skewX(-10deg) rotate(-5deg); filter: hue-rotate(0deg); }
-    20% { transform: translate(-45%, -45%) scale(1.3) skewX(-10deg) rotate(5deg); filter: hue-rotate(90deg); }
-    25% { transform: translate(-50%, -50%) scale(1.2) skewX(-10deg) rotate(0deg); filter: hue-rotate(180deg); }
-    80% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-10deg); filter: brightness(1.5) hue-rotate(360deg); }
-    100% { opacity: 0; transform: translate(-50%, -50%) scale(2) skewX(-10deg); filter: blur(20px); }
+@keyframes milestone-rise-rainbow {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -40%) scale(0.9);
+        filter: hue-rotate(0deg) brightness(1.2);
+    }
+    15% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.1);
+        filter: hue-rotate(90deg) brightness(1.4);
+    }
+    20% {
+        transform: translate(-50%, -50%) scale(1);
+        filter: hue-rotate(120deg) brightness(1.3);
+    }
+    50% {
+        filter: hue-rotate(240deg) brightness(1.3);
+    }
+    85% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+        filter: hue-rotate(360deg) brightness(1.2);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -60%) scale(0.95);
+        filter: hue-rotate(360deg) brightness(0.6);
+    }
 }
 
 @keyframes combo-pop {
