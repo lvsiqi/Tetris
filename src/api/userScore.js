@@ -1,10 +1,9 @@
 import FingerprintJS from '@fingerprintjs/fingerprintjs'
 import md5 from 'blueimp-md5'
+import { API_CONFIG } from '../game/config/gameConfig'
 
-// 如果后端支持跨域，可以直接写死后端地址，或者通过环境变量配置
-// 生产环境请修改为真实的后端公网地址
-const API_BASE_URL = 'http://39.106.156.91:9000' 
-const API_SECRET = 'game-server-2024'
+const API_BASE_URL = API_CONFIG.BASE_URL
+const API_SECRET = API_CONFIG.SECRET
 
 let visitorId = null
 let currentUser = null

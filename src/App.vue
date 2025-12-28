@@ -112,7 +112,10 @@
     <Leaderboard
       :visible="showLeaderboard"
       :list="leaderboard"
+      :sprintList="sprintLeaderboard"
+      :activeTab="leaderboardTab"
       @close="toggleLeaderboard"
+      @tabChange="setLeaderboardTab"
     />
 
     <!-- 模态框 -->
@@ -316,7 +319,7 @@ const handleCancelSave = () => {
 
 const {
   score, lines, level, combo, isPaused, pauseCountdown, startBtnText,
-  leaderboard, showLeaderboard, toggleLeaderboard,
+  leaderboard, sprintLeaderboard, showLeaderboard, leaderboardTab, toggleLeaderboard, setLeaderboardTab,
   showModal, modalTitle, finalScore, finalLines, finalTimer, showForm, showSubmitBtn, showRestartBtn,
   playerName, playerMsg, isSubmitting, submitBtnText,
   encouragementText, showEncouragement, encouragementLevel, showEncouragementText,

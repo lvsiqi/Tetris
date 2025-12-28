@@ -1,10 +1,13 @@
 import { ref } from 'vue'
 import { initUser, checkUsername, createUser, updateUser, getLeaderboard, getCurrentUser } from '../api/userScore'
+import { initSprintUser, checkSprintUsername, createSprintUser, updateSprintUser, getSprintLeaderboard, getCurrentSprintUser } from '../api/user40LineScore'
 import { SCORE_MILESTONES } from '../game/config/gameConfig'
 
 export function useLeaderboard() {
   const leaderboard = ref([])
+  const sprintLeaderboard = ref([])
   const showLeaderboard = ref(false)
+  const leaderboardTab = ref('classic') // 'classic' | 'sprint'
 
   // 模态框状态
   const showModal = ref(false)
@@ -25,8 +28,21 @@ export function useLeaderboard() {
     leaderboard.value = await getLeaderboard()
   }
 
+  async function refreshSprintLeaderboard() {
+    sprintLeaderboard.value = await getSprintLeaderboard()
+  }
+
   function toggleLeaderboard() {
     showLeaderboard.value = !showLeaderboard.value
+  }
+
+  function setLeaderboardTab(tab) {
+    leaderboardTab.value = tab
+    if (tab === 'classic') {
+      refreshLeaderboard()
+    } else {
+      refreshSprintLeaderboard()
+    }
   }
 
   function getRankByScore(score) {
@@ -38,6 +54,9 @@ export function useLeaderboard() {
     return '新手上路'
   }
 
+  // 当前模式 (用于判断表单提交走哪个API)
+  const currentMode = ref('CLASSIC')
+
   async function handleGameOver(final, mode = 'CLASSIC') {
     const scoreVal = typeof final === 'object' ? final.score : final
     const linesVal = typeof final === 'object' ? final.lines : 0
@@ -48,6 +67,7 @@ export function useLeaderboard() {
     finalLines.value = linesVal
     finalTimer.value = timerVal
     isWin.value = winVal
+    currentMode.value = mode
 
     showModal.value = true
     showForm.value = false
@@ -58,13 +78,40 @@ export function useLeaderboard() {
     if (mode === 'SPRINT') {
       if (winVal) {
         modalTitle.value = '挑战成功！'
+        // 挑战成功，处理排行榜逻辑
+        const sprintUser = getCurrentSprintUser()
+        if (sprintUser) {
+          // 已有用户，比较时间（时间越短越好）
+          if (timerVal < sprintUser.timeMillis) {
+            modalTitle.value = '正在更新记录...'
+            const success = await updateSprintUser(timerVal)
+            if (success) {
+              modalTitle.value = '新纪录已保存！'
+              sprintUser.timeMillis = timerVal
+              refreshSprintLeaderboard()
+            } else {
+              modalTitle.value = '记录更新失败'
+            }
+          } else {
+            modalTitle.value = '挑战成功！'
+          }
+          showRestartBtn.value = true
+        } else {
+          // 新用户，显示表单
+          modalTitle.value = '创造新纪录！'
+          showForm.value = true
+          showSubmitBtn.value = true
+          playerName.value = ''
+          playerMsg.value = ''
+        }
       } else {
         modalTitle.value = '挑战失败'
+        showRestartBtn.value = true
       }
-      showRestartBtn.value = true
-      return // 竞速模式不参与经典模式排行榜
+      return
     }
 
+    // 经典模式逻辑
     modalTitle.value = winVal ? '挑战成功！' : '计算中...'
 
     const user = getCurrentUser()
@@ -124,7 +171,11 @@ export function useLeaderboard() {
     isSubmitting.value = true
     submitBtnText.value = '检查中...'
 
-    const isDup = await checkUsername(playerName.value)
+    // 根据模式选择不同的API
+    const isSprint = currentMode.value === 'SPRINT'
+    const checkFn = isSprint ? checkSprintUsername : checkUsername
+
+    const isDup = await checkFn(playerName.value)
     if (isDup) {
       alert('名字已被占用')
       isSubmitting.value = false
@@ -133,14 +184,24 @@ export function useLeaderboard() {
     }
 
     submitBtnText.value = '保存中...'
-    const success = await createUser(playerName.value, playerMsg.value || '无言以对', finalScore.value)
-    
+
+    let success
+    if (isSprint) {
+      success = await createSprintUser(playerName.value, playerMsg.value || '无言以对', finalTimer.value)
+    } else {
+      success = await createUser(playerName.value, playerMsg.value || '无言以对', finalScore.value)
+    }
+
     if (success) {
       modalTitle.value = '注册成功'
       showForm.value = false
       showSubmitBtn.value = false
       showRestartBtn.value = true
-      refreshLeaderboard()
+      if (isSprint) {
+        refreshSprintLeaderboard()
+      } else {
+        refreshLeaderboard()
+      }
       if (onSuccess) onSuccess()
     } else {
       alert('保存失败')
@@ -163,9 +224,10 @@ export function useLeaderboard() {
   }
 
   return {
-    leaderboard, showLeaderboard, refreshLeaderboard, toggleLeaderboard, getRankByScore,
+    leaderboard, sprintLeaderboard, showLeaderboard, leaderboardTab,
+    refreshLeaderboard, refreshSprintLeaderboard, toggleLeaderboard, setLeaderboardTab, getRankByScore,
     showModal, modalTitle, finalScore, finalLines, finalTimer, isWin, showForm, showSubmitBtn, showRestartBtn,
-    playerName, playerMsg, isSubmitting, submitBtnText,
+    playerName, playerMsg, isSubmitting, submitBtnText, currentMode,
     handleGameOver, handleSubmit, handleCancelSave
   }
 }

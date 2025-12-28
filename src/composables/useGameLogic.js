@@ -2,6 +2,7 @@ import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { TetrisEngine } from '../game/core/TetrisEngine'
 import { InputManager } from '../game/core/InputManager'
 import { initUser } from '../api/userScore'
+import { initSprintUser } from '../api/user40LineScore'
 import { useGameState } from './useGameState'
 import { useLeaderboard } from './useLeaderboard'
 import { useTouchControls } from './useTouchControls'
@@ -129,6 +130,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   // 初始化
   onMounted(() => {
     initUser()
+    initSprintUser()
     leaderboardState.refreshLeaderboard()
 
     // NEW: 根据联机模式和难度预设选择配置
@@ -643,7 +645,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     playerName: leaderboardState.playerName,
     playerMsg: leaderboardState.playerMsg,
     leaderboard: leaderboardState.leaderboard,
+    sprintLeaderboard: leaderboardState.sprintLeaderboard,
     showLeaderboard: leaderboardState.showLeaderboard,
+    leaderboardTab: leaderboardState.leaderboardTab,
     currentThemeName: gameState.currentThemeName,
     showEncouragement: gameState.showEncouragement,
     encouragementText: gameState.encouragementText,
@@ -677,6 +681,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     handleRestart,
     resetGame,
     toggleLeaderboard: leaderboardState.toggleLeaderboard,
+    setLeaderboardTab: leaderboardState.setLeaderboardTab,
     handleCancelSave: leaderboardState.handleCancelSave,
     handleSubmit: leaderboardState.handleSubmit,
     startMobileAction: touchControls.startMobileAction,

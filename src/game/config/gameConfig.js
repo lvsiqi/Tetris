@@ -1,3 +1,9 @@
+// ==================== API 配置 ====================
+export const API_CONFIG = {
+    BASE_URL: 'http://39.106.156.91:9000',
+    SECRET: 'game-server-2024'
+}
+
 export const SCORE_MILESTONES = [
     { score: 100, text: '初出茅庐' },
     { score: 300, text: '菜鸟上路' },
