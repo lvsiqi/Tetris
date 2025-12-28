@@ -78,7 +78,8 @@ export class TetrisRenderer {
             'porcelain': () => import('../themes/porcelain'),
             'stainedglass': () => import('../themes/stainedglass'),
             'chineseChess': () => import('../themes/chineseChess'),
-            'cosmicGlow': () => import('../themes/cosmicGlow')
+            'cosmicGlow': () => import('../themes/cosmicGlow'),
+            'abyss': () => import('../themes/abyss')
         }
     }
 

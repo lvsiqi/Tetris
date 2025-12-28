@@ -34,6 +34,7 @@ export const THEME_THRESHOLDS = [
     { score: 100, theme: 'pixel' },      // 复古像素
     { score: 500, theme: 'glitch' },  // 信号故障
     { score: 1000, theme: 'cosmicGlow' },   // 宇宙霓虹
+    { score: 1500, theme: 'abyss' },      // 深海 (俄罗斯方块效应风格)
     { score: 2000, theme: 'bubble' },     // 梦幻气泡
     { score: 3000, theme: 'lego' },        // 积木拼接
     { score: 4500, theme: 'comic' },     // 美漫风格
@@ -54,7 +55,7 @@ export const THEME_THRESHOLDS = [
     { score: 95000, theme: 'constellation' },   // 星际星座
     { score: 110000, theme: 'hologram' },  // 全息投影
     { score: 120000, theme: 'universe' },   // 浩瀚宇宙
-    { score: 130000, theme: 'origami' }   // 极简折纸 (终极形态)
+    { score: 130000, theme: 'origami' }  // 极简折纸
 ]
 
 // ==================== 多人游戏配置 ====================
