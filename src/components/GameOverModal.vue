@@ -39,7 +39,7 @@
       </div>
 
       <div v-if="showForm && !isMultiplayer" id="high-score-form">
-        <p class="highlight">恭喜！你进入了前十名！</p>
+        <p class="highlight">恭喜！你进入了排行榜！</p>
         <div class="form-group">
           <label for="player-name">你的名字 (10汉字/20字符):</label>
           <input

@@ -5,7 +5,7 @@ export const ARR = 25
 export const MAX_LOCK_RESETS = 15  // 增加到 15 次，适应现代重力系统
 export const GHOST_ALPHA = 0.35
 export const GHOST_HIDE_HEIGHT = 16 // 设置为0以完全禁用投影
-export const BOMB_BAG_PROBABILITY = 0.1 // 每个 Bag (7个方块) 出现炸弹的概率
+export const BOMB_BAG_PROBABILITY = 0 // 每个 Bag (7个方块) 出现炸弹的概率
 export const MAX_FRAME_TIME = 100
 export const DEFAULT_HAPTICS_ENABLED = true
 
