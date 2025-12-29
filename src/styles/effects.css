@@ -259,17 +259,17 @@
     letter-spacing: 3px;
 }
 
-/* Level 1: Basic (Blue/White) */
+/* Level 1: Basic (Blue/White) - 新手阶段 (100-1000分) */
 .milestone-display.level-1 {
-    font-size: 1.8rem;
+    font-size: 1.6rem;
     color: #fff;
     text-shadow: 0 0 8px #00f0ff;
     animation: milestone-rise 3s ease-out forwards;
 }
 
-/* Level 2: Advanced (Cyan/Green) */
+/* Level 2: Advanced (Cyan/Green) - 进阶阶段 (1500-5000分) */
 .milestone-display.level-2 {
-    font-size: 2.1rem;
+    font-size: 2.0rem;
     color: #e0ffff;
     text-shadow:
         0 0 10px #00ffaa,
@@ -277,9 +277,9 @@
     animation: milestone-rise 3s ease-out forwards;
 }
 
-/* Level 3: Expert (Gold/Orange) */
+/* Level 3: Expert (Gold/Orange) - 专家阶段 (7000-15000分) */
 .milestone-display.level-3 {
-    font-size: 2.4rem;
+    font-size: 2.5rem;
     color: #fffde7;
     text-shadow:
         0 0 10px #ffd700,
@@ -288,9 +288,9 @@
     animation: milestone-rise-glow 3s ease-out forwards;
 }
 
-/* Level 4: Master (Purple/Pink) */
+/* Level 4: Master (Purple/Pink) - 大师阶段 (20000-50000分) */
 .milestone-display.level-4 {
-    font-size: 2.8rem;
+    font-size: 3.0rem;
     color: #ffe0ff;
     text-shadow:
         0 0 10px #ff00ff,
@@ -300,9 +300,9 @@
     animation: milestone-rise-glow 3s ease-out forwards;
 }
 
-/* Level 5: Legendary (Rainbow/Fire) */
+/* Level 5: Legendary (Rainbow/Fire) - 传奇阶段 (60000-150000分) */
 .milestone-display.level-5 {
-    font-size: 3.2rem;
+    font-size: 3.6rem;
     color: rgba(255, 215, 0, 0.9);
     text-shadow:
         0 0 15px #ff0000,
