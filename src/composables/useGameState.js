@@ -88,15 +88,21 @@ export function useGameState() {
 
   // 显示技术特效文字 (T-Spin、Tetris等)
   function showSkillText(text, level = 1) {
-    skillText.value = text
-    skillLevel.value = level
-    showSkill.value = true
+    // 强制重置显示状态，触发 Vue 的重新渲染（特别是对于 key 绑定的动画）
+    showSkill.value = false
+    
+    // 使用 nextTick 或者微小的延迟来确保状态变化被 Vue 捕获
+    setTimeout(() => {
+        skillText.value = text
+        skillLevel.value = level
+        showSkill.value = true
 
-    if (skillTimeout) clearTimeout(skillTimeout)
+        if (skillTimeout) clearTimeout(skillTimeout)
 
-    skillTimeout = setTimeout(() => {
-      showSkill.value = false
-    }, 3000)
+        skillTimeout = setTimeout(() => {
+            showSkill.value = false
+        }, 3000)
+    }, 10)
   }
 
   // 显示里程碑成就文字 (分数成就)

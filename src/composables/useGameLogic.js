@@ -333,14 +333,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     // 监听暂停状态，自动控制输入循环
     watch(() => gameState.isPaused.value, (isPaused) => {
-      if (isPaused) {
-        stopInputLoop()
-      } else {
+      if (!isPaused) {
         // 只有在游戏进行中才恢复输入循环
         if (engine && engine.isPlaying) {
           startInputLoop()
         }
       }
+      // 暂停时不停止输入循环，以便手柄可以检测 Start 键恢复游戏
     })
 
     // 初始化输入管理器
