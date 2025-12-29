@@ -417,9 +417,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     if (engine.sound) engine.sound.init()
 
     // 准备启动配置
-    const startOptions = { 
+    const startOptions = {
       mode: gameState.gameMode.value,
-      ...options 
+      ...options
     }
 
     // 联机模式：如果没有传入配置，则尝试从房间预设获取
@@ -453,17 +453,39 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     engine.setTheme(defaultTheme)
     gameState.currentThemeName.value = defaultTheme
 
-    // 统一通过 start() 方法启动，配置会自动应用
-    engine.start(startOptions)
-    gameState.state.value = GAME_STATES.PLAYING
-    document.activeElement.blur()
+    // 40行竞速模式：显示倒计时
+    if (gameState.gameMode.value === 'SPRINT') {
+      gameState.pauseCountdown.value = 3
+      const countdownInterval = setInterval(() => {
+        gameState.pauseCountdown.value--
+        if (gameState.pauseCountdown.value <= 0) {
+          clearInterval(countdownInterval)
+          // 倒计时结束，启动游戏
+          engine.start(startOptions)
+          gameState.state.value = GAME_STATES.PLAYING
+          document.activeElement.blur()
 
-    // 确保输入循环运行
-    startInputLoop()
+          // 确保输入循环运行
+          startInputLoop()
 
-    // 更新预览队列
-    previewQueue.value = engine.getPreviewQueue()
-    bagEndIndex.value = engine.getBagEndIndex()
+          // 更新预览队列
+          previewQueue.value = engine.getPreviewQueue()
+          bagEndIndex.value = engine.getBagEndIndex()
+        }
+      }, 1000)
+    } else {
+      // 其他模式：直接启动
+      engine.start(startOptions)
+      gameState.state.value = GAME_STATES.PLAYING
+      document.activeElement.blur()
+
+      // 确保输入循环运行
+      startInputLoop()
+
+      // 更新预览队列
+      previewQueue.value = engine.getPreviewQueue()
+      bagEndIndex.value = engine.getBagEndIndex()
+    }
   }
 
   function resetGame() {
