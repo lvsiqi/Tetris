@@ -1181,6 +1181,7 @@
     .btn-control.down { top: 120px; left: 60px; }
     
     /* Mobile Combo & Encouragement Fixes */
+    /* 特效文字现在在 game-area 内，需要相对于 game-area 定位 */
     .combo-display {
         position: absolute;
         top: 20%;
@@ -1191,13 +1192,18 @@
         left: 50%;
         transform: translate(-50%, -50%) rotate(-5deg);
         pointer-events: none;
-        white-space: nowrap; 
-        z-index: 1000;
+        white-space: nowrap;
+        z-index: 200; /* 高于 NextQueue(z-index:50) */
         display: flex;
         justify-content: center;
         align-items: center;
         overflow: visible; /* 确保不裁剪 */
         padding-right: 10px; /* 给右侧一点余量，防止斜体感叹号被切 */
+    }
+
+    .skill-display,
+    .milestone-display {
+        z-index: 200; /* 高于 NextQueue(z-index:50) */
     }
 
     .encouragement-display {
@@ -1210,7 +1216,7 @@
         transform: translate(-50%, -50%) skewX(-10deg);
         white-space: nowrap;
         overflow: visible;
-        z-index: 1000;
+        z-index: 200; /* 高于 NextQueue(z-index:50) */
         display: flex;
         justify-content: center;
         align-items: center;
@@ -1686,6 +1692,7 @@
     .combo-count {
         font-size: calc(2.29rem * var(--combo-scale, 1)); /* 2.6 * 0.88 */
     }
+
 }
 
 /* Countdown Overlay - Mobile Styles */

@@ -23,40 +23,10 @@
         />
         <canvas ref="gameCanvas" width="300" height="660"></canvas>
 
-        <!-- 特效层 (放回游戏区域，通过CSS控制溢出) -->
-        <Transition name="combo">
-          <div v-if="combo > 1"
-               class="combo-display"
-               :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
-               :style="{
-                 '--combo-scale': Math.min(1 + (combo - 1) * 0.08, 1.6),
-                 '--combo-color': getComboColor(combo)
-               }"
-               :key="combo">
-            <span class="combo-count">{{ combo }}</span> COMBO!
-          </div>
-        </Transition>
-
-        <!-- 技术特效文字 (T-Spin、Tetris等) -->
-        <div v-if="showSkill"
-             class="skill-display"
-             :class="`level-${skillLevel}`"
-             :key="skillText">
-          {{ skillText }}
-        </div>
-
-        <!-- 里程碑成就文字 (分数成就) -->
-        <div v-if="showMilestone"
-             class="milestone-display"
-             :class="`level-${milestoneLevel}`"
-             :key="milestoneText">
-          {{ milestoneText }}
-        </div>
-
         <div v-if="isPaused" id="pause-overlay">
           <span>已暂停</span>
         </div>
-        
+
         <!-- 40行竞速计时器 -->
         <div v-if="gameMode === 'SPRINT' && (gameState.state.value === 'PLAYING' || gameState.state.value === 'GAMEOVER')" class="sprint-timer">
           {{ formatTime(gameTimer) }}
@@ -66,6 +36,36 @@
         <div v-if="pauseCountdown > 0" id="countdown-overlay">
           <span>{{ pauseCountdown }}</span>
         </div>
+      </div>
+
+      <!-- 特效层 (移到 game-area，避免被 game-board 的 backdrop-filter 层叠上下文限制) -->
+      <Transition name="combo">
+        <div v-if="combo > 1"
+             class="combo-display"
+             :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
+             :style="{
+               '--combo-scale': Math.min(1 + (combo - 1) * 0.08, 1.6),
+               '--combo-color': getComboColor(combo)
+             }"
+             :key="combo">
+          <span class="combo-count">{{ combo }}</span> COMBO!
+        </div>
+      </Transition>
+
+      <!-- 技术特效文字 (T-Spin、Tetris等) -->
+      <div v-if="showSkill"
+           class="skill-display"
+           :class="`level-${skillLevel}`"
+           :key="skillText">
+        {{ skillText }}
+      </div>
+
+      <!-- 里程碑成就文字 (分数成就) -->
+      <div v-if="showMilestone"
+           class="milestone-display"
+           :class="`level-${milestoneLevel}`"
+           :key="milestoneText">
+        {{ milestoneText }}
       </div>
     </div>
 

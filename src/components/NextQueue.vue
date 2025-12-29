@@ -332,7 +332,7 @@ onUnmounted(() => {
     left: 6%;
     top: 33%;
     transform: translateY(-50%);
-    z-index: 100;
+    z-index: 50; /* 降低层级，避免遮挡 game-board 内的特效文字 */
     
     /* 星空科幻机甲风格 */
     background: linear-gradient(135deg, 
