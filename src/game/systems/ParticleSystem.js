@@ -34,6 +34,7 @@ export class ParticleSystem {
         this.particles = []
         this.shockwaves = []
         this.lockEffects = []
+        this.beams = []
 
         // 粒子对象池
         // 池大小与最大活跃粒子数一致，避免频繁创建销毁
@@ -66,6 +67,7 @@ export class ParticleSystem {
         this.particles = []
         this.shockwaves = []
         this.lockEffects = []
+        this.beams = []
     }
 
     createBlockExplosion(x, y, color) {
@@ -135,43 +137,48 @@ export class ParticleSystem {
 
     createHardDropTrail(piece, startY, endY) {
         const matrix = piece.matrix;
-        const pieceX = piece.x;
+        let minPx = 99, maxPx = -1;
+        let minPy = 99, maxPy = -1;
         
-        // 遍历方块矩阵
+        // 计算方块矩阵中实际存在的方块边界
         matrix.forEach((row, py) => {
             row.forEach((value, px) => {
                 if (value !== 0) {
-                    const color = getRenderColor(value);
-                    const worldX = (pieceX + px) * BLOCK_SIZE;
-                    
-                    // 在路径上生成粒子
-                    const step = BLOCK_SIZE / 1.5; // 步长
-                    const startWorldY = (startY + py) * BLOCK_SIZE;
-                    const endWorldY = (endY + py) * BLOCK_SIZE;
-                    
-                    for (let y = startWorldY; y < endWorldY; y += step) {
-                        // 随机生成一些粒子
-                        if (Math.random() > 0.4) continue; 
-
-                        const p = this.particlePool.get();
-                        p.x = worldX + Math.random() * BLOCK_SIZE;
-                        p.y = y + Math.random() * BLOCK_SIZE;
-                        p.vx = (Math.random() - 0.5) * 1; // 轻微左右飘动
-                        p.vy = -Math.random() * 3 - 1; // 向上飘，模拟尾焰
-                        p.life = 0.4 + Math.random() * 0.3; // 短寿命
-                        
-                        // 彩虹色：随机选择一种鲜艳的颜色
-                        const rainbowColors = ['#ff0000', '#ff7f00', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#8b00ff'];
-                        p.color = rainbowColors[Math.floor(Math.random() * rainbowColors.length)];
-                        
-                        p.size = Math.random() * 4 + 2;
-                        p.type = 'trail'; 
-                        
-                        this.addParticle(p);
-                    }
+                    minPx = Math.min(minPx, px);
+                    maxPx = Math.max(maxPx, px);
+                    minPy = Math.min(minPy, py);
+                    maxPy = Math.max(maxPy, py);
                 }
             });
         });
+
+        if (maxPx === -1) return;
+
+        // 创建一个整体的拖尾对象，记录总的边界
+        this.beams.push({
+            x: (piece.x + minPx) * BLOCK_SIZE,
+            width: (maxPx - minPx + 1) * BLOCK_SIZE,
+            yStart: (startY + minPy) * BLOCK_SIZE,
+            yEnd: (endY + maxPy + 1) * BLOCK_SIZE,
+            life: 1.0,
+            color: '#00f2ff'
+        });
+
+        // 在落点产生冲击火花
+        const worldXCenter = (piece.x + minPx + (maxPx - minPx + 1) / 2) * BLOCK_SIZE;
+        const worldYBase = (endY + maxPy + 1) * BLOCK_SIZE;
+        for (let i = 0; i < 10; i++) {
+            const p = this.particlePool.get();
+            p.x = worldXCenter + (Math.random() - 0.5) * ((maxPx - minPx + 1) * BLOCK_SIZE);
+            p.y = worldYBase;
+            p.vx = (Math.random() - 0.5) * 15;
+            p.vy = -Math.random() * 10 - 5;
+            p.life = 0.5 + Math.random() * 0.5;
+            p.color = '#00f2ff';
+            p.size = Math.random() * 3 + 1;
+            p.type = 'normal';
+            this.addParticle(p);
+        }
     }
 
     createRowExplosion(y, rowData) {
@@ -296,13 +303,63 @@ export class ParticleSystem {
             }
         }
         this.lockEffects.length = writeIndex
+
+        // Update Beams
+        writeIndex = 0
+        for (let i = 0; i < this.beams.length; i++) {
+            const beam = this.beams[i]
+            beam.life -= 0.08 // 消失得很快，增加冲击感
+            if (beam.life > 0) {
+                this.beams[writeIndex++] = beam
+            }
+        }
+        this.beams.length = writeIndex
     }
 
     // 渲染方法供 Renderer 调用
     draw(ctx) {
+        this.drawBeams(ctx)
         this.drawLockEffects(ctx)
         this.drawParticles(ctx)
         this.drawShockwaves(ctx)
+    }
+
+    drawBeams(ctx) {
+        if (this.beams.length === 0) return
+
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        
+        this.beams.forEach(beam => {
+            const alpha = beam.life * 0.5
+            const height = beam.yEnd - beam.yStart;
+            if (height <= 0) return;
+
+            // 创建垂直渐变：模拟能量消散过程
+            const gradient = ctx.createLinearGradient(beam.x, beam.yStart, beam.x, beam.yEnd);
+            gradient.addColorStop(0, 'rgba(0, 242, 255, 0)');        // 尾迹末端：完全消失
+            gradient.addColorStop(0.4, 'rgba(0, 150, 255, 0.1)');    // 尾迹中后段：深蓝色微光
+            gradient.addColorStop(0.7, 'rgba(0, 242, 255, 0.4)');    // 尾迹中前段：明亮的青色
+            gradient.addColorStop(0.95, 'rgba(100, 255, 255, 0.7)'); // 接近落点：极亮的浅青色
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0.95)');   // 落点瞬间：纯白高亮
+            
+            ctx.fillStyle = gradient;
+            ctx.globalAlpha = alpha;
+            
+            // 绘制单一的整体梯形拖尾
+            const topWidthScale = 0.9; // 顶部收缩比例，调大以使收缩更微妙
+            const xOffset = (beam.width * (1 - topWidthScale)) / 2;
+
+            ctx.beginPath();
+            ctx.moveTo(beam.x + xOffset, beam.yStart); // 左上
+            ctx.lineTo(beam.x + beam.width - xOffset, beam.yStart); // 右上
+            ctx.lineTo(beam.x + beam.width, beam.yEnd); // 右下
+            ctx.lineTo(beam.x, beam.yEnd); // 左下
+            ctx.closePath();
+            ctx.fill();
+        })
+        
+        ctx.restore()
     }
 
     drawLockEffects(ctx) {
