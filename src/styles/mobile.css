@@ -1681,10 +1681,10 @@
 
     /* Combo 特效 - 缩小 12% (稍微保留冲击力) */
     .combo-display {
-        font-size: calc(1.94rem * var(--combo-scale, 1)); /* 2.2 * 0.88 */
+        font-size: calc(1.67rem * var(--combo-scale, 1)); /* 1.9 * 0.88 */
     }
     .combo-count {
-        font-size: 2.64rem; /* 3 * 0.88 */
+        font-size: calc(2.29rem * var(--combo-scale, 1)); /* 2.6 * 0.88 */
     }
 }
 

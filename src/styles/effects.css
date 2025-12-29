@@ -22,7 +22,7 @@
     left: 50%;
     transform: translate(-50%, -50%) rotate(-5deg);
     font-family: 'Marker Felt', 'Chalkboard SE', 'Comic Sans MS', sans-serif;
-    font-size: calc(2.2rem * var(--combo-scale, 1));
+    font-size: calc(1.9rem * var(--combo-scale, 1));
     font-weight: 900;
     color: #ffeb3b;
     text-shadow: 2px 2px 0 #000;
@@ -47,19 +47,19 @@
 }
 
 @keyframes combo-out {
-    0% { 
-        opacity: 1; 
-        transform: translate(-50%, -50%) scale(1) rotate(-5deg); 
+    0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1) rotate(-5deg);
     }
-    100% { 
-        opacity: 0; 
-        transform: translate(-50%, -50%) scale(1.5) rotate(-5deg); 
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.5) rotate(-5deg);
         filter: blur(10px);
     }
 }
 
 .combo-count {
-    font-size: 3rem;
+    font-size: calc(2.6rem * var(--combo-scale, 1));
     color: var(--combo-color, #ff5722);
     margin-right: 5px;
     text-shadow: 3px 3px 0 #fff, 5px 5px 0 #000;

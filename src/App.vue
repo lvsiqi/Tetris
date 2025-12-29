@@ -29,7 +29,7 @@
                class="combo-display"
                :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
                :style="{
-                 '--combo-scale': Math.min(1 + (combo - 1) * 0.1, 1.8),
+                 '--combo-scale': Math.min(1 + (combo - 1) * 0.08, 1.6),
                  '--combo-color': getComboColor(combo)
                }"
                :key="combo">
