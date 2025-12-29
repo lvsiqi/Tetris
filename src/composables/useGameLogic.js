@@ -524,7 +524,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
     }
     
-    gameState.showSkillText(isThemeLocked.value ? '特效已锁定' : '特效已解锁', 1)
+    gameState.showSkillText(isThemeLocked.value ? '特效已锁定' : '特效已解锁', 0)
     return isThemeLocked.value
   }
 
@@ -558,7 +558,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         // 5. 手动切换后，自动开启锁定
         if (!isThemeLocked.value) {
             isThemeLocked.value = true
-            gameState.showSkillText('特效已锁定', 1)
+            gameState.showSkillText('特效已锁定', 0)
         }
     }
   }
@@ -571,7 +571,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         if (engine.isAutoPlay) {
           engine.toggleAutoPlay()
           isAIEnabled.value = engine.isAutoPlay
-          gameState.showSkillText('AI 托管关闭', 1)
+          gameState.showSkillText('AI 托管关闭', 0)
         } else {
           // 如果 AI 是关闭的，且试图开启，则阻止
           gameState.showSkillText('多人对战禁用 AI', 2)
@@ -581,7 +581,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
       engine.toggleAutoPlay()
       isAIEnabled.value = engine.isAutoPlay
-      gameState.showSkillText(engine.isAutoPlay ? 'AI 托管开启' : 'AI 托管关闭', 1)
+      gameState.showSkillText(engine.isAutoPlay ? 'AI 托管开启' : 'AI 托管关闭', 0)
     }
   }
 

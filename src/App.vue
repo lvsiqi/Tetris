@@ -274,12 +274,12 @@ const handleAIClick = () => {
 const handleHardcoreModeChange = (value) => {
   isHardcoreMode.value = value
   // 显示模式切换提示
-  showSkillText(value ? '硬核模式' : '普通模式', 1)
+  showSkillText(value ? '硬核模式' : '普通模式', 0)
 }
 
 const handleThemeLock = () => {
   const locked = toggleThemeLock()
-  showSkillText(locked ? '特效已锁定' : '特效已解锁', 1)
+  showSkillText(locked ? '特效已锁定' : '特效已解锁', 0)
 }
 
 const getComboColor = (c) => {
@@ -359,7 +359,7 @@ const toggleGameMode = () => {
     return
   }
   gameMode.value = gameMode.value === 'CLASSIC' ? 'SPRINT' : 'CLASSIC'
-  showSkillText(gameMode.value === 'CLASSIC' ? '经典模式' : '40行竞速', 1)
+  showSkillText(gameMode.value === 'CLASSIC' ? '经典模式' : '40行竞速', 0)
 }
 
 // 监听攻击产生（飞入本地坦克槽）
