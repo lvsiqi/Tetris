@@ -75,3 +75,22 @@ export const EXPLOSION_PARTICLE_COUNT = 30  // 爆炸粒子数量
 
 // 炸弹系统常量
 export const BOMB_EXPLOSION_RADIUS = 1  // 炸弹爆炸半径（1 表示 3x3 区域）
+
+// ============================================
+// 音效音量配置
+// ============================================
+
+export const SOUND_VOLUMES = {
+    MOVE: 0.06,         // 移动音效（最轻）
+    ROTATE: 0.05,       // 旋转音效
+    LAND: 0.15,         // 触底音效
+    DROP: 0.3,         // 硬降/锁定音效
+    CLEAR: 0.1,         // 消行音效
+    GAME_OVER: 0.3,     // 游戏结束音效
+    PAUSE: 0.1,         // 暂停音效
+    RESUME: 0.1,        // 恢复音效
+    EXPLODE: 0.4,       // 爆炸音效（最响）
+    MILESTONE: 0.1,     // 里程碑音效
+    RECEIVE_LOW: 0.12,  // 接收垃圾行音效（低频部分）
+    RECEIVE_HIGH: 0.08  // 接收垃圾行音效（高频部分）
+}

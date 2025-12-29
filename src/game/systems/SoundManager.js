@@ -1,3 +1,5 @@
+import { SOUND_VOLUMES } from '../config/config.js'
+
 export class SoundManager {
     constructor() {
         this.ctx = null
@@ -69,28 +71,28 @@ export class SoundManager {
         osc.stop(this.ctx.currentTime + duration)
     }
 
-    move() { 
-        // 移动音效：清脆的机械“咔”声 (Tetris.io 风格)
+    move() {
+        // 移动音效：清脆的机械"咔"声 (Tetris.io 风格)
         if (!this.canPlay('move', 50)) return
         // 使用方波 (square) 产生机械感，快速扫频 (600Hz -> 100Hz) 产生打击感
-        this.playPercussion(600, 100, 'square', 0.03, 0.04)
+        this.playPercussion(600, 100, 'square', 0.03, SOUND_VOLUMES.MOVE)
     }
 
-    rotate() { 
-        this.playTone(500, 'sine', 0.05, 0.05) 
+    rotate() {
+        this.playTone(500, 'sine', 0.05, SOUND_VOLUMES.ROTATE)
     }
 
     land() {
-        // 触底音效：沉闷的“笃”声 (Tetris.io 风格)
+        // 触底音效：沉闷的"笃"声 (Tetris.io 风格)
         // 低频正弦波快速下潜，音量较小，不喧宾夺主
-        this.playPercussion(350, 50, 'sine', 0.03, 0.08)
+        this.playPercussion(350, 50, 'sine', 0.03, SOUND_VOLUMES.LAND)
     }
 
-    drop() { 
+    drop() {
         // 锁定音效：干脆的撞击声 (Tetris.io 风格)
         // 降低起始频率避免"啾"声，使用锯齿波 (sawtooth) 增加粗糙感和冲击力
         // 频率快速下潜 (220Hz -> 20Hz)，模拟重物落地的短促低音
-        this.playPercussion(220, 20, 'sawtooth', 0.04, 0.15) 
+        this.playPercussion(220, 20, 'sawtooth', 0.04, SOUND_VOLUMES.DROP)
     }
     
     clear(lines) {
@@ -111,7 +113,7 @@ export class SoundManager {
             // 频率随消除行数增加
             osc.frequency.setValueAtTime(440 + (i * 100) + (lines * 100), now + i * 0.08)
             
-            gain.gain.setValueAtTime(0.1, now + i * 0.08)
+            gain.gain.setValueAtTime(SOUND_VOLUMES.CLEAR, now + i * 0.08)
             gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3)
             
             osc.connect(gain)
@@ -137,7 +139,7 @@ export class SoundManager {
         bassOsc.frequency.exponentialRampToValueAtTime(40, now + 0.8) // 快速下潜
         
         bassGain.gain.setValueAtTime(0, now)
-        bassGain.gain.linearRampToValueAtTime(0.3, now + 0.1)
+        bassGain.gain.linearRampToValueAtTime(SOUND_VOLUMES.GAME_OVER, now + 0.1)
         bassGain.gain.linearRampToValueAtTime(0, now + 0.8)
         
         bassOsc.connect(bassGain)
@@ -147,13 +149,13 @@ export class SoundManager {
     }
 
     pause() {
-        this.playTone(400, 'sine', 0.1, 0.1)
-        setTimeout(() => this.playTone(300, 'sine', 0.1, 0.1), 100)
+        this.playTone(400, 'sine', 0.1, SOUND_VOLUMES.PAUSE)
+        setTimeout(() => this.playTone(300, 'sine', 0.1, SOUND_VOLUMES.PAUSE), 100)
     }
 
     resume() {
-        this.playTone(300, 'sine', 0.1, 0.1)
-        setTimeout(() => this.playTone(400, 'sine', 0.1, 0.1), 100)
+        this.playTone(300, 'sine', 0.1, SOUND_VOLUMES.RESUME)
+        setTimeout(() => this.playTone(400, 'sine', 0.1, SOUND_VOLUMES.RESUME), 100)
     }
 
     explode() {
@@ -177,7 +179,7 @@ export class SoundManager {
         noiseFilter.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.5)
 
         const noiseGain = this.ctx.createGain()
-        noiseGain.gain.setValueAtTime(0.5, this.ctx.currentTime)
+        noiseGain.gain.setValueAtTime(SOUND_VOLUMES.EXPLODE, this.ctx.currentTime)
         noiseGain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5)
 
         noise.connect(noiseFilter)
@@ -206,7 +208,7 @@ export class SoundManager {
             const startTime = now + i * 0.1
 
             gain.gain.setValueAtTime(0, startTime)
-            gain.gain.linearRampToValueAtTime(0.1, startTime + 0.05)
+            gain.gain.linearRampToValueAtTime(SOUND_VOLUMES.MILESTONE, startTime + 0.05)
             gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.8)
 
             osc.connect(gain)
@@ -239,7 +241,7 @@ export class SoundManager {
         osc1.frequency.exponentialRampToValueAtTime(120, now + 0.15)
 
         gain1.gain.setValueAtTime(0, now)
-        gain1.gain.linearRampToValueAtTime(0.12, now + 0.02)
+        gain1.gain.linearRampToValueAtTime(SOUND_VOLUMES.RECEIVE_LOW, now + 0.02)
         gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.15)
 
         osc1.connect(gain1)
@@ -255,7 +257,7 @@ export class SoundManager {
         osc2.frequency.exponentialRampToValueAtTime(400, now + 0.2)
 
         gain2.gain.setValueAtTime(0, now + 0.08)
-        gain2.gain.linearRampToValueAtTime(0.08, now + 0.1)
+        gain2.gain.linearRampToValueAtTime(SOUND_VOLUMES.RECEIVE_HIGH, now + 0.1)
         gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.2)
 
         osc2.connect(gain2)
