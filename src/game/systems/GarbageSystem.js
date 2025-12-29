@@ -864,9 +864,13 @@ export class GarbageSystem {
     _updateState(rowCount, isDifficult) {
         // 更新 B2B
         if (isDifficult) {
-            this.b2bLevel++
-            // 限制 B2B Level 上限（防止无限累积）
-            this.b2bLevel = Math.min(this.b2bLevel, this.options.maxB2BLevel)
+            // 只有在产生消行时，才增加 B2B Level
+            // 0 行的 T-Spin/Mini T-Spin 不应该增加 B2B Level，但也不应该中断 B2B（保持原状）
+            if (rowCount > 0) {
+                this.b2bLevel++
+                // 限制 B2B Level 上限（防止无限累积）
+                this.b2bLevel = Math.min(this.b2bLevel, this.options.maxB2BLevel)
+            }
 
             this.lastClearWasDifficult = true
 

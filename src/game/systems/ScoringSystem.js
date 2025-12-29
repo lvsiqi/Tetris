@@ -66,7 +66,11 @@ export class ScoringSystem {
                 roundScore = Math.floor(roundScore * SCORING.B2B_MULTIPLIER)
                 specialEvent = 'b2b ' + (specialEvent || '')
             }
-            this.b2b = true
+            // 只有在产生消行时，才开启/刷新 B2B 状态
+            // 0 行的 T-Spin/Mini T-Spin 不应该开启 B2B，但也不应该中断 B2B（保持原状）
+            if (rowCount > 0) {
+                this.b2b = true
+            }
         } else if (rowCount > 0) {
             this.b2b = false
         }
