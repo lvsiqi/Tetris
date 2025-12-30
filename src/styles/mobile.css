@@ -1294,6 +1294,7 @@
         backdrop-filter: blur(15px);
         -webkit-backdrop-filter: blur(15px);
         background: rgba(0, 0, 0, 0.7);
+        z-index: 500; /* 确保遮罩层在所有元素之上，包括特效(z-index:200) */
     }
 
     /* Modal Content - Tech Container */
