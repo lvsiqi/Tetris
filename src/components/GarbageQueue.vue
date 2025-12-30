@@ -1,7 +1,32 @@
 <template>
   <div class="garbage-queue-wrapper">
-    <!-- 我的垃圾行槽（左侧，接收对手的攻击） -->
+    <!-- 40行竞速模式：左侧显示进度条 -->
     <div
+      v-if="gameMode === 'SPRINT'"
+      class="queue-side mine-side sprint-progress"
+    >
+      <div class="energy-tank">
+        <div class="tank-frame"></div>
+        <div class="tank-glass"></div>
+        <div
+          class="energy-fill sprint-fill"
+          :style="sprintFillStyle"
+        >
+          <div class="energy-glow"></div>
+        </div>
+        <div class="tank-markers">
+          <div v-for="i in 4" :key="i" class="marker"></div>
+        </div>
+      </div>
+      <div class="queue-label sprint-label sprint-label-bottom">
+        <span class="label-value">{{ lines }}</span>
+        <span class="label-text">/40</span>
+      </div>
+    </div>
+
+    <!-- 非竞速模式：我的垃圾行槽（左侧，接收对手的攻击） -->
+    <div
+      v-else
       ref="incomingTankRef"
       class="queue-side mine-side"
       :class="{ 'danger': incomingTotal >= 12, 'warning': incomingTotal >= 6 }"
@@ -9,11 +34,11 @@
       <div class="energy-tank">
         <div class="tank-frame"></div>
         <div class="tank-glass"></div>
-        
+
         <!-- 接收槽分段显示 -->
         <div class="energy-segments">
-          <div 
-            v-for="(garbage, index) in sortedIncomingQueue" 
+          <div
+            v-for="(garbage, index) in sortedIncomingQueue"
             :key="index"
             class="energy-segment"
             :class="garbage.status"
@@ -33,18 +58,18 @@
       </div>
     </div>
 
-    <!-- 对手的垃圾行槽（右侧，接收我的攻击） -->
-    <div 
+    <!-- 我的攻击槽（右侧，所有模式都显示，包括竞速模式） -->
+    <div
       ref="outgoingTankRef"
-      class="queue-side opponent-side" 
-      :class="{ 'active': outgoingTotal > 0 }" 
+      class="queue-side opponent-side"
+      :class="{ 'active': outgoingTotal > 0 }"
       :style="{ color: outgoingColor }"
     >
       <div class="energy-tank">
         <div class="tank-frame"></div>
         <div class="tank-glass"></div>
-        <div 
-          class="energy-fill" 
+        <div
+          class="energy-fill"
           :style="outgoingFillStyle"
         >
           <div class="energy-glow"></div>
@@ -61,9 +86,9 @@
 
     <!-- 攻击特效层 -->
     <div class="attack-effects-layer">
-      <div 
-        v-for="effect in attackEffects" 
-        :key="effect.id" 
+      <div
+        v-for="effect in attackEffects"
+        :key="effect.id"
         class="attack-effect"
         :style="effect.style"
       >
@@ -94,10 +119,21 @@ export default {
     outgoingColor: {
       type: String,
       default: '#00f2ff'
+    },
+    // 游戏模式
+    gameMode: {
+      type: String,
+      default: 'CLASSIC'
+    },
+    // 当前消除行数（40行竞速用）
+    lines: {
+      type: Number,
+      default: 0
     }
   },
   setup(props) {
     const MAX_CAPACITY = 20 // 最大容量（对应游戏区高度）
+    const SPRINT_TARGET = 40 // 40行竞速目标
     const attackEffects = ref([])
     const outgoingTankRef = ref(null)
     const incomingTankRef = ref(null)
@@ -106,7 +142,7 @@ export default {
     // 触发攻击特效
     const triggerAttack = (amount) => {
       if (amount <= 0) return
-      
+
       const id = effectId++
       const effect = {
         id,
@@ -115,9 +151,9 @@ export default {
           top: `${Math.random() * 40 + 30}%`, // 随机高度
         }
       }
-      
+
       attackEffects.value.push(effect)
-      
+
       // 动画结束后移除
       setTimeout(() => {
         attackEffects.value = attackEffects.value.filter(e => e.id !== id)
@@ -171,10 +207,44 @@ export default {
       }
     })
 
+    // 40行竞速进度条样式
+    const sprintFillStyle = computed(() => {
+      const percentage = Math.min((props.lines / SPRINT_TARGET) * 100, 100)
+      // 颜色随进度变化：蓝色 → 青色 → 绿色 → 黄绿 → 金色 → 橙色 → 红色
+      let color
+      if (percentage < 15) {
+        color = '#4169e1' // 蓝色 (0-6行)
+      } else if (percentage < 30) {
+        color = '#00bfff' // 深天蓝 (6-12行)
+      } else if (percentage < 45) {
+        color = '#00f2ff' // 青色 (12-18行)
+      } else if (percentage < 60) {
+        color = '#4ecca3' // 绿色 (18-24行)
+      } else if (percentage < 75) {
+        color = '#7ed321' // 黄绿色 (24-30行)
+      } else if (percentage < 85) {
+        color = '#ffd700' // 金色 (30-34行)
+      } else if (percentage < 95) {
+        color = '#ff8c00' // 橙色 (34-38行)
+      } else if (percentage < 100) {
+        color = '#ff6347' // 番茄红 (38-39行)
+      } else {
+        color = '#ff1744' // 完成时亮红色 (40行)
+      }
+
+      return {
+        height: `${percentage}%`,
+        background: `linear-gradient(to top, ${color}88, ${color})`,
+        boxShadow: `0 0 15px ${color}88, inset 0 0 10px ${color}`,
+        '--glow-color': color
+      }
+    })
+
     return {
       incomingTotal,
       outgoingTotal,
       outgoingFillStyle,
+      sprintFillStyle,
       sortedIncomingQueue,
       getSegmentStyle,
       attackEffects,
@@ -466,6 +536,47 @@ export default {
 
 .mine-label { color: #00f2ff; }
 .opponent-label { color: currentColor; }
+
+/* 40行竞速进度条样式 */
+.sprint-progress .energy-tank {
+  border-color: rgba(78, 204, 163, 0.3);
+}
+
+.sprint-progress .tank-frame {
+  border-color: rgba(78, 204, 163, 0.4);
+}
+
+.sprint-progress .tank-frame::before,
+.sprint-progress .tank-frame::after {
+  border-color: #4ecca3;
+}
+
+.sprint-fill .energy-glow {
+  box-shadow: 0 0 15px #fff, 0 0 30px var(--glow-color, #4ecca3);
+}
+
+.sprint-label {
+  color: #4ecca3;
+  flex-direction: row;
+  gap: 0;
+}
+
+/* 竞速标签放在底部，避免移动端被遮挡 */
+.sprint-label-bottom {
+  top: auto;
+  bottom: -20px;
+}
+
+.sprint-label .label-value {
+  font-size: 16px;
+  color: #fff;
+  text-shadow: 0 0 8px currentColor;
+}
+
+.sprint-label .label-text {
+  font-size: 12px;
+  opacity: 0.7;
+}
 
 /* 危险状态动画 */
 .mine-side.danger .energy-fill {

@@ -20,6 +20,8 @@
           :outgoingQueue="outgoingQueue"
           :incomingQueue="incomingQueue"
           :outgoingColor="outgoingColor"
+          :gameMode="gameMode"
+          :lines="lines"
         />
         <canvas ref="gameCanvas" width="300" height="660"></canvas>
 
