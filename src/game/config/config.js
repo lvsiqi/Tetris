@@ -3,6 +3,25 @@ export const FPS = 60
 export const DAS = 130
 export const ARR = 25
 export const MAX_LOCK_RESETS = 15  // 增加到 15 次，适应现代重力系统
+
+// ============================================
+// 锁定时间递减系统配置
+// ============================================
+
+// 锁定时间递减配置
+export const LOCK_DELAY_SCALING = {
+    // 开始缩短锁定时间的等级（低于此等级使用基础锁定时间）
+    startLevel: 10,
+
+    // 最小锁定时间（毫秒），不会低于此值
+    minLockDelay: 200,
+
+    // 每级减少的锁定时间（毫秒）
+    decreasePerLevel: 20,
+
+    // 是否启用锁定时间递减
+    enabled: true
+}
 export const GHOST_ALPHA = 0.35
 export const GHOST_HIDE_HEIGHT = 16 // 设置为0以完全禁用投影
 export const BOMB_BAG_PROBABILITY = 0 // 每个 Bag (7个方块) 出现炸弹的概率

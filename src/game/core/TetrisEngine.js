@@ -10,7 +10,8 @@ import {
 } from '../config/constants'
 import {
     LOCK_DELAY_MS, FPS, MAX_LOCK_RESETS,
-    BOMB_BAG_PROBABILITY, MAX_FRAME_TIME, ARR
+    BOMB_BAG_PROBABILITY, MAX_FRAME_TIME, ARR,
+    LOCK_DELAY_SCALING
 } from '../config/config'
 import { DEFAULT_AI_WEIGHTS, AI_ACTION_DELAY } from '../config/aiConfig'
 import { getRenderColor } from '../utils/BlockBehavior'
@@ -120,6 +121,31 @@ export class TetrisEngine {
 
     get board() {
         return this.arena.matrix
+    }
+
+    /**
+     * 获取当前等级对应的锁定延迟时间
+     * 根据配置，高等级时会缩短锁定时间
+     * @returns {number} 锁定延迟（毫秒）
+     */
+    getCurrentLockDelay() {
+        if (!LOCK_DELAY_SCALING.enabled) {
+            return LOCK_DELAY_MS
+        }
+
+        const currentLevel = this.scoring?.level || 1
+        const { startLevel, minLockDelay, decreasePerLevel } = LOCK_DELAY_SCALING
+
+        if (currentLevel < startLevel) {
+            return LOCK_DELAY_MS
+        }
+
+        // 计算递减后的锁定时间
+        const levelsBeyondStart = currentLevel - startLevel
+        const reduction = levelsBeyondStart * decreasePerLevel
+        const newDelay = LOCK_DELAY_MS - reduction
+
+        return Math.max(newDelay, minLockDelay)
     }
 
     resetBoard() {
@@ -368,7 +394,7 @@ export class TetrisEngine {
                 // 软降阶段处理锁定逻辑
                 if (this.isLanded()) {
                     this.lockDelayCounter += dt
-                    if (this.lockDelayCounter > LOCK_DELAY_MS) {
+                    if (this.lockDelayCounter > this.getCurrentLockDelay()) {
                         this.lockPiece()
                     }
                 } else {
@@ -417,7 +443,7 @@ export class TetrisEngine {
         // 锁定延迟逻辑
         if (this.isLanded()) {
             this.lockDelayCounter += dt
-            if (this.lockDelayCounter > LOCK_DELAY_MS) {
+            if (this.lockDelayCounter > this.getCurrentLockDelay()) {
                 this.lockPiece()
             }
         } else {
@@ -661,7 +687,7 @@ export class TetrisEngine {
             this.handleFalling(isUserAction)
         } else if (result.landed) {
             // 无法下移，已着地
-            if (forceLock || this.lockDelayCounter > LOCK_DELAY_MS) {
+            if (forceLock || this.lockDelayCounter > this.getCurrentLockDelay()) {
                 this.lockPiece()
             }
         }
