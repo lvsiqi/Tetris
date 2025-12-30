@@ -11,7 +11,7 @@ export const MAX_LOCK_RESETS = 15  // 增加到 15 次，适应现代重力系�
 // 锁定时间递减配置
 export const LOCK_DELAY_SCALING = {
     // 开始缩短锁定时间的等级（低于此等级使用基础锁定时间）
-    startLevel: 10,
+    startLevel: 21,
 
     // 最小锁定时间（毫秒），不会低于此值
     minLockDelay: 200,
