@@ -99,6 +99,11 @@
       <div class="btn-group">
         <button
           id="start-btn"
+          :class="{
+            'playing': startBtnText === '暂停游戏',
+            'paused': startBtnText === '继续游戏',
+            'restart': startBtnText === '重新开始'
+          }"
           @mousedown="handleStartPress"
           @mouseup="handleStartRelease"
           @mouseleave="handleStartRelease"

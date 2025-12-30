@@ -362,6 +362,37 @@
         filter: brightness(0.95);
     }
 
+    /* 开始按钮状态颜色 */
+    #start-btn.playing {
+        background: linear-gradient(135deg, #34c759 0%, #30a14e 100%);
+        box-shadow: 0 4px 12px rgba(52, 199, 89, 0.3);
+    }
+
+    #start-btn.playing:hover {
+        background: linear-gradient(135deg, #30d158 0%, #34c759 100%);
+        box-shadow: 0 6px 16px rgba(52, 199, 89, 0.4);
+    }
+
+    #start-btn.paused {
+        background: linear-gradient(135deg, #ff9500 0%, #ff8000 100%);
+        box-shadow: 0 4px 12px rgba(255, 149, 0, 0.3);
+    }
+
+    #start-btn.paused:hover {
+        background: linear-gradient(135deg, #ffaa00 0%, #ff9500 100%);
+        box-shadow: 0 6px 16px rgba(255, 149, 0, 0.4);
+    }
+
+    #start-btn.restart {
+        background: linear-gradient(135deg, #0a84ff 0%, #007aff 100%);
+        box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
+    }
+
+    #start-btn.restart:hover {
+        background: linear-gradient(135deg, #409cff 0%, #0a84ff 100%);
+        box-shadow: 0 6px 16px rgba(10, 132, 255, 0.4);
+    }
+
     /* 次级按钮 (排行榜, AI, 多人, 模式) */
     #rank-btn, #ai-btn, #multiplayer-btn, #mode-btn {
         background: rgba(255, 255, 255, 0.08);

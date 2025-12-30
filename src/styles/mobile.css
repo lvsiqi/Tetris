@@ -543,10 +543,33 @@
         box-shadow: 0 0 10px #00ffcc;
     }
 
+    /* 开始按钮：游戏进行中时变绿色 */
+    #start-btn.playing {
+        background: linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%);
+        border: 1px solid #4caf50;
+        box-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+    }
+
+    /* 开始按钮：暂停状态时变黄色 */
+    #start-btn.paused {
+        background: linear-gradient(135deg, #f57c00 0%, #e65100 100%);
+        border: 1px solid #ff9800;
+        box-shadow: 0 0 8px rgba(245, 124, 0, 0.5);
+    }
+
+    /* 开始按钮：重新开始时变蓝色 */
+    #start-btn.restart {
+        background: linear-gradient(135deg, #1976d2 0%, #0d47a1 100%);
+        border: 1px solid #42a5f5;
+        box-shadow: 0 0 8px rgba(25, 118, 210, 0.5);
+    }
+
     #start-btn:active, #rank-btn:active, #multiplayer-btn:active, #ai-btn:active, #mode-btn:active {
         transform: scale(0.95);
         filter: brightness(0.8);
     }
+
+    /* 移除之前的 active 样式，因为已经有状态 class 了 */
 
     /* Leaderboard Modal Style - Sci-Fi Mech Overhaul */
     .leaderboard-panel {
