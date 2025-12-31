@@ -408,6 +408,7 @@ export default {
   transition: height 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), background 0.3s ease;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* 接收槽分段容器 */
