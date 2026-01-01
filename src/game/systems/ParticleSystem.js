@@ -154,6 +154,9 @@ export class ParticleSystem {
 
         if (maxPx === -1) return;
 
+        // 获取方块颜色
+        const color = COLORS[piece.type] || '#00f2ff';
+
         // 创建一个整体的拖尾对象，记录总的边界
         this.beams.push({
             x: (piece.x + minPx) * BLOCK_SIZE,
@@ -161,7 +164,7 @@ export class ParticleSystem {
             yStart: (startY + minPy) * BLOCK_SIZE,
             yEnd: (endY + maxPy + 1) * BLOCK_SIZE,
             life: 1.0,
-            color: '#00f2ff'
+            color: color
         });
 
         // 在落点产生冲击火花
@@ -174,7 +177,7 @@ export class ParticleSystem {
             p.vx = (Math.random() - 0.5) * 15;
             p.vy = -Math.random() * 10 - 5;
             p.life = 0.5 + Math.random() * 0.5;
-            p.color = '#00f2ff';
+            p.color = color;
             p.size = Math.random() * 3 + 1;
             p.type = 'normal';
             this.addParticle(p);
@@ -324,6 +327,17 @@ export class ParticleSystem {
         this.drawShockwaves(ctx)
     }
 
+    hexToRgba(hex, alpha) {
+        if (!hex) return `rgba(255, 255, 255, ${alpha})`;
+        if (hex.startsWith('#')) {
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+        return hex;
+    }
+
     drawBeams(ctx) {
         if (this.beams.length === 0) return
 
@@ -337,11 +351,14 @@ export class ParticleSystem {
 
             // 创建垂直渐变：模拟能量消散过程
             const gradient = ctx.createLinearGradient(beam.x, beam.yStart, beam.x, beam.yEnd);
-            gradient.addColorStop(0, 'rgba(0, 242, 255, 0)');        // 尾迹末端：完全消失
-            gradient.addColorStop(0.4, 'rgba(0, 150, 255, 0.1)');    // 尾迹中后段：深蓝色微光
-            gradient.addColorStop(0.7, 'rgba(0, 242, 255, 0.4)');    // 尾迹中前段：明亮的青色
-            gradient.addColorStop(0.95, 'rgba(100, 255, 255, 0.7)'); // 接近落点：极亮的浅青色
-            gradient.addColorStop(1, 'rgba(255, 255, 255, 0.95)');   // 落点瞬间：纯白高亮
+            
+            const baseColor = beam.color || '#00f2ff';
+            
+            gradient.addColorStop(0, this.hexToRgba(baseColor, 0));        // 尾迹末端：完全消失
+            gradient.addColorStop(0.4, this.hexToRgba(baseColor, 0.1));    // 尾迹中后段
+            gradient.addColorStop(0.7, this.hexToRgba(baseColor, 0.4));    // 尾迹中前段
+            gradient.addColorStop(0.95, this.hexToRgba(baseColor, 0.7));   // 接近落点
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0.95)');         // 落点瞬间：纯白高亮
             
             ctx.fillStyle = gradient;
             ctx.globalAlpha = alpha;
