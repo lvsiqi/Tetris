@@ -345,7 +345,8 @@ export class ParticleSystem {
         ctx.globalCompositeOperation = 'lighter'
         
         this.beams.forEach(beam => {
-            const alpha = beam.life * 0.5
+            // 提高整体透明度系数 (0.5 -> 0.7) 以增加亮度
+            const alpha = beam.life * 0.7
             const height = beam.yEnd - beam.yStart;
             if (height <= 0) return;
 
@@ -354,11 +355,12 @@ export class ParticleSystem {
             
             const baseColor = beam.color || '#00f2ff';
             
-            gradient.addColorStop(0, this.hexToRgba(baseColor, 0));        // 尾迹末端：完全消失
-            gradient.addColorStop(0.4, this.hexToRgba(baseColor, 0.1));    // 尾迹中后段
-            gradient.addColorStop(0.7, this.hexToRgba(baseColor, 0.4));    // 尾迹中前段
-            gradient.addColorStop(0.95, this.hexToRgba(baseColor, 0.7));   // 接近落点
-            gradient.addColorStop(1, 'rgba(255, 255, 255, 0.95)');         // 落点瞬间：纯白高亮
+            // 调整渐变节点，增加中段和尾段的不透明度
+            gradient.addColorStop(0, this.hexToRgba(baseColor, 0));        // 尾迹末端
+            gradient.addColorStop(0.3, this.hexToRgba(baseColor, 0.3));    // 尾迹中后段 (更早显现)
+            gradient.addColorStop(0.6, this.hexToRgba(baseColor, 0.6));    // 尾迹中前段 (更亮)
+            gradient.addColorStop(0.9, this.hexToRgba(baseColor, 0.9));    // 接近落点 (更亮)
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 1.0)');         // 落点瞬间：纯白高亮
             
             ctx.fillStyle = gradient;
             ctx.globalAlpha = alpha;
