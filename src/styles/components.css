@@ -114,23 +114,74 @@
     transition: all 0.2s;
 }
 
-/* 竞速计时器 */
+/* 竞速计时器 - HUD 风格 */
 .sprint-timer {
     position: absolute;
-    top: 10px;
+    top: 15px;
     left: 50%;
     transform: translateX(-50%);
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 1.5rem;
-    font-weight: bold;
-    color: #00f2ff;
-    text-shadow: 0 0 10px rgba(0, 242, 255, 0.5);
-    z-index: 5;
-    background: rgba(0, 0, 0, 0.5);
-    padding: 5px 15px;
-    border-radius: 20px;
-    backdrop-filter: blur(5px);
-    border: 1px solid rgba(0, 242, 255, 0.3);
+    /* 科技感等宽字体 */
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 2rem;
+    font-weight: 900;
+    z-index: 10;
+    background: none;
+    padding: 0;
+    border: none;
+    backdrop-filter: none;
+    letter-spacing: 2px;
+    font-style: italic;
+    pointer-events: none;
+    /* 组合动画：颜色循环 + 呼吸闪烁 */
+    animation: 
+        hud-color-cycle 20s linear infinite,
+        hud-flicker 3s infinite;
+    /* 混合模式：滤色，让发光效果与背景融合更自然，更像投影 */
+    mix-blend-mode: screen;
+}
+
+@keyframes hud-color-cycle {
+    /* 0% - 深邃电青 */
+    0%, 100% {
+        color: #00e5ff;
+        text-shadow: 
+            0 0 10px rgba(0, 229, 255, 0.8),
+            0 0 20px rgba(0, 229, 255, 0.4),
+            0 0 30px rgba(0, 229, 255, 0.2);
+    }
+    /* 25% - 脉冲亮橙 (替代刺眼的黄色) */
+    25% {
+        color: #ff8800;
+        text-shadow: 
+            0 0 10px rgba(255, 136, 0, 0.8),
+            0 0 20px rgba(255, 136, 0, 0.4),
+            0 0 30px rgba(255, 136, 0, 0.2);
+    }
+    /* 50% - 翡翠霓虹 */
+    50% {
+        color: #00ff66;
+        text-shadow: 
+            0 0 10px rgba(0, 255, 102, 0.8),
+            0 0 20px rgba(0, 255, 102, 0.4),
+            0 0 30px rgba(0, 255, 102, 0.2);
+    }
+    /* 75% - 赛博深紫 */
+    75% {
+        color: #bf00ff;
+        text-shadow: 
+            0 0 10px rgba(191, 0, 255, 0.8),
+            0 0 20px rgba(191, 0, 255, 0.4),
+            0 0 30px rgba(191, 0, 255, 0.2);
+    }
+}
+
+@keyframes hud-flicker {
+    0%, 100% { opacity: 0.9; }
+    33% { opacity: 0.85; }
+    66% { opacity: 1; }
+    70% { opacity: 0.9; }
+    72% { opacity: 0.95; }
+    75% { opacity: 0.9; }
 }
 
 #start-btn:active {

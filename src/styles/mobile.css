@@ -102,9 +102,9 @@
     
     /* 新增：游戏内容容器，严格保持 10:22 比例 (20行 + 2行缓冲区) */
     .sprint-timer {
-        font-size: 1.2rem;
-        padding: 3px 10px;
-        top: 5px;
+        font-size: 1.5rem;
+        top: 8px;
+        letter-spacing: 1px;
     }
 
     .game-board {
