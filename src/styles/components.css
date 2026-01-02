@@ -132,9 +132,9 @@
     letter-spacing: 2px;
     font-style: italic;
     pointer-events: none;
-    /* 组合动画：颜色循环 + 呼吸闪烁 */
+    /* 组合动画：颜色循环 (180s) + 呼吸闪烁 */
     animation: 
-        hud-color-cycle 20s linear infinite,
+        hud-color-cycle 180s linear infinite,
         hud-flicker 3s infinite;
     /* 混合模式：滤色，让发光效果与背景融合更自然，更像投影 */
     mix-blend-mode: screen;
