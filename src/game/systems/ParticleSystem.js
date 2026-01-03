@@ -376,6 +376,21 @@ export class ParticleSystem {
             ctx.lineTo(beam.x, beam.yEnd); // 左下
             ctx.closePath();
             ctx.fill();
+
+            // --- 新增：核心亮线 (Core Line) ---
+            // 增加层次感和力量感，模拟高能激光核心
+            const coreWidth = Math.max(2, beam.width * 0.06); 
+            const coreX = beam.x + (beam.width - coreWidth) / 2;
+            
+            const coreGradient = ctx.createLinearGradient(coreX, beam.yStart, coreX, beam.yEnd);
+            // 使用天蓝色系渐变，增加“高能电弧”的质感
+            coreGradient.addColorStop(0, 'rgba(204, 242, 255, 0)');
+            coreGradient.addColorStop(0.5, 'rgba(135, 206, 250, 0.6)'); // 天蓝色 (LightSkyBlue)
+            coreGradient.addColorStop(1, '#ffffff'); // 核心最底部纯白
+            
+            ctx.fillStyle = coreGradient;
+            // 核心线稍微窄一点，贯穿中心
+            ctx.fillRect(coreX, beam.yStart, coreWidth, height);
         })
         
         ctx.restore()
