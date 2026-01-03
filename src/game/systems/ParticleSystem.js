@@ -383,9 +383,9 @@ export class ParticleSystem {
             const coreX = beam.x + (beam.width - coreWidth) / 2;
             
             const coreGradient = ctx.createLinearGradient(coreX, beam.yStart, coreX, beam.yEnd);
-            // 使用天蓝色系渐变，增加“高能电弧”的质感
-            coreGradient.addColorStop(0, 'rgba(204, 242, 255, 0)');
-            coreGradient.addColorStop(0.5, 'rgba(135, 206, 250, 0.6)'); // 天蓝色 (LightSkyBlue)
+            coreGradient.addColorStop(0, 'rgba(255, 255, 255, 0)');
+            coreGradient.addColorStop(0.2, this.hexToRgba(baseColor, 0.4));
+            coreGradient.addColorStop(0.8, this.hexToRgba(baseColor, 0.8));
             coreGradient.addColorStop(1, '#ffffff'); // 核心最底部纯白
             
             ctx.fillStyle = coreGradient;
