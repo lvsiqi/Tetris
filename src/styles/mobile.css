@@ -104,7 +104,7 @@
     .sprint-timer {
         font-size: 1.5rem;
         top: 8px;
-        letter-spacing: 1px;
+        letter-spacing: -0.5px;
     }
 
     .game-board {
