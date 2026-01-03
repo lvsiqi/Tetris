@@ -129,7 +129,7 @@
     padding: 0;
     border: none;
     backdrop-filter: none;
-    letter-spacing: -1px;
+    letter-spacing: -0.5px;
 
     pointer-events: none;
     /* 组合动画：颜色循环 (180s) + 呼吸闪烁 */
