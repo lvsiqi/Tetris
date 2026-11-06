@@ -2,8 +2,8 @@
 
 # ==================== Configuration ====================
 # Server Configuration
-SERVER_HOST="39.106.156.91"
-SERVER_USER="root"
+SERVER_HOST=""
+SERVER_USER=""
 
 # Server Path Configuration
 SERVER_BACKEND_PATH="/root/java-project"

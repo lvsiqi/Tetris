@@ -4,8 +4,8 @@ setlocal enabledelayedexpansion
 
 :: ==================== Configuration ====================
 :: Server Configuration
-set SERVER_HOST=39.106.156.91
-set SERVER_USER=root
+set SERVER_HOST=
+set SERVER_USER=
 
 :: Server Path Configuration
 set SERVER_BACKEND_PATH=/root/java-project
