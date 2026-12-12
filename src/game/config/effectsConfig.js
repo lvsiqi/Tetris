@@ -21,6 +21,7 @@ export const EFFECT_TUNING = {
 
         confetti: 80,
         confettiReduced: 0,
+        confettiColors: ['#35e2ff', '#7c5cff', '#f3f5fb', '#ffcf5c'],
 
         // 寿命衰减按固定 60Hz 计算
         normalDecay: 0.02,

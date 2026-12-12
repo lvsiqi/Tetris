@@ -123,3 +123,11 @@
 - 接入 `prefers-reduced-motion`：降低粒子、关闭彩带/冲击波/攻击流星，文字特效静态显示。
 - 暂停时隐藏 Combo/Skill/Milestone，攻击层停用；季节背景在后台停止 RAF。
 - 季节背景补 DPR、15s 切换、visibility/reduced-motion 清理，移除死分支。
+
+### Effects visual language — 2026-12-13
+
+- Combo / Skill / Milestone 重做为“能量/数据”排版：等宽数字、宽字距、细线框、冷色辉光，移除 Comic Sans / Impact / 彩虹色。
+- Combo 颜色改为青 → 蓝紫 → 金 → 橙红升温；移动端字号收敛，不再溢出棋盘。
+- 彩带改用品牌色板，并只在 Tetris / Perfect Clear 等大事件触发。
+- 本地攻击流星与跨界面飞行统一 `--attack-color`；跨界面核心改为数据菱形，修正 `currentColor` 辉光不跟色的问题。
+- 新增特效预览图；README / CHANGELOG 更新。

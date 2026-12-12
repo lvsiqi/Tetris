@@ -1,406 +1,302 @@
+/* =========================================================
+   棋盘内特效：暂停、Combo、Skill、Milestone
+   视觉语言：能量/数据 —— 细线、括号、等宽数字、冷色发光
+   ========================================================= */
+
 #pause-overlay {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(3, 5, 10, 0.72);
     display: flex;
     justify-content: center;
     align-items: center;
-    font-size: 2rem;
-    font-weight: bold;
-    color: var(--text-color);
+    font-family: var(--font-num), var(--font-ui);
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--text-1);
     z-index: var(--z-pause, 150);
-    border-radius: 4px; /* 匹配 game-board 的圆角，防止溢出直角 */
-    backdrop-filter: blur(2px); /* 增加一点模糊效果，更精致 */
+    border-radius: 4px;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
 }
 
-.combo-display {
+/* ---------- 共享排版 ---------- */
+.combo-display,
+.skill-display,
+.milestone-display {
     position: absolute;
-    top: 20%;
     left: 50%;
-    transform: translate(-50%, -50%) rotate(-5deg);
-    font-family: 'Marker Felt', 'Chalkboard SE', 'Comic Sans MS', sans-serif;
-    font-size: calc(1.9rem * var(--combo-scale, 1));
-    font-weight: 900;
-    color: #ffeb3b;
-    text-shadow: 2px 2px 0 #000;
     pointer-events: none;
-    z-index: var(--z-board-fx, 100); /* 提升层级，防止被其他元素遮挡 */
     white-space: nowrap;
-    font-style: italic;
-    transition: font-size 0.1s;
+    font-family: var(--font-num), var(--font-ui);
+    font-style: normal;
+    font-weight: 600;
+    text-transform: uppercase;
+    -webkit-font-smoothing: antialiased;
 }
 
-.combo-enter-active {
-    animation: combo-pop 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
-}
-
-/* 高连击时的震动入场动画 */
-.shake-effect.combo-enter-active {
-    animation: combo-pop-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
-}
-
-.combo-leave-active {
-    animation: combo-out 0.5s ease-out forwards;
-}
-
-@keyframes combo-out {
-    0% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1) rotate(-5deg);
-    }
-    100% {
-        opacity: 0;
-        transform: translate(-50%, -50%) scale(1.5) rotate(-5deg);
-        filter: blur(10px);
-    }
+/* ---------- Combo ---------- */
+.combo-display {
+    top: 17%;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 7px 18px 7px 18px;
+    transform: translate(-50%, -50%);
+    color: rgba(243, 245, 251, 0.76);
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    background: linear-gradient(90deg, rgba(4, 5, 10, 0.78), rgba(4, 5, 10, 0) 92%);
+    border-left: 2px solid var(--combo-color, var(--fx-cyan));
+    box-shadow: -14px 0 30px -20px var(--combo-color, var(--fx-cyan));
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+    z-index: var(--z-board-fx, 100);
 }
 
 .combo-count {
-    font-size: calc(2.6rem * var(--combo-scale, 1));
-    color: var(--combo-color, #ff5722);
-    margin-right: 5px;
-    text-shadow: 3px 3px 0 #fff, 5px 5px 0 #000;
-    vertical-align: middle;
-    display: inline-block;
-    transform: translateY(-8px);
+    font-size: calc(2.7rem * var(--combo-scale, 1));
+    line-height: 0.74;
+    color: var(--combo-color, var(--fx-cyan));
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    text-shadow: 0 0 16px var(--combo-color, var(--fx-cyan));
 }
 
-/* 超高连击文字发光 */
 .high-combo .combo-count {
-    text-shadow: 
-        0 0 10px var(--combo-color),
-        0 0 20px var(--combo-color),
-        3px 3px 0 #fff;
+    text-shadow:
+        0 0 8px var(--combo-color),
+        0 0 24px var(--combo-color),
+        0 0 48px var(--combo-color);
 }
 
-/* ==================== 技术特效文字 (T-Spin、Tetris等) ==================== */
+.combo-enter-active {
+    animation: combo-in 0.24s var(--ease-out) both;
+}
+
+.combo-leave-active {
+    animation: combo-out 0.22s ease-out both;
+}
+
+/* ---------- Skill（T-Spin / Tetris 等） ---------- */
 .skill-display {
+    top: 31%;
+    display: flex;
+    align-items: center;
+    padding: 9px 24px;
+    transform: translate(-50%, -50%);
+    font-size: var(--fx-size, 1.5rem);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--fx-color, var(--fx-cyan));
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(4, 5, 10, 0.74) 16%,
+        rgba(4, 5, 10, 0.74) 84%,
+        transparent
+    );
+    text-shadow: 0 0 18px currentColor;
+    animation: fx-title-in 2.2s var(--ease-out) both;
+    z-index: var(--z-board-fx, 100);
+}
+
+.skill-display::before,
+.skill-display::after {
+    content: '';
     position: absolute;
-    top: 30%;
-    left: 50%;
-    transform: translate(-50%, -50%) skewX(-10deg);
-    font-family: 'Impact', 'Arial Black', sans-serif;
-    font-style: italic;
-    font-weight: 900;
-    pointer-events: none;
-    z-index: var(--z-board-fx, 100); /* 确保文字浮在所有元素之上 */
-    white-space: nowrap;
-    letter-spacing: 2px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, currentColor, transparent);
+    opacity: 0.5;
 }
 
-/* Level 0: System Message (最小) - 专用于系统提示 */
+.skill-display::before {
+    top: 0;
+}
+
+.skill-display::after {
+    bottom: 0;
+}
+
 .skill-display.level-0 {
-    font-size: 1.8rem;
-    color: #fff;
-    text-shadow: 0 0 8px #00f0ff;
-    animation: skill-flash-fast 2s ease-out forwards;
+    --fx-color: var(--text-2);
+    --fx-size: 1.05rem;
+    animation-duration: 1.8s;
 }
 
-/* Level 1: Basic (Blue/White) */
 .skill-display.level-1 {
-    font-size: 2.2rem;
-    color: #fff;
-    text-shadow: 0 0 10px #00f0ff;
-    animation: skill-flash-fast 2s ease-out forwards;
+    --fx-color: var(--fx-cyan);
+    --fx-size: 1.25rem;
 }
 
-/* Level 2: Advanced (Cyan/Green) */
 .skill-display.level-2 {
-    font-size: 2.6rem;
-    color: #e0ffff;
-    text-shadow:
-        0 0 10px #00ffaa,
-        0 0 20px #00ffaa;
-    animation: skill-flash 2.5s ease-out forwards;
+    --fx-color: var(--fx-green);
+    --fx-size: 1.5rem;
 }
 
-/* Level 3: Expert (Gold/Orange) */
 .skill-display.level-3 {
-    font-size: 3.2rem;
-    color: #fffde7;
-    text-shadow:
-        0 0 10px #ffd700,
-        0 0 20px #ffd700,
-        0 0 40px #ff8c00;
-    animation: skill-flash-shake 2.5s ease-out forwards;
+    --fx-color: var(--fx-gold);
+    --fx-size: 1.8rem;
 }
 
-/* Level 4: Master (Purple/Pink) */
 .skill-display.level-4 {
-    font-size: 3.8rem;
-    color: #ffe0ff;
-    text-shadow:
-        0 0 10px #ff00ff,
-        0 0 20px #ff00ff,
-        0 0 40px #800080,
-        2px 2px 0 #fff;
-    animation: skill-flash-shake 3s ease-out forwards;
+    --fx-color: var(--fx-violet);
+    --fx-size: 2.05rem;
 }
 
-/* Level 5: Legendary (Rainbow/Fire) */
 .skill-display.level-5 {
-    font-size: 4.2rem;
-    /* 使用空心字效果，减少对游戏画面的遮挡 */
-    color: rgba(255, 255, 255, 0.1);
-    -webkit-text-stroke: 2px #ffeb3b;
-    background: none;
-    filter: drop-shadow(0 0 5px rgba(255, 87, 34, 0.8));
-    animation: skill-flash-extreme 3s ease-out forwards;
+    --fx-color: var(--fx-hot);
+    --fx-size: 2.3rem;
+    text-shadow:
+        0 0 18px currentColor,
+        0 0 52px var(--fx-hot);
 }
 
-@keyframes skill-flash-fast {
+/* ---------- Milestone ---------- */
+.milestone-display {
+    top: 38%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 26px;
+    transform: translate(-50%, -50%);
+    font-size: var(--fx-size, 1.15rem);
+    font-weight: 650;
+    letter-spacing: 0.22em;
+    color: var(--fx-color, var(--fx-gold));
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(4, 5, 10, 0.8) 14%,
+        rgba(4, 5, 10, 0.8) 86%,
+        transparent
+    );
+    text-shadow: 0 0 20px currentColor;
+    animation: fx-title-in 2.6s var(--ease-out) both;
+    z-index: calc(var(--z-board-fx, 100) + 1);
+}
+
+.milestone-display::before,
+.milestone-display::after {
+    content: '';
+    width: 5px;
+    height: 5px;
+    flex: 0 0 5px;
+    background: currentColor;
+    transform: rotate(45deg);
+    box-shadow: 0 0 10px currentColor;
+}
+
+.milestone-display.level-1 {
+    --fx-color: var(--fx-cyan);
+    --fx-size: 1.05rem;
+}
+
+.milestone-display.level-2 {
+    --fx-color: var(--fx-green);
+    --fx-size: 1.15rem;
+}
+
+.milestone-display.level-3 {
+    --fx-color: var(--fx-gold);
+    --fx-size: 1.3rem;
+}
+
+.milestone-display.level-4 {
+    --fx-color: var(--fx-violet);
+    --fx-size: 1.45rem;
+}
+
+.milestone-display.level-5 {
+    --fx-color: var(--fx-hot);
+    --fx-size: 1.6rem;
+    text-shadow:
+        0 0 18px currentColor,
+        0 0 44px var(--fx-hot);
+}
+
+/* ---------- 动效 ---------- */
+@keyframes combo-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -42%) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+@keyframes combo-out {
+    to {
+        opacity: 0;
+        transform: translate(-50%, -58%) scale(0.98);
+    }
+}
+
+@keyframes fx-title-in {
     0% {
         opacity: 0;
-        transform: translate(-50%, -50%) scale(0.5) skewX(-10deg);
+        transform: translate(-50%, -44%) scale(0.98);
+        filter: blur(6px);
     }
     12% {
         opacity: 1;
-        transform: translate(-50%, -50%) scale(1.2) skewX(-10deg);
+        filter: blur(0);
     }
-    25% {
-        transform: translate(-50%, -50%) scale(1) skewX(-10deg);
-    }
-    85% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1) skewX(-10deg);
-        filter: brightness(1.2);
-    }
-    100% {
-        opacity: 0;
-        transform: translate(-50%, -50%) scale(1.5) skewX(-10deg);
-        filter: blur(10px);
-    }
-}
-
-@keyframes skill-flash {
-    0% {
-        opacity: 0;
-        transform: translate(-50%, -50%) scale(0.5) skewX(-10deg);
-    }
-    10% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1.2) skewX(-10deg);
-    }
-    20% {
-        transform: translate(-50%, -50%) scale(1) skewX(-10deg);
-    }
-    80% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1) skewX(-10deg);
-        filter: brightness(1.2);
-    }
-    100% {
-        opacity: 0;
-        transform: translate(-50%, -50%) scale(1.5) skewX(-10deg);
-        filter: blur(10px);
-    }
-}
-
-@keyframes skill-flash-shake {
-    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) skewX(-10deg); }
-    10% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) skewX(-10deg); }
-    15% { transform: translate(-52%, -52%) scale(1.1) skewX(-10deg) rotate(-3deg); }
-    20% { transform: translate(-48%, -48%) scale(1.1) skewX(-10deg) rotate(3deg); }
-    25% { transform: translate(-50%, -50%) scale(1) skewX(-10deg) rotate(0deg); }
-    80% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-10deg); filter: brightness(1.2); }
-    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) skewX(-10deg); filter: blur(10px); }
-}
-
-@keyframes skill-flash-extreme {
-    0% {
-        opacity: 0;
-        transform: translate(-50%, -50%) scale(0.3) skewX(-10deg);
-        filter: drop-shadow(0 0 5px rgba(255, 87, 34, 0.8)) hue-rotate(0deg);
-    }
-    10% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1.3) skewX(-10deg);
-        filter: drop-shadow(0 0 20px rgba(255, 87, 34, 1)) hue-rotate(0deg);
-    }
-    20% {
-        transform: translate(-50%, -50%) scale(1.1) skewX(-10deg);
-    }
-    30%, 35%, 40% {
-        transform: translate(-50%, -50%) scale(1.05) skewX(-10deg) rotate(-2deg);
-    }
-    32.5%, 37.5% {
-        transform: translate(-50%, -50%) scale(1.05) skewX(-10deg) rotate(2deg);
-    }
-    45% {
-        transform: translate(-50%, -50%) scale(1) skewX(-10deg) rotate(0deg);
-    }
-    80% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1) skewX(-10deg);
-        filter: drop-shadow(0 0 15px rgba(255, 87, 34, 1)) hue-rotate(360deg) brightness(1.3);
-    }
-    100% {
-        opacity: 0;
-        transform: translate(-50%, -50%) scale(2) skewX(-10deg);
-        filter: drop-shadow(0 0 30px rgba(255, 87, 34, 0.5)) blur(15px);
-    }
-}
-
-/* ==================== 里程碑成就文字 (分数成就) ==================== */
-.milestone-display {
-    position: absolute;
-    top: 40%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-family: 'Impact', 'Arial Black', sans-serif;
-    font-style: italic;
-    font-weight: 900;
-    pointer-events: none;
-    z-index: calc(var(--z-board-fx, 100) + 1); /* 高于技术特效，确保不被遮挡 */
-    white-space: nowrap;
-    letter-spacing: 3px;
-}
-
-/* Level 1: Basic (Blue/White) - 新手阶段 (100-1000分) */
-.milestone-display.level-1 {
-    font-size: 1.6rem;
-    color: #fff;
-    text-shadow: 0 0 8px #00f0ff;
-    animation: milestone-rise 3s ease-out forwards;
-}
-
-/* Level 2: Advanced (Cyan/Green) - 进阶阶段 (1500-5000分) */
-.milestone-display.level-2 {
-    font-size: 2.0rem;
-    color: #e0ffff;
-    text-shadow:
-        0 0 10px #00ffaa,
-        0 0 20px #00ffaa;
-    animation: milestone-rise 3s ease-out forwards;
-}
-
-/* Level 3: Expert (Gold/Orange) - 专家阶段 (7000-15000分) */
-.milestone-display.level-3 {
-    font-size: 2.5rem;
-    color: #fffde7;
-    text-shadow:
-        0 0 10px #ffd700,
-        0 0 20px #ffd700,
-        0 0 40px #ff8c00;
-    animation: milestone-rise-glow 3s ease-out forwards;
-}
-
-/* Level 4: Master (Purple/Pink) - 大师阶段 (20000-50000分) */
-.milestone-display.level-4 {
-    font-size: 3.0rem;
-    color: #ffe0ff;
-    text-shadow:
-        0 0 10px #ff00ff,
-        0 0 20px #ff00ff,
-        0 0 40px #800080,
-        2px 2px 0 #fff;
-    animation: milestone-rise-glow 3s ease-out forwards;
-}
-
-/* Level 5: Legendary (Rainbow/Fire) - 传奇阶段 (60000-150000分) */
-.milestone-display.level-5 {
-    font-size: 3.6rem;
-    color: rgba(255, 215, 0, 0.9);
-    text-shadow:
-        0 0 15px #ff0000,
-        0 0 30px #ff8800,
-        0 0 45px #ffff00,
-        3px 3px 0 #fff;
-    animation: milestone-rise-rainbow 3s ease-out forwards;
-}
-
-@keyframes milestone-rise {
-    0% {
-        opacity: 0;
-        transform: translate(-50%, -40%) scale(0.9);
-    }
-    15% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1.05);
-    }
-    20% {
+    18% {
         transform: translate(-50%, -50%) scale(1);
     }
-    85% {
+    82% {
         opacity: 1;
         transform: translate(-50%, -50%) scale(1);
     }
     100% {
         opacity: 0;
-        transform: translate(-50%, -60%) scale(0.95);
+        transform: translate(-50%, -54%) scale(1.02);
+        filter: blur(4px);
     }
 }
 
-@keyframes milestone-rise-glow {
-    0% {
-        opacity: 0;
-        transform: translate(-50%, -40%) scale(0.9);
+/* ---------- 移动端排版收敛 ---------- */
+@media (max-width: 899px), (pointer: coarse) {
+    .combo-display {
+        top: 15%;
+        gap: 7px;
+        padding: 6px 12px;
+        font-size: 9px;
+        letter-spacing: 0.2em;
     }
-    15% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1.08);
-        filter: brightness(1.3);
-    }
-    20% {
-        transform: translate(-50%, -50%) scale(1);
-        filter: brightness(1.2);
-    }
-    85% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1);
-        filter: brightness(1.2);
-    }
-    100% {
-        opacity: 0;
-        transform: translate(-50%, -60%) scale(0.95);
-        filter: brightness(0.8);
-    }
-}
 
-@keyframes milestone-rise-rainbow {
-    0% {
-        opacity: 0;
-        transform: translate(-50%, -40%) scale(0.9);
-        filter: hue-rotate(0deg) brightness(1.2);
+    .combo-count {
+        font-size: calc(2rem * var(--combo-scale, 1));
     }
-    15% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1.1);
-        filter: hue-rotate(90deg) brightness(1.4);
-    }
-    20% {
-        transform: translate(-50%, -50%) scale(1);
-        filter: hue-rotate(120deg) brightness(1.3);
-    }
-    50% {
-        filter: hue-rotate(240deg) brightness(1.3);
-    }
-    85% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1);
-        filter: hue-rotate(360deg) brightness(1.2);
-    }
-    100% {
-        opacity: 0;
-        transform: translate(-50%, -60%) scale(0.95);
-        filter: hue-rotate(360deg) brightness(0.6);
-    }
-}
 
-@keyframes combo-pop {
-    0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 0; }
-    50% { transform: translate(-50%, -50%) scale(1.2) rotate(5deg); opacity: 1; }
-    70% { transform: translate(-50%, -50%) scale(0.9) rotate(-5deg); }
-    100% { transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
-}
+    .skill-display {
+        font-size: min(calc(var(--fx-size) * 0.62), 7vw);
+        letter-spacing: 0.08em;
+        padding: 7px 14px;
+    }
 
-@keyframes combo-pop-shake {
-    0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 0; }
-    40% { transform: translate(-50%, -50%) scale(1.2) rotate(5deg); opacity: 1; }
-    60% { transform: translate(-52%, -52%) scale(1.1) rotate(-8deg); }
-    80% { transform: translate(-48%, -48%) scale(1.05) rotate(-2deg); }
-    100% { transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
+    .milestone-display {
+        font-size: min(calc(var(--fx-size) * 0.82), 4.8vw);
+        letter-spacing: 0.12em;
+        padding: 8px 16px;
+        gap: 9px;
+    }
+
+    .milestone-display::before,
+    .milestone-display::after {
+        width: 4px;
+        height: 4px;
+        flex-basis: 4px;
+    }
 }

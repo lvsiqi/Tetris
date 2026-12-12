@@ -108,7 +108,7 @@ export class ParticleSystem {
 
     createConfetti() {
         // 简单的庆祝彩带
-        const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff', '#ffffff'];
+        const colors = EFFECT_TUNING.particles.confettiColors;
         const count = prefersReducedMotion()
             ? EFFECT_TUNING.particles.confettiReduced
             : EFFECT_TUNING.particles.confetti

@@ -45,6 +45,15 @@
     --font-num: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas,
         "Liberation Mono", monospace;
 
+    /* 特效色板 */
+    --fx-cyan: #35e2ff;
+    --fx-violet: #8b7cff;
+    --fx-gold: #ffcf5c;
+    --fx-green: #3ce38f;
+    --fx-hot: #ff8a4c;
+    --fx-danger: #ff5470;
+    --fx-white: #f3f5fb;
+
     /* 层级令牌 */
     --z-board-fx: 100;
     --z-hud: 130;

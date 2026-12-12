@@ -1,5 +1,5 @@
 <template>
-  <div class="garbage-queue-wrapper">
+  <div class="garbage-queue-wrapper" :style="{ '--attack-color': outgoingColor }">
     <!-- 40行竞速模式：左侧显示进度条 -->
     <div
       v-if="gameMode === 'SPRINT'"
@@ -288,10 +288,11 @@ export default {
 
 .attack-number {
   color: #fff;
-  font-family: 'Orbitron', sans-serif;
-  font-weight: 900;
-  font-size: 24px;
-  text-shadow: 0 0 10px #4488ff, 0 0 20px #4488ff;
+  font-family: var(--font-num), var(--font-ui);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 12px var(--attack-color, var(--fx-cyan)), 0 0 26px var(--attack-color, var(--fx-cyan));
   margin-right: 10px;
   font-style: italic;
 }
@@ -299,9 +300,9 @@ export default {
 .meteor-trail {
   width: 60px;
   height: 4px;
-  background: linear-gradient(to right, transparent, #4488ff, #fff);
+  background: linear-gradient(to right, transparent, var(--attack-color, var(--fx-cyan)), #fff);
   border-radius: 2px;
-  box-shadow: 0 0 15px #4488ff;
+  box-shadow: 0 0 15px var(--attack-color, var(--fx-cyan));
   position: relative;
 }
 
@@ -315,7 +316,7 @@ export default {
   height: 8px;
   background: #fff;
   border-radius: 50%;
-  box-shadow: 0 0 10px #fff, 0 0 20px #4488ff;
+  box-shadow: 0 0 10px #fff, 0 0 20px var(--attack-color, var(--fx-cyan));
 }
 
 @keyframes meteor-fly {

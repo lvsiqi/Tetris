@@ -477,14 +477,15 @@ const handleAIClick = () => {
 }
 
 const getComboColor = (c) => {
+  // 青 -> 蓝紫 -> 金 -> 橙红，随连击升温
   const colors = [
-    '#ff5722', // 2: Orange Red
-    '#ff9800', // 3: Orange
-    '#ffeb3b', // 4: Yellow
-    '#00e676', // 5: Green
-    '#00bcd4', // 6: Cyan
-    '#d500f9', // 7: Purple
-    '#ff1744' // 8+: Red
+    '#35e2ff',
+    '#4cc9ff',
+    '#7c5cff',
+    '#a78bfa',
+    '#ffcf5c',
+    '#ffab5c',
+    '#ff5470'
   ]
   return colors[Math.min(c - 2, colors.length - 1)]
 }

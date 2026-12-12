@@ -788,7 +788,7 @@
 
     /* ========== Combo 显示 ========== */
     .combo-display {
-        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-family: var(--font-num), var(--font-ui);
         font-weight: 700;
     }
 

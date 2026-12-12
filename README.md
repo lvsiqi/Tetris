@@ -192,6 +192,12 @@ vue-tetris-h5/
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 
+**视觉语言**：棋盘特效统一为“能量/数据”体系——等宽数字、宽字距、细线框、冷色辉光；Combo 走青→紫→金→橙红升温，Skill/Milestone 不再使用 Comic Sans / Impact 和彩虹色。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
+
+| 桌面端 · Combo / T-Spin | 移动端 · 里程碑 |
+| --- | --- |
+| ![特效文字桌面端](docs/design-v2/fx-text-desktop.webp) | ![里程碑移动端](docs/design-v2/fx-milestone.webp) |
+
 ### 性能优化
 - **AI Web Worker 架构**：将 AI 的 BFS 路径搜索逻辑迁移至后台线程（Web Worker），彻底解决计算密集型操作导致的主线程掉帧问题。
 - **UI 更新解耦**：在 AI 高频操作模式下，对 Vue 响应式更新进行节流处理（约 16fps），避免“UI 更新风暴”导致的渲染性能瓶颈。
@@ -693,6 +699,12 @@ build: {
 - **季节背景**：按 DPR 渲染，30s → 15s 与文档对齐，并补上 reduced-motion / visibility 处理。
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
+
+**视觉语言**：棋盘特效统一为“能量/数据”体系——等宽数字、宽字距、细线框、冷色辉光；Combo 走青→紫→金→橙红升温，Skill/Milestone 不再使用 Comic Sans / Impact 和彩虹色。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
+
+| 桌面端 · Combo / T-Spin | 移动端 · 里程碑 |
+| --- | --- |
+| ![特效文字桌面端](docs/design-v2/fx-text-desktop.webp) | ![里程碑移动端](docs/design-v2/fx-milestone.webp) |
 
 ### 性能优化
 - ✅ **AI Web Worker**：路径搜索移至后台线程，主线程零掉帧

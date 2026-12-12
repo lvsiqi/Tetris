@@ -883,8 +883,13 @@ export class TetrisEngine {
         result.timer = this.timer
 
         if (result.roundScore > 0 || result.event) {
-             if (result.event) {
+             const eventText = String(result.event || '')
+             // 彩带只给真正的大事件，避免每次 T-Spin / B2B 都撒
+             if (rowCount >= 4 || eventText.includes('perfect')) {
                 this.particleSystem.createConfetti()
+             }
+
+             if (result.event) {
                 if (this.sound) this.sound.milestone()
                 if (this.haptics) this.haptics.heavy()
 
