@@ -290,13 +290,9 @@
           type="button"
           :aria-label="isPaused ? '继续游戏' : '暂停游戏'"
           @click="handleStartBtn"
-        >
-          <span class="pod-glyph">{{ isPaused ? '▶' : 'Ⅱ' }}</span>
-          <span class="pod-label">{{ isPaused ? '继续' : '暂停' }}</span>
-        </button>
+        >{{ isPaused ? '继续' : '暂停' }}</button>
         <button class="ui-icon" type="button" aria-label="打开菜单与设置" @click="openMenu">
-          <span class="pod-glyph">⚙</span>
-          <span class="pod-label">设置</span>
+          设置
         </button>
       </div>
 
