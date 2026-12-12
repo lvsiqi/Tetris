@@ -345,27 +345,52 @@ export class SoundManager {
     }
 
     drop() {
-        // 锁定：噪声瞬态 + 低频 body + 高频 click
+        // 默认锁定：低调的木质 thock，重点在 body，噪声只留一点点
         if (!this.ready('drop', 18)) return
         const v = SOUND_VOLUMES.DROP
-        const pitch = this.jitter(0.02)
+        const pitch = this.jitter(0.012)
 
-        this.thump(175 * pitch, 52, 0.11, v * 0.52, 0, 0.1)
+        this.thump(150 * pitch, 78, 0.075, v * 0.4, 0, 0.05)
         this.noise({
-            duration: 0.065,
-            gain: v * 0.22,
+            duration: 0.032,
+            gain: v * 0.085,
             filterType: 'lowpass',
-            freq: 1800,
-            freqEnd: 380,
-            q: 0.8,
-            reverb: 0.12
+            freq: 720,
+            freqEnd: 220,
+            q: 0.6,
+            reverb: 0.05
         })
         this.noise({
-            duration: 0.012,
-            gain: v * 0.12,
+            duration: 0.006,
+            gain: v * 0.028,
             filterType: 'bandpass',
-            freq: 3400,
-            q: 1.3
+            freq: 1800,
+            q: 1.8
+        })
+    }
+
+    dropTight() {
+        // 备选锁定：更短更亮，仍然收掉高频毛刺
+        if (!this.ready('dropTight', 18)) return
+        const v = SOUND_VOLUMES.DROP
+        const pitch = this.jitter(0.015)
+
+        this.thump(220 * pitch, 110, 0.045, v * 0.34, 0, 0.04)
+        this.noise({
+            duration: 0.02,
+            gain: v * 0.1,
+            filterType: 'bandpass',
+            freq: 1400,
+            freqEnd: 900,
+            q: 1.5,
+            reverb: 0.05
+        })
+        this.noise({
+            duration: 0.005,
+            gain: v * 0.04,
+            filterType: 'bandpass',
+            freq: 2600,
+            q: 2
         })
     }
 

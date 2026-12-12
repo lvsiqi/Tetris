@@ -59,7 +59,8 @@
   <section class="group">
     <h2>Lock</h2>
     <div class="grid">
-      <button class="sound" data-sound="drop"><b>锁定</b><span>LOCK / THOCK</span></button>
+      <button class="sound" data-sound="drop"><b>锁定 · 柔和</b><span>LOCK / SOFT</span></button>
+      <button class="sound" data-sound="dropTight"><b>锁定 · 紧实</b><span>LOCK / TIGHT</span></button>
       <button class="sound" data-sound="hardDrop"><b>硬降</b><span>HARD DROP</span></button>
     </div>
   </section>
@@ -121,6 +122,7 @@
         case 'land': sound.land(); break
         case 'hold': sound.hold(); break
         case 'drop': sound.drop(); break
+        case 'dropTight': sound.dropTight(); break
         case 'hardDrop': sound.hardDrop(10); break
         case 'clear1': sound.clear(1); break
         case 'clear2': sound.clear(2); break

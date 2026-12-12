@@ -86,3 +86,9 @@
 - 新增 master -> compressor -> destination 混音链、短混响 send、音效防抖。
 - 新增硬降 whoosh 与独立的暂存音效。
 - 新增开发用 `sound-lab.html` 试听页，可逐个试听、调音量、静音。
+
+
+### Lock sound refinement — 2026-12-13
+
+- 锁定音重做为更柔和、更短的木质 thock：降低高频噪声与低频拖尾。
+- 新增 `dropTight()` 紧实变体，`sound-lab` 可 A/B 对比；游戏默认使用柔和版。
