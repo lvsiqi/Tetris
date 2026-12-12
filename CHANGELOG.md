@@ -161,3 +161,10 @@
 - 建立“一主一辅”公告层级：Milestone 为 hero；同时出现时 Skill 降为 19% 车道的小号辅助文本（保留动画与颜色，不直接隐藏）。
 - Combo 固定在 12% 顶部车道，1.2s 自动收束；Skill hero 在 26%，Milestone 在 38%。
 - 辅助文本使用独立 `fx-support-in`，尺寸更小、辉光更低，但仍有完整的进入/收束。
+
+
+### Big-clear priority — 2026-12-13
+
+- 公告优先级改为按等级比较：Tetris/T-Spin/PC（level 3+）不会被同级或更低等级里程碑挤到辅助位。
+- 同级时 Skill 为主、Milestone 为辅助；更高级里程碑仍可占主位。
+- FX Lab 的 Hero + Support 预览改为 TETRIS 主位 + 里程碑辅助。

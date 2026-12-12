@@ -377,12 +377,14 @@
 
 
 /* ---------- 主公告存在时，Skill 退居辅助位 ---------- */
-.skill-display.is-support {
+.skill-display.is-support,
+.milestone-display.is-support {
     top: var(--fx-lane-support, 19%);
-    font-size: min(calc(var(--fx-size) * 0.46), 3.6vw);
+    font-size: min(calc(var(--fx-size) * 0.48), 3.8vw);
     font-weight: 600;
     letter-spacing: 0.08em;
     padding: 4px 10px;
+    gap: 8px;
     text-shadow: 0 0 6px currentColor;
     animation-name: fx-support-in;
 }
@@ -390,6 +392,14 @@
 .skill-display.is-support::before,
 .skill-display.is-support::after {
     opacity: 0.2;
+}
+
+.milestone-display.is-support::before,
+.milestone-display.is-support::after {
+    width: 4px;
+    height: 4px;
+    flex-basis: 4px;
+    opacity: 0.45;
 }
 
 @keyframes fx-support-in {

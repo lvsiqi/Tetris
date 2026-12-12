@@ -221,7 +221,7 @@
           <div
             v-if="showSkill && !isPaused"
             class="skill-display"
-            :class="[`level-${skillLevel}`, { 'is-support': showMilestone }]"
+            :class="[`level-${skillLevel}`, { 'is-support': showMilestone && skillLevel < milestoneLevel }]"
             :key="skillText"
           >
             {{ skillText }}
@@ -231,7 +231,7 @@
           <div
             v-if="showMilestone && !isPaused"
             class="milestone-display"
-            :class="`level-${milestoneLevel}`"
+            :class="[`level-${milestoneLevel}`, { 'is-support': showSkill && skillLevel >= milestoneLevel }]"
             :key="milestoneText"
           >
             {{ milestoneText }}

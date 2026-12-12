@@ -295,9 +295,10 @@
       textEffect('T-SPIN DOUBLE', cls, durations[level] || 2700)
     }
 
-    function showMilestone(level = 3) {
+    function showMilestone(level = 3, support = false) {
       const durations = { 1: 2000, 2: 2200, 3: 2400, 4: 2600, 5: 2800 }
-      textEffect('1000 分达成', `milestone-display level-${level}`, durations[level] || 2700)
+      const cls = `milestone-display level-${level}${support ? ' is-support' : ''}`
+      textEffect('1000 分达成', cls, durations[level] || 2700)
     }
 
     function showSystem() {
@@ -376,8 +377,8 @@
         case 'milestone5': showMilestone(5); break
         case 'hierarchy':
           showCombo(6)
-          showSkill(3, true)
-          showMilestone(3)
+          showSkill(3)
+          showMilestone(3, true)
           break
         case 'system':
           showSystem()
