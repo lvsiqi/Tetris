@@ -19,7 +19,7 @@
           :theme="currentThemeName"
           :bag-end-index="bagEndIndex"
           :get-draw-strategy="getDrawStrategy"
-          :show-on-mobile="false"
+          :show-on-mobile="isHardcoreMode"
         />
         <!-- 移动端单块预览 -->
         <div class="mini-next" aria-label="下一个方块">
@@ -28,9 +28,35 @@
         </div>
       </aside>
 
+      <!-- 移动端主题滚轮 -->
+      <aside class="area-theme">
+        <ThemeSwitcher
+          :current-theme-name="currentThemeName"
+          :score="score"
+          @change="cycleTheme"
+          @swipe="cycleTheme"
+        />
+      </aside>
+
       <!-- 数据 -->
       <aside class="area-stats">
         <section class="stats-panel panel" aria-label="游戏数据">
+          <!-- 移动端分数 HUD -->
+          <div class="mobile-hud-stats">
+            <div class="ms-row is-score">
+              <span>{{ gameMode === 'SPRINT' ? '时间' : '分数' }}</span>
+              <b>{{ gameMode === 'SPRINT' ? formatTime(gameTimer) : score.toLocaleString() }}</b>
+            </div>
+            <div class="ms-row">
+              <span>等级</span>
+              <b>{{ level }}</b>
+            </div>
+            <div class="ms-row">
+              <span>消行</span>
+              <b>{{ gameMode === 'SPRINT' ? `${lines}/40` : lines }}</b>
+            </div>
+          </div>
+
           <div class="stats-top">
             <span class="panel-label stats-label">{{ gameMode === 'SPRINT' ? 'Time' : 'Score' }}</span>
             <span class="stats-score" :class="{ 'is-time': gameMode === 'SPRINT' }">
@@ -332,6 +358,7 @@ import GameOverModal from './components/GameOverModal.vue'
 import MobileControls from './components/MobileControls.vue'
 import SeasonBackground from './components/SeasonBackground.vue'
 import NextQueue from './components/NextQueue.vue'
+import ThemeSwitcher from './components/ThemeSwitcher.vue'
 import MultiplayerLobby from './components/MultiplayerLobby.vue'
 import GarbageQueue from './components/GarbageQueue.vue'
 import OpponentBoard from './components/OpponentBoard.vue'

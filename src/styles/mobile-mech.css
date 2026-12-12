@@ -1,0 +1,381 @@
+/* =========================================================
+   Mobile Mech Skin
+   手机端保留的原始特色：深空机甲底、分数 HUD、主题滚轮、
+   硬核队列、切角金属按钮
+   ========================================================= */
+
+.area-theme,
+.mobile-hud-stats {
+    display: none;
+}
+
+@media (max-width: 899px) and (orientation: portrait),
+    (pointer: coarse) and (orientation: portrait) {
+    :root {
+        --mech-teal: #4ecca3;
+        --mech-line: #2c3b36;
+        --mech-text: #dff7ef;
+        --mech-muted: #7d9a91;
+    }
+
+    /* ---------- 深空机甲背景 ---------- */
+    .app-shell {
+        background:
+            radial-gradient(ellipse at 12% 18%, rgba(16, 185, 129, 0.16) 0%, transparent 58%),
+            radial-gradient(ellipse at 88% 82%, rgba(99, 102, 241, 0.14) 0%, transparent 58%),
+            linear-gradient(to bottom, #020205 0%, #000 100%);
+    }
+
+    .app-shell::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background-image:
+            linear-gradient(90deg, rgba(78, 204, 163, 0.028) 1px, transparent 1px),
+            linear-gradient(rgba(78, 204, 163, 0.028) 1px, transparent 1px),
+            radial-gradient(ellipse at 50% 0%, rgba(78, 204, 163, 0.06), transparent 60%);
+        background-size: 22px 22px, 22px 22px, 100% 100%;
+    }
+
+    .app-shell::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background: repeating-linear-gradient(
+            0deg,
+            rgba(255, 255, 255, 0.016) 0 1px,
+            transparent 1px 3px
+        );
+        opacity: 0.55;
+    }
+
+    .stage {
+        position: relative;
+        z-index: 1;
+
+        --hud-h: 62px;
+        --controls-h: clamp(150px, 19.5vh, 178px);
+        --hud-cell: clamp(36px, 10.4vw, 46px);
+        --hud-theme: clamp(42px, 12vw, 52px);
+
+        grid-template-columns: var(--hud-cell) minmax(0, 1fr) var(--hud-cell) var(--hud-theme) auto;
+        grid-template-rows: var(--hud-h) minmax(0, 1fr) var(--controls-h);
+        grid-template-areas:
+            "hold stats next theme actions"
+            "board board board board board"
+            "controls controls controls controls controls";
+    }
+
+    /* HUD 底条：一整条机甲面板，格子之间露出底条 */
+    .stage::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--hud-h);
+        z-index: 0;
+        pointer-events: none;
+        border: 1px solid var(--mech-line);
+        border-top: 2px solid var(--mech-teal);
+        border-radius: 8px;
+        background:
+            linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+            linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+            linear-gradient(180deg, #191d1c 0%, #0c0e0d 100%);
+        background-size: 10px 10px, 10px 10px, 100% 100%;
+        box-shadow:
+            0 4px 16px rgba(0, 0, 0, 0.55),
+            inset 0 0 22px rgba(78, 204, 163, 0.04);
+    }
+
+    .area-hold,
+    .area-next,
+    .area-stats,
+    .area-theme,
+    .area-actions {
+        position: relative;
+        z-index: 1;
+        padding: 4px 0;
+        min-width: 0;
+    }
+
+    .area-theme {
+        grid-area: theme;
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+    }
+
+    /* ---------- 机甲小方块：暂存 / 下一个 / 主题 ---------- */
+    .area-hold .hold-panel,
+    .mini-next,
+    .area-theme .theme-switch-btn.mobile-only {
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        padding: 4px 0 3px !important;
+        border: 1px solid var(--mech-line) !important;
+        border-top-color: rgba(78, 204, 163, 0.5) !important;
+        border-radius: 5px !important;
+        background: linear-gradient(160deg, #1c2220 0%, #0b0d0c 100%) !important;
+        box-shadow:
+            inset 0 0 10px rgba(0, 0, 0, 0.8),
+            0 0 6px rgba(78, 204, 163, 0.06) !important;
+        clip-path: polygon(
+            5px 0,
+            100% 0,
+            100% calc(100% - 5px),
+            calc(100% - 5px) 100%,
+            0 100%,
+            0 5px
+        );
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+
+    .area-hold .hold-panel {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+    }
+
+    .area-hold .hold-panel .panel-label,
+    .mini-next .panel-label {
+        display: block;
+        font-family: var(--font-num);
+        font-size: 6.5px;
+        letter-spacing: 0.16em;
+        color: var(--mech-teal);
+        text-shadow: 0 0 4px rgba(78, 204, 163, 0.5);
+    }
+
+    .area-hold .hold-panel canvas {
+        width: min(100%, 34px);
+    }
+
+    .mini-next {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+    }
+
+    .mini-next canvas {
+        width: min(78%, 32px);
+    }
+
+    /* ---------- 分数 HUD ---------- */
+    .area-stats .stats-panel {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 7px !important;
+        border: none !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+
+    .mobile-hud-stats {
+        display: flex;
+        width: 100%;
+        max-width: 100px;
+        margin: 0 auto;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1px;
+    }
+
+    .ms-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+        font-family: var(--font-num);
+        font-size: 7.5px;
+        line-height: 1.4;
+        letter-spacing: 0.06em;
+        color: var(--mech-muted);
+        white-space: nowrap;
+    }
+
+    .ms-row b {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--mech-text);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .ms-row.is-score b {
+        font-size: clamp(11px, 3.4vw, 14px);
+        color: var(--mech-teal);
+        text-shadow: 0 0 7px rgba(78, 204, 163, 0.4);
+    }
+
+    .stats-top,
+    .stats-sub,
+    .stats-rows {
+        display: none !important;
+    }
+
+    /* ---------- 主题滚轮 ---------- */
+    .area-theme .theme-switch-btn.mobile-only {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .area-theme .theme-switch-btn.mobile-only::before {
+        border-radius: 4px;
+    }
+
+    .area-theme .theme-roller {
+        padding: 2px 0;
+    }
+
+    .area-theme .theme-item {
+        height: 10px;
+        line-height: 10px;
+        font-size: 6.5px;
+        color: #8fb6a9;
+    }
+
+    .area-theme .theme-item.current {
+        font-size: 7.5px;
+        color: var(--mech-teal);
+        text-shadow: 0 0 6px rgba(78, 204, 163, 0.7);
+    }
+
+    .area-theme .theme-item.prev,
+    .area-theme .theme-item.next {
+        font-size: 5.5px;
+        opacity: 0.75;
+    }
+
+    /* ---------- 暂停 / 菜单按钮 ---------- */
+    .area-actions {
+        padding-right: 1px;
+    }
+
+    .area-actions .actions-panel {
+        gap: 5px;
+    }
+
+    .area-actions .ui-icon {
+        width: 36px;
+        height: 36px;
+        border: 1px solid #31413b;
+        border-top-color: rgba(78, 204, 163, 0.55);
+        border-radius: 4px;
+        background: linear-gradient(160deg, #272d2b 0%, #121514 100%);
+        color: var(--mech-teal);
+        font-family: var(--font-num);
+        font-size: 12px;
+        text-shadow: 0 0 5px rgba(78, 204, 163, 0.45);
+        clip-path: polygon(
+            5px 0,
+            100% 0,
+            100% calc(100% - 5px),
+            calc(100% - 5px) 100%,
+            0 100%,
+            0 5px
+        );
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.08),
+            0 3px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .area-actions .ui-icon:active {
+        background: linear-gradient(160deg, #14201c, #0a0f0d);
+        transform: translateY(1px);
+    }
+
+    /* ---------- 棋盘：青色描边 + 四角括号 ---------- */
+    .board {
+        border-color: rgba(78, 204, 163, 0.32) !important;
+        box-shadow:
+            0 0 26px rgba(78, 204, 163, 0.12),
+            0 0 0 1px rgba(78, 204, 163, 0.08) inset,
+            0 18px 50px rgba(0, 0, 0, 0.62) !important;
+    }
+
+    .board::before {
+        background-image:
+            linear-gradient(to right, rgba(78, 204, 163, 0.045) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(78, 204, 163, 0.045) 1px, transparent 1px);
+    }
+
+    .area-board::before,
+    .area-board::after {
+        content: '';
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        z-index: 3;
+        pointer-events: none;
+        opacity: 0.75;
+    }
+
+    .area-board::before {
+        top: -3px;
+        left: -3px;
+        border-top: 2px solid var(--mech-teal);
+        border-left: 2px solid var(--mech-teal);
+    }
+
+    .area-board::after {
+        right: -3px;
+        bottom: -3px;
+        border-right: 2px solid var(--mech-teal);
+        border-bottom: 2px solid var(--mech-teal);
+    }
+
+    /* ---------- 触控区：压低一点给棋盘让位 ---------- */
+    .area-controls .mobile-controls .d-pad {
+        transform: scale(0.84);
+    }
+}
+
+/* 窄屏：进一步压缩 HUD，保证分数可读 */
+@media (max-width: 360px) {
+    .stage {
+        --hud-h: 58px;
+        --hud-cell: 34px;
+        --hud-theme: 40px;
+    }
+
+    .area-actions .ui-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 11px;
+    }
+
+    .ms-row {
+        font-size: 7px;
+    }
+
+    .ms-row b {
+        font-size: 9px;
+    }
+
+    .ms-row.is-score b {
+        font-size: 11px;
+    }
+}

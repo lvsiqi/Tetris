@@ -318,115 +318,101 @@ onUnmounted(() => {
 }
 
 /* ========== 移动端样式 (硬核模式下显示) ========== */
-@media (max-width: 768px) {
-  /* 默认隐藏 */
+@media (max-width: 899px), (pointer: coarse) {
   .next-queue-panel {
     display: none !important;
   }
-  
-  /* 移动端队列 - 只有 mobile-visible 才显示 */
+
+  /* 硬核模式：贴棋盘左侧的纵向队列，机甲风 */
   .next-queue-panel.mobile-visible {
     display: flex !important;
     flex-direction: column;
     position: fixed;
-    left: 6%;
-    top: 33%;
-    transform: translateY(-50%);
-    z-index: 50; /* 降低层级，避免遮挡 game-board 内的特效文字 */
-    
-    /* 星空科幻机甲风格 */
-    background: linear-gradient(135deg, 
-      rgba(10, 10, 20, 0.95) 0%, 
-      rgba(20, 25, 40, 0.9) 50%,
-      rgba(10, 15, 25, 0.95) 100%
-    );
-    border: 1px solid rgba(78, 204, 163, 0.4);
+    left: max(4px, calc(50% - var(--board-w, 60vw) / 2 - 58px));
+    top: calc(var(--shell-pad-y, 8px) + var(--hud-h, 62px) + var(--gap, 8px));
+    width: 54px;
+    height: var(--board-h, 60dvh);
+    z-index: 30;
+    padding: 6px 3px;
+    background: linear-gradient(160deg, rgba(20, 26, 24, 0.96) 0%, rgba(8, 10, 9, 0.98) 100%);
+    border: 1px solid rgba(78, 204, 163, 0.38);
     border-left: 2px solid #4ecca3;
-    border-radius: 0 8px 8px 0;
-    padding: 6px 4px;
-    
-    /* 机甲切角效果 */
+    border-radius: 6px;
     clip-path: polygon(
-      0 0,
+      5px 0,
       100% 0,
-      100% calc(100% - 8px),
-      calc(100% - 8px) 100%,
-      0 100%
+      100% calc(100% - 5px),
+      calc(100% - 5px) 100%,
+      0 100%,
+      0 5px
     );
-    
-    /* 发光效果 */
-    box-shadow: 
-      0 0 10px rgba(78, 204, 163, 0.3),
-      inset 0 0 20px rgba(0, 0, 0, 0.5),
-      0 0 1px rgba(78, 204, 163, 0.8);
-      
-    /* 入场动画 */
-    animation: slideInLeft 0.3s ease-out;
+    box-shadow:
+      0 0 14px rgba(78, 204, 163, 0.16),
+      inset 0 0 18px rgba(0, 0, 0, 0.7);
+    animation: slideInLeft 0.25s ease-out;
   }
-  
+
   @keyframes slideInLeft {
     from {
       opacity: 0;
-      transform: translateY(-50%) translateX(-20px);
+      transform: translateX(-12px);
     }
     to {
       opacity: 1;
-      transform: translateY(-50%) translateX(0);
+      transform: none;
     }
   }
-  
+
   .next-queue-panel.mobile-visible h3 {
     display: block;
-    font-size: 0.5rem;
-    margin: 0 0 4px 0;
-    text-align: center;
+    flex: 0 0 auto;
+    margin: 0 0 4px;
+    font-family: var(--font-num);
+    font-size: 7px;
     color: #4ecca3;
     font-weight: bold;
+    text-align: center;
     text-transform: uppercase;
-    letter-spacing: 1px;
+    letter-spacing: 0.14em;
     text-shadow: 0 0 4px rgba(78, 204, 163, 0.6);
   }
-  
+
   .next-queue-panel.mobile-visible .queue-list {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    justify-content: space-evenly;
     align-items: center;
+    gap: 0;
+    min-height: 0;
   }
-  
+
   .next-queue-panel.mobile-visible .queue-item-canvas {
-    width: 36px;
-    height: 36px;
+    width: 42px;
+    height: 42px;
     border-radius: 3px;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(78, 204, 163, 0.2);
-    
-    /* 全息投影效果 */
-    filter: drop-shadow(0 0 2px rgba(78, 204, 163, 0.3));
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid rgba(78, 204, 163, 0.18);
+    filter: drop-shadow(0 0 2px rgba(78, 204, 163, 0.25));
+    flex: 0 0 auto;
   }
-  
-  /* 移动端 Bag 分隔线：紧凑风格，默认隐藏 */
+
   .next-queue-panel.mobile-visible .bag-separator {
     width: 28px;
     height: 2px;
-    background: linear-gradient(90deg,
-      transparent 0%,
-      #4ecca3 30%,
-      #4ecca3 70%,
-      transparent 100%
-    );
-    margin: 3px auto;
+    background: linear-gradient(90deg, transparent 0%, #4ecca3 30%, #4ecca3 70%, transparent 100%);
+    margin: 0 auto;
     border-radius: 1px;
     box-shadow: 0 0 4px rgba(78, 204, 163, 0.5);
     opacity: 0;
     transition: opacity 0.2s ease;
+    flex: 0 0 auto;
   }
-  
+
   .next-queue-panel.mobile-visible .bag-separator.visible {
     opacity: 1;
   }
-  
-  /* 装饰：左侧发光条 */
+
   .next-queue-panel.mobile-visible::before {
     content: '';
     position: absolute;
@@ -434,17 +420,10 @@ onUnmounted(() => {
     left: 0;
     width: 2px;
     height: 100%;
-    background: linear-gradient(
-      to bottom,
-      transparent 0%,
-      #4ecca3 20%,
-      #4ecca3 80%,
-      transparent 100%
-    );
+    background: linear-gradient(to bottom, transparent 0%, #4ecca3 20%, #4ecca3 80%, transparent 100%);
     box-shadow: 0 0 6px #4ecca3;
   }
-  
-  /* 装饰：底部角标 */
+
   .next-queue-panel.mobile-visible::after {
     content: '';
     position: absolute;
@@ -454,6 +433,14 @@ onUnmounted(() => {
     height: 8px;
     border-right: 2px solid rgba(78, 204, 163, 0.6);
     border-bottom: 2px solid rgba(78, 204, 163, 0.6);
+  }
+}
+
+/* 横屏时队列占满左侧高度 */
+@media (orientation: landscape) and (max-height: 540px) {
+  .next-queue-panel.mobile-visible {
+    top: 6px;
+    height: calc(100dvh - 12px);
   }
 }
 </style>
