@@ -76,3 +76,13 @@
 - `ScoringSystem` 新增 pieces / maxCombo / tSpins / clearDistribution / perfectClears 统计。
 - 结算弹窗支持滚动，移动端长内容不再溢出。
 - HUD 计分区域调整：青色标签 + 状态点、白色数值辉光、薄荷色次级数据、分隔线光效。
+
+
+### Audio system — 2026-12-13
+
+- 重写 `SoundManager`：Web Audio 分层合成，移除裸方波/锯齿波点击。
+- 新增噪声瞬态 + 低频 body + 高频 click 的锁定音，随机音高/声像防重复。
+- 消行/里程碑/结束改为带短混响的琶音与低频尾音。
+- 新增 master -> compressor -> destination 混音链、短混响 send、音效防抖。
+- 新增硬降 whoosh 与独立的暂存音效。
+- 新增开发用 `sound-lab.html` 试听页，可逐个试听、调音量、静音。

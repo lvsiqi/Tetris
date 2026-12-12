@@ -923,7 +923,7 @@ export class TetrisEngine {
     hold() {
         if (!this.canHold || this.state !== GAME_STATES.PLAYING || !this.currentPiece) return
 
-        this.sound.move()
+        this.sound.hold?.()
 
         // 清空 AI 状态（对两个分支都适用）
         this.aiTimer = 0
@@ -986,6 +986,7 @@ export class TetrisEngine {
 
             // 应用硬降冲量（下沉效果）- 增加最小冲量保证打击感
             this.renderer.applyImpulse(Math.max(10, Math.min(result.distance * 0.55, 12)))
+            this.sound.hardDrop?.(result.distance)
 
             this.lastMoveWasRotate = false
             this.lastMoveWasRotate180 = false

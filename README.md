@@ -74,6 +74,7 @@ vue-tetris-h5/
 │   ├── App.vue         # 主应用组件
 │   └── main.js         # 入口文件
 ├── index.html          # HTML 入口
+├── sound-lab.html      # 音效试听页（开发用，不进入生产构建）
 ├── package.json        # 项目配置
 └── vite.config.js      # Vite 构建配置
 ```
@@ -155,8 +156,18 @@ vue-tetris-h5/
 | **GravitySystem** | 现代重力物理系统（TETR.IO 风格连续重力、亚格坐标、软降加速） |
 | **GarbageSystem** | 垃圾行攻击系统（双槽位、坦克机制、B2B 充能） - 计算攻击时使用 ScoringSystem 的 Combo |
 | **BombSystem** | 炸弹爆炸逻辑与特效协调 |
-| **SoundManager** | 音效管理 |
+| **SoundManager** | Web Audio 合成音效：噪声瞬态 + 低频 body + 琶音 + 压缩/混响 |
 | **HapticManager** | 触觉反馈管理 |
+
+### 音效系统
+
+- **全合成**：不依赖外部 wav/mp3，避免版权与加载问题。
+- **分层设计**：移动/旋转是高频瞬态 click；锁定是「噪声 + 低频 thock + 高频 click」三层；消行是带混响的琶音。
+- **防机关枪**：每次触发的音高、声像、音量带轻微随机差异，并对同类音效做最小间隔防抖。
+- **混音链**：`voice -> bus -> master -> compressor -> destination`，另有短混响 send，防止叠音削波。
+- **试听页**：开发模式打开 `http://localhost:5173/sound-lab.html`，可逐个试听并调节音量/静音。
+
+> TETR.IO / Techmino 的具体音色属于各自的采样资产，本项目不复制其文件；这里用合成方式实现同类的现代方块手感。
 
 ### 性能优化
 - **AI Web Worker 架构**：将 AI 的 BFS 路径搜索逻辑迁移至后台线程（Web Worker），彻底解决计算密集型操作导致的主线程掉帧问题。
