@@ -12,6 +12,8 @@ import { getPresetById } from '../game/config/garbageConfig'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInstance = null) {
   let engine = null
+  let pendingSoundVolume = 0.8
+  let pendingSoundMuted = false
   let sprintCountdownTimer = null
   const clearSprintCountdown = () => {
     if (sprintCountdownTimer) {
@@ -295,6 +297,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       // 向后兼容：如果没有自定义配置，使用模式配置
       garbageMode: garbageOptions ? undefined : (multiplayerInstance ? 'multiplayer' : 'solo')
     })
+
+    // 引擎创建后应用持久化的音量 / 静音设置
+    engine.sound?.setVolume(pendingSoundVolume)
+    engine.sound?.setEnabled(!pendingSoundMuted)
 
     // 绑定多人游戏
     if (multiplayerInstance) {
@@ -622,6 +628,16 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     }
   }
 
+  function setSoundVolume(value) {
+    pendingSoundVolume = Math.min(1, Math.max(0, Number(value) || 0))
+    engine?.sound?.setVolume(pendingSoundVolume)
+  }
+
+  function setSoundMuted(muted) {
+    pendingSoundMuted = !!muted
+    engine?.sound?.setEnabled(!pendingSoundMuted)
+  }
+
   function toggleAI() {
     if (engine) {
       // 多人对战禁用 AI (仅在配置开启时)
@@ -764,6 +780,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     cycleTheme,
     getDrawStrategy,
     toggleAI,
+    setSoundVolume,
+    setSoundMuted,
     showSkillText: gameState.showSkillText,
     getComboColor: (c) => {
         const colors = ['#fff', '#fff', '#4ec9b0', '#ce9178', '#dcdcaa', '#569cd6', '#c586c0']

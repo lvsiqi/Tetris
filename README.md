@@ -161,12 +161,15 @@ vue-tetris-h5/
 
 ### 音效系统
 
-- **全合成**：不依赖外部 wav/mp3，避免版权与加载问题。
+- **默认全合成**：不依赖外部 wav/mp3；也可通过本地采样包替换单个音效。
+- **统一配置**：`src/game/config/audioConfig.js` 集中管理 master / bus / compressor、每个音效的 `trim`、`throttle` 与目标峰值区间。
 - **分层设计**：移动/旋转是高频瞬态 click；锁定是短促的中频木质 tock（无 sub 拖尾）；消行是带混响的琶音。
 - **音量收敛**：触底与默认锁定控制在轻量级，避免抢过消行和音乐。
+- **连击 / T-Spin**：消行和弦随 Combo 整体升调；T-Spin 额外叠一层高音闪光。
 - **防机关枪**：每次触发的音高、声像、音量带轻微随机差异，并对同类音效做最小间隔防抖。
 - **混音链**：`voice -> bus -> master -> compressor -> destination`，另有短混响 send，防止叠音削波。
-- **试听页**：开发模式打开 `http://localhost:5173/sound-lab.html`，可逐个试听并调节音量/静音。
+- **游戏内设置**：菜单底部提供主音量滑块与静音开关，写入 `tetris.preferences.v1`。
+- **试听 / 测量**：开发模式打开 `http://localhost:5173/sound-lab.html`，可逐个试听，并点击「测量电平」对 18 个音效做 OfflineAudioContext 渲染，显示峰值、目标区间与时长。
 - **锁定音 A/B**：`sound-lab` 提供「柔和 / 紧实」两个版本，游戏默认使用柔和版。
 - **本地采样包（可选）**：把有权使用的音频放进 `public/sounds/local/`，在 `manifest.json` 里映射 `move / rotate / land / lock / clear1-4` 等键；加载后优先使用采样，缺失时自动回退合成音。音频文件已被 gitignore，不会提交到仓库。
 

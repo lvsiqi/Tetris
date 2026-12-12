@@ -2,10 +2,14 @@ import { ref } from 'vue'
 
 const STORAGE_KEY = 'tetris.preferences.v1'
 
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+
 const DEFAULTS = {
     mode: 'CLASSIC',
     theme: 'classic',
-    themeBest: 0
+    themeBest: 0,
+    soundVolume: 0.8,
+    soundMuted: false
 }
 
 function readPreferences() {
@@ -16,7 +20,11 @@ function readPreferences() {
         return {
             mode: parsed?.mode === 'SPRINT' ? 'SPRINT' : 'CLASSIC',
             theme: typeof parsed?.theme === 'string' ? parsed.theme : DEFAULTS.theme,
-            themeBest: Number(parsed?.themeBest) || 0
+            themeBest: Number(parsed?.themeBest) || 0,
+            soundVolume: Number.isFinite(Number(parsed?.soundVolume))
+                ? clamp(Number(parsed.soundVolume), 0, 1)
+                : DEFAULTS.soundVolume,
+            soundMuted: !!parsed?.soundMuted
         }
     } catch (e) {
         return { ...DEFAULTS }
@@ -47,6 +55,8 @@ export function usePreferences() {
         prefs,
         setMode: (mode) => patch({ mode: mode === 'SPRINT' ? 'SPRINT' : 'CLASSIC' }),
         setTheme: (theme) => patch({ theme: theme || DEFAULTS.theme }),
-        setThemeBest: (score) => patch({ themeBest: Math.max(0, Number(score) || 0) })
+        setThemeBest: (score) => patch({ themeBest: Math.max(0, Number(score) || 0) }),
+        setSoundVolume: (value) => patch({ soundVolume: clamp(Number(value) || 0, 0, 1) }),
+        setSoundMuted: (muted) => patch({ soundMuted: !!muted })
     }
 }

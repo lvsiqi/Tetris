@@ -294,6 +294,10 @@
     :ai-enabled="isAIEnabled"
     :paused="isPaused"
     :in-room="multiplayer.isInRoom.value"
+    :sound-volume="prefs.soundVolume"
+    :sound-muted="prefs.soundMuted"
+    @sound-volume="handleSoundVolume"
+    @toggle-sound="handleToggleSound"
     @close="closeMenu"
     @resume="resumeFromMenu"
     @restart="restartFromMenu"
@@ -409,7 +413,14 @@ const showMenu = ref(false)
 const RECORDS_KEY = 'tetris.records.v1'
 const records = ref({ classicBest: 0, sprintBest: 0 })
 
-const { prefs, setMode: saveMode, setTheme: saveTheme, setThemeBest: saveThemeBest } = usePreferences()
+const {
+  prefs,
+  setMode: saveMode,
+  setTheme: saveTheme,
+  setThemeBest: saveThemeBest,
+  setSoundVolume: saveSoundVolume,
+  setSoundMuted: saveSoundMuted
+} = usePreferences()
 
 const loadRecords = () => {
   try {
@@ -523,6 +534,7 @@ const {
   lastTankSendAmount, tankSendTrigger,
   gameMode, gameTimer, gameState,
   themeUnlockScore, isThemeLocked, setThemeBaseline, setPreferredTheme,
+  setSoundVolume, setSoundMuted,
   showSkillText
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
 
@@ -532,6 +544,20 @@ if (prefs.value.mode === 'SPRINT' || prefs.value.mode === 'CLASSIC') {
 }
 setThemeBaseline(Math.max(records.value.classicBest, prefs.value.themeBest))
 setPreferredTheme(prefs.value.theme)
+setSoundVolume(prefs.value.soundVolume)
+setSoundMuted(prefs.value.soundMuted)
+
+const handleSoundVolume = (value) => {
+  const volume = Math.min(1, Math.max(0, Number(value) || 0))
+  saveSoundVolume(volume)
+  setSoundVolume(volume)
+}
+
+const handleToggleSound = () => {
+  const muted = !prefs.value.soundMuted
+  saveSoundMuted(muted)
+  setSoundMuted(muted)
+}
 
 watch(gameMode, (mode) => saveMode(mode))
 // 只持久化玩家手动切换的主题（手动切换会自动锁定）；

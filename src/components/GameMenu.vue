@@ -50,6 +50,25 @@
         </button>
       </div>
 
+      <div class="menu-audio">
+        <div class="menu-audio-head">
+          <span>音效</span>
+          <button type="button" class="menu-audio-toggle" @click="$emit('toggle-sound')">
+            {{ soundMuted ? '已静音' : '开启' }}
+          </button>
+        </div>
+        <input
+          class="menu-audio-range"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          :value="Math.round(soundVolume * 100)"
+          @input="$emit('sound-volume', Number($event.target.value) / 100)"
+        />
+        <span class="menu-audio-hint">主音量 {{ Math.round(soundVolume * 100) }}%</span>
+      </div>
+
       <p class="menu-foot">
         快捷键：P / Esc 暂停 · U 托管 · [ ] 切换主题 · C 暂存
       </p>
@@ -78,6 +97,14 @@ defineProps({
   inRoom: {
     type: Boolean,
     default: false
+  },
+  soundVolume: {
+    type: Number,
+    default: 0.8
+  },
+  soundMuted: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -89,6 +116,8 @@ defineEmits([
   'theme',
   'ai',
   'multiplayer',
-  'leaderboard'
+  'leaderboard',
+  'sound-volume',
+  'toggle-sound'
 ])
 </script>

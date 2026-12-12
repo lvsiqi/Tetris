@@ -1,4 +1,5 @@
 import { SOUND_VOLUMES } from '../config/config.js'
+import { AUDIO_MIX } from '../config/audioConfig.js'
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 
@@ -30,7 +31,7 @@ export class SoundManager {
         this.sampleLoadStarted = false
         this.samplesLoaded = false
         this.onSamplesLoaded = null
-        this.sampleVolume = 0.4
+        this.sampleVolume = AUDIO_MIX.sampleVolume
     }
 
     unlock() {
@@ -62,20 +63,20 @@ export class SoundManager {
 
         // 动态压缩：叠音时保持干净，不削波
         const compressor = ctx.createDynamicsCompressor()
-        compressor.threshold.value = -10
-        compressor.knee.value = 12
-        compressor.ratio.value = 4
-        compressor.attack.value = 0.002
-        compressor.release.value = 0.2
+        compressor.threshold.value = AUDIO_MIX.compressor.threshold
+        compressor.knee.value = AUDIO_MIX.compressor.knee
+        compressor.ratio.value = AUDIO_MIX.compressor.ratio
+        compressor.attack.value = AUDIO_MIX.compressor.attack
+        compressor.release.value = AUDIO_MIX.compressor.release
 
         this.master = ctx.createGain()
-        this.master.gain.value = 0.9 * this.volume
+        this.master.gain.value = AUDIO_MIX.master * this.volume
         this.master.connect(compressor)
         compressor.connect(ctx.destination)
 
         // 干声总线
         this.bus = ctx.createGain()
-        this.bus.gain.value = 3.5
+        this.bus.gain.value = AUDIO_MIX.bus
         this.bus.connect(this.master)
 
         // 短混响：给消行/锁定一点空间感
@@ -84,7 +85,7 @@ export class SoundManager {
         const wet = ctx.createGain()
         wet.gain.value = 0.16
         this.reverbIn = ctx.createGain()
-        this.reverbIn.gain.value = 3.5
+        this.reverbIn.gain.value = AUDIO_MIX.bus
         this.reverbIn.connect(convolver)
         convolver.connect(wet)
         wet.connect(this.master)
@@ -99,8 +100,16 @@ export class SoundManager {
     setVolume(value) {
         this.volume = clamp(Number(value) || 0, 0, 1)
         if (this.master) {
-            this.master.gain.value = 0.9 * this.volume
+            this.master.gain.value = AUDIO_MIX.master * this.volume
         }
+    }
+
+    trim(key) {
+        return AUDIO_MIX.events[key]?.trim ?? 1
+    }
+
+    throttle(key) {
+        return AUDIO_MIX.events[key]?.throttle ?? 20
     }
 
     createNoiseBuffer(seconds) {
@@ -243,7 +252,7 @@ export class SoundManager {
         if (!this.enabled) return false
         this.init()
         if (!this.ctx) return false
-        return this.canPlay(key, minInterval)
+        return this.canPlay(key, minInterval === undefined ? this.throttle(key) : minInterval)
     }
 
     jitter(amount = 0.02) {
@@ -392,8 +401,8 @@ export class SoundManager {
     // ============================================================
 
     move(direction = 0) {
-        if (!this.ready('move', 22)) return
-        const v = SOUND_VOLUMES.MOVE
+        if (!this.ready('move')) return
+        const v = SOUND_VOLUMES.MOVE * this.trim('move')
         const pan = clamp(direction * 0.16, -0.3, 0.3) + (Math.random() - 0.5) * 0.06
         const pitch = this.jitter(0.03)
 
@@ -418,8 +427,8 @@ export class SoundManager {
     }
 
     rotate(direction = 0) {
-        if (!this.ready('rotate', 28)) return
-        const v = SOUND_VOLUMES.ROTATE
+        if (!this.ready('rotate')) return
+        const v = SOUND_VOLUMES.ROTATE * this.trim('rotate')
         const pan = clamp(direction * 0.1, -0.2, 0.2)
         const pitch = this.jitter(0.025)
 
@@ -446,8 +455,8 @@ export class SoundManager {
 
     land() {
         // 触底只留一个很轻的木质轻点，不做低频轰鸣
-        if (!this.ready('land', 40)) return
-        const v = SOUND_VOLUMES.LAND
+        if (!this.ready('land')) return
+        const v = SOUND_VOLUMES.LAND * this.trim('land')
         if (this.playSample('land', v * this.sampleVolume)) return
         this.tone({
             type: 'sine',
@@ -469,8 +478,8 @@ export class SoundManager {
 
     drop() {
         // 默认锁定：干净的中频 tock，没有 sub 拖尾，也没有明显混响
-        if (!this.ready('drop', 20)) return
-        const v = SOUND_VOLUMES.DROP
+        if (!this.ready('drop')) return
+        const v = SOUND_VOLUMES.DROP * this.trim('drop')
         const pitch = this.jitter(0.01)
 
         if (this.playSample(['lock', 'drop'], v * this.sampleVolume)) return
@@ -503,8 +512,8 @@ export class SoundManager {
 
     dropTight() {
         // 备选锁定：更短更亮的中频 click，无 sub、无长混响
-        if (!this.ready('dropTight', 20)) return
-        const v = SOUND_VOLUMES.DROP
+        if (!this.ready('dropTight')) return
+        const v = SOUND_VOLUMES.DROP * this.trim('dropTight')
         const pitch = this.jitter(0.012)
 
         if (this.playSample(['lock', 'drop'], v * this.sampleVolume)) return
@@ -529,8 +538,8 @@ export class SoundManager {
 
     hardDrop(distance = 4) {
         // 硬降 whoosh；真正的落点由随后的 drop() 锁定音完成
-        if (!this.ready('hardDrop', 40)) return
-        const v = SOUND_VOLUMES.DROP
+        if (!this.ready('hardDrop')) return
+        const v = SOUND_VOLUMES.DROP * this.trim('hardDrop')
         const strength = clamp(distance / 12, 0.4, 1)
 
         if (this.playSample(['hardDrop', 'harddrop'], v * this.sampleVolume * strength)) return
@@ -547,8 +556,8 @@ export class SoundManager {
     }
 
     hold() {
-        if (!this.ready('hold', 40)) return
-        const v = SOUND_VOLUMES.ROTATE
+        if (!this.ready('hold')) return
+        const v = SOUND_VOLUMES.ROTATE * this.trim('hold')
         if (this.playSample('hold', v * this.sampleVolume)) return
         this.tone({
             type: 'sine',
@@ -567,10 +576,12 @@ export class SoundManager {
         })
     }
 
-    clear(lines) {
-        if (!this.ready('clear', 0)) return
+    clear(lines, combo = 0, spinType = null) {
+        if (!this.ready('clear')) return
         const count = clamp(lines, 1, 4)
-        const v = SOUND_VOLUMES.CLEAR
+        const v = SOUND_VOLUMES.CLEAR * this.trim('clear')
+        // 连击越高，和弦整体上扬；第一次消行保持基准音高
+        const lift = Math.pow(2, Math.min(Math.max(combo - 1, 0), 6) / 12)
 
         const chords = {
             1: [659.25, 987.77],
@@ -580,12 +591,12 @@ export class SoundManager {
         }
         const notes = chords[count] || chords[1]
 
-        if (this.playSample([`clear${count}`, 'clear'], v * this.sampleVolume)) return
+        if (this.playSample([`clear${count}`, 'clear'], v * this.sampleVolume, { rate: lift })) return
 
         notes.forEach((freq, index) => {
             this.tone({
                 type: index % 2 === 0 ? 'sine' : 'triangle',
-                freq,
+                freq: freq * lift,
                 duration: count === 4 ? 0.6 : 0.42,
                 gain: v * (count === 4 ? 0.32 : 0.3),
                 attack: 0.004,
@@ -616,12 +627,26 @@ export class SoundManager {
                 reverb: 0.2
             })
         }
+
+        // T-Spin / All-Spin 额外加一层高音闪光，不和普通消行混淆
+        if (spinType) {
+            this.tone({
+                type: 'sine',
+                freq: 1568 * lift,
+                duration: 0.22,
+                gain: v * 0.055,
+                start: 0.04,
+                reverb: 0.35,
+                pan: 0.15
+            })
+        }
     }
 
     receive() {
-        if (!this.ready('receive', 100)) return
-        const low = SOUND_VOLUMES.RECEIVE_LOW
-        const high = SOUND_VOLUMES.RECEIVE_HIGH
+        if (!this.ready('receive')) return
+        const receiveTrim = this.trim('receive')
+        const low = SOUND_VOLUMES.RECEIVE_LOW * receiveTrim
+        const high = SOUND_VOLUMES.RECEIVE_HIGH * receiveTrim
 
         if (this.playSample('receive', low * this.sampleVolume)) return
 
@@ -651,8 +676,8 @@ export class SoundManager {
     }
 
     explode() {
-        if (!this.ready('explode', 0)) return
-        const v = SOUND_VOLUMES.EXPLODE
+        if (!this.ready('explode')) return
+        const v = SOUND_VOLUMES.EXPLODE * this.trim('explode')
 
         if (this.playSample('explode', v * this.sampleVolume)) return
 
@@ -675,8 +700,8 @@ export class SoundManager {
     }
 
     milestone() {
-        if (!this.ready('milestone', 0)) return
-        const v = SOUND_VOLUMES.MILESTONE
+        if (!this.ready('milestone')) return
+        const v = SOUND_VOLUMES.MILESTONE * this.trim('milestone')
         const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51]
 
         if (this.playSample('milestone', v * this.sampleVolume)) return
@@ -697,8 +722,8 @@ export class SoundManager {
     }
 
     gameOver() {
-        if (!this.ready('gameOver', 0)) return
-        const v = SOUND_VOLUMES.GAME_OVER
+        if (!this.ready('gameOver')) return
+        const v = SOUND_VOLUMES.GAME_OVER * this.trim('gameOver')
 
         if (this.playSample('gameOver', v * this.sampleVolume)) return
 
@@ -732,16 +757,16 @@ export class SoundManager {
     }
 
     pause() {
-        if (!this.ready('pause', 80)) return
-        const v = SOUND_VOLUMES.PAUSE
+        if (!this.ready('pause')) return
+        const v = SOUND_VOLUMES.PAUSE * this.trim('pause')
         if (this.playSample('pause', v * this.sampleVolume)) return
         this.tone({ type: 'sine', freq: 440, freqEnd: 660, duration: 0.09, gain: v * 0.7, reverb: 0.15 })
         this.tone({ type: 'sine', freq: 660, freqEnd: 880, duration: 0.08, gain: v * 0.4, start: 0.07, reverb: 0.15 })
     }
 
     resume() {
-        if (!this.ready('resume', 80)) return
-        const v = SOUND_VOLUMES.RESUME
+        if (!this.ready('resume')) return
+        const v = SOUND_VOLUMES.RESUME * this.trim('resume')
         if (this.playSample('resume', v * this.sampleVolume)) return
         this.tone({ type: 'sine', freq: 660, freqEnd: 440, duration: 0.09, gain: v * 0.7, reverb: 0.15 })
         this.tone({ type: 'sine', freq: 440, freqEnd: 660, duration: 0.08, gain: v * 0.4, start: 0.07, reverb: 0.15 })
@@ -749,7 +774,7 @@ export class SoundManager {
 
     /** 兼容旧调用：直接播放一个音 */
     playTone(freq, type, duration, vol = 0.1) {
-        if (!this.ready('tone', 0)) return
+        if (!this.ready('tone')) return
         this.tone({ type, freq, duration, gain: vol, reverb: 0.05 })
     }
 }

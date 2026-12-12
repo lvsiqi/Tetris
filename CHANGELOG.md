@@ -93,3 +93,13 @@
 - 锁定/触底进一步收敛：去掉 sub 拖尾与长混响，峰值约减半（land 0.043→0.017，lock 0.049→0.033）。
 - 锁定音改为短促的中频木质 tock，新增 `dropTight()` 紧实变体，`sound-lab` 可 A/B。
 - 新增可选的本地采样包：`public/sounds/local/manifest.json`，采样缺失时自动回退合成音；音频文件 gitignore，不提交。
+
+
+### Audio system pass 2 — 2026-12-13
+
+- 新增 `audioConfig.js`：统一 master / bus / compressor、每音效 trim / throttle / 目标峰值。
+- `sound-lab` 新增电平测量：OfflineAudioContext 渲染 18 个音效，显示峰值、目标区间、时长；当前 18/18 命中目标。
+- 触底/锁定再降一档（peak 0.017→0.014、0.034→0.030），保持干声 tock。
+- 消行和弦随 Combo 升调；T-Spin 增加高音闪光层。
+- 游戏菜单新增主音量滑块 + 静音，持久化到 `tetris.preferences.v1`。
+- 本地采样包支持 manifest 映射、采样归一化与缺失回退。

@@ -900,7 +900,7 @@ export class TetrisEngine {
                     })
                 }
             } else if (rowCount > 0) {
-                this.sound.clear(rowCount)
+                this.sound.clear(rowCount, this.scoring.combo, spinLabel)
                 if (this.haptics) this.haptics.medium()
             }
 

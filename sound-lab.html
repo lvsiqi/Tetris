@@ -28,6 +28,19 @@
     .sound b { font-size: 13px; font-weight: 650; }
     .sound span { font-family: ui-monospace, monospace; font-size: 9px; letter-spacing: .1em; color: #6a7186; }
     .status { margin-left: auto; font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: .1em; color: #6a7186; }
+    .meter { margin: 0 0 26px; padding: 14px 16px; border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: rgba(255,255,255,.035); }
+    .meter-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+    .meter-head h2 { margin: 0; font-size: 10px; letter-spacing: .24em; text-transform: uppercase; color: #35e2ff; font-family: ui-monospace, monospace; }
+    .meter-head span { font-family: ui-monospace, monospace; font-size: 10px; color: #6a7186; }
+    .meter-scroll { overflow-x: auto; }
+    #meter-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 11px; }
+    #meter-table th { text-align: left; padding: 6px 8px; color: #6a7186; font-weight: 500; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,.08); }
+    #meter-table td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.04); color: #a3aabd; }
+    #meter-table td:first-child { color: #f3f5fb; }
+    #meter-table .ok { color: #3ce38f; }
+    #meter-table .low { color: #ffb547; }
+    #meter-table .high { color: #ff5470; }
+    #meter-table .silent { color: #ff5470; }
     .note { margin-top: 26px; padding: 12px 16px; border-left: 2px solid rgba(53,226,255,.4); color: #6a7186; font-size: 11px; line-height: 1.8; }
     .note b { color: #a3aabd; }
   </style>
@@ -44,6 +57,7 @@
     <button id="mute">静音</button>
     <button id="demo">播放演示序列</button>
     <button id="load-samples">加载本地采样</button>
+    <button id="measure">测量电平</button>
     <span class="status" id="status">audio: 未启动</span>
     <span class="status" id="sample-status">samples: —</span>
   </div>
@@ -74,6 +88,7 @@
       <button class="sound" data-sound="clear2"><b>Double</b><span>CLEAR 2</span></button>
       <button class="sound" data-sound="clear3"><b>Triple</b><span>CLEAR 3</span></button>
       <button class="sound" data-sound="clear4"><b>Tetris</b><span>CLEAR 4</span></button>
+      <button class="sound" data-sound="clearSpin"><b>T-Spin 2</b><span>CLEAR + SPIN</span></button>
     </div>
   </section>
 
@@ -89,11 +104,37 @@
     </div>
   </section>
 
+  <section class="meter" id="meter" hidden>
+    <div class="meter-head">
+      <h2>Level Check</h2>
+      <span id="meter-summary"></span>
+    </div>
+    <div class="meter-scroll">
+      <table id="meter-table">
+        <thead><tr><th>Sound</th><th>Peak</th><th>Target</th><th>Length</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
   <div class="note">
     <b>本地采样：</b>把有权使用的音频放进 <code>public/sounds/local/</code>，在
     <code>manifest.json</code> 里映射到 move / rotate / land / lock / clear1-4 等键，
     加载后优先使用采样，缺失时自动回退合成音。音频文件已被 gitignore，不会提交。
   </div>
+
+  <section class="meter" id="meter" hidden>
+    <div class="meter-head">
+      <h2>Level Check</h2>
+      <span id="meter-summary"></span>
+    </div>
+    <div class="meter-scroll">
+      <table id="meter-table">
+        <thead><tr><th>Sound</th><th>Peak</th><th>Target</th><th>Length</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
 
   <div class="note">
     <b>说明：</b>TETR.IO / Techmino 的具体音色属于各自的采样资产，不能直接复制；
@@ -103,6 +144,7 @@
 
   <script type="module">
     import { SoundManager } from '/src/game/systems/SoundManager.js'
+    import { AUDIO_MIX } from '/src/game/config/audioConfig.js'
 
     const sound = new SoundManager()
     window.__soundLab = sound
@@ -142,6 +184,7 @@
         case 'clear2': sound.clear(2); break
         case 'clear3': sound.clear(3); break
         case 'clear4': sound.clear(4); break
+        case 'clearSpin': sound.clear(2, 3, 't-spin'); break
         case 'receive': sound.receive(); break
         case 'explode': sound.explode(); break
         case 'milestone': sound.milestone(); break
@@ -165,6 +208,71 @@
       muted = !muted
       sound.setEnabled(!muted)
       event.currentTarget.textContent = muted ? '取消静音' : '静音'
+    })
+
+    const meterTargets = {
+      ...Object.fromEntries(
+        Object.entries(AUDIO_MIX.events).map(([key, value]) => [key, value.target])
+      ),
+      clear1: [0.05, 0.08],
+      clear2: [0.08, 0.13],
+      clear3: [0.08, 0.14],
+      clear4: [0.14, 0.22],
+      clearSpin: [0.06, 0.16]
+    }
+
+    const meterSpecs = {
+      move: (s) => s.move(1),
+      rotate: (s) => s.rotate(1),
+      land: (s) => s.land(),
+      hold: (s) => s.hold(),
+      drop: (s) => s.drop(),
+      dropTight: (s) => s.dropTight(),
+      hardDrop: (s) => s.hardDrop(10),
+      clear1: (s) => s.clear(1),
+      clear2: (s) => s.clear(2),
+      clear3: (s) => s.clear(3),
+      clear4: (s) => s.clear(4),
+      clearSpin: (s) => s.clear(2, 3, 't-spin'),
+      receive: (s) => s.receive(),
+      explode: (s) => s.explode(),
+      milestone: (s) => s.milestone(),
+      gameOver: (s) => s.gameOver(),
+      pause: (s) => s.pause(),
+      resume: (s) => s.resume()
+    }
+
+    document.getElementById('measure').addEventListener('click', async () => {
+      const meter = document.getElementById('meter')
+      const tbody = document.querySelector('#meter-table tbody')
+      const summary = document.getElementById('meter-summary')
+      meter.hidden = false
+      tbody.innerHTML = ''
+      summary.textContent = 'measuring…'
+
+      let okCount = 0
+      for (const [name, fn] of Object.entries(meterSpecs)) {
+        const ctx = new OfflineAudioContext(2, Math.floor(44100 * 1.6), 44100)
+        const probe = new SoundManager({ context: ctx })
+        probe.init()
+        fn(probe)
+        const buffer = await ctx.startRendering()
+        const data = buffer.getChannelData(0)
+        let peak = 0
+        let last = 0
+        for (let i = 0; i < data.length; i++) {
+          const value = Math.abs(data[i])
+          if (value > peak) peak = value
+          if (value > 0.0005) last = i
+        }
+        const target = meterTargets[name] || [0.01, 0.5]
+        const status = peak === 0 ? 'silent' : peak < target[0] ? 'low' : peak > target[1] ? 'high' : 'ok'
+        if (status === 'ok') okCount++
+        const row = document.createElement('tr')
+        row.innerHTML = `<td>${name}</td><td>${peak.toFixed(3)}</td><td>${target[0]}–${target[1]}</td><td>${(last / 44100 * 1000).toFixed(0)}ms</td><td class="${status}">${status}</td>`
+        tbody.appendChild(row)
+      }
+      summary.textContent = `${okCount} / ${Object.keys(meterSpecs).length} in target`
     })
 
     document.getElementById('load-samples').addEventListener('click', () => {
