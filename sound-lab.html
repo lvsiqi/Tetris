@@ -43,7 +43,9 @@
     <label>音量 <input id="volume" type="range" min="0" max="100" value="80" /></label>
     <button id="mute">静音</button>
     <button id="demo">播放演示序列</button>
+    <button id="load-samples">加载本地采样</button>
     <span class="status" id="status">audio: 未启动</span>
+    <span class="status" id="sample-status">samples: —</span>
   </div>
 
   <section class="group">
@@ -88,6 +90,12 @@
   </section>
 
   <div class="note">
+    <b>本地采样：</b>把有权使用的音频放进 <code>public/sounds/local/</code>，在
+    <code>manifest.json</code> 里映射到 move / rotate / land / lock / clear1-4 等键，
+    加载后优先使用采样，缺失时自动回退合成音。音频文件已被 gitignore，不会提交。
+  </div>
+
+  <div class="note">
     <b>说明：</b>TETR.IO / Techmino 的具体音色属于各自的采样资产，不能直接复制；
     这里用噪声瞬态、低频 body、琶音与混响合成同类质感。试听后可以继续调每个音的
     频率、衰减、音量与混响比例。
@@ -97,8 +105,14 @@
     import { SoundManager } from '/src/game/systems/SoundManager.js'
 
     const sound = new SoundManager()
+    window.__soundLab = sound
     const status = document.getElementById('status')
+    const sampleStatus = document.getElementById('sample-status')
     let moveDirection = 1
+
+    sound.onSamplesLoaded = (keys) => {
+      sampleStatus.textContent = keys.length ? `samples: ${keys.join(', ')}` : 'samples: 未配置'
+    }
 
     const refreshStatus = () => {
       if (!sound.ctx) {
@@ -151,6 +165,15 @@
       muted = !muted
       sound.setEnabled(!muted)
       event.currentTarget.textContent = muted ? '取消静音' : '静音'
+    })
+
+    document.getElementById('load-samples').addEventListener('click', () => {
+      sound.init()
+      sampleStatus.textContent = 'samples: loading…'
+      sound.loadLocalSamples()
+      setTimeout(() => {
+        if (!sound.samplesLoaded) sampleStatus.textContent = 'samples: 未配置'
+      }, 1500)
     })
 
     document.getElementById('demo').addEventListener('click', () => {

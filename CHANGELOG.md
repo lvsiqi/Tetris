@@ -90,5 +90,6 @@
 
 ### Lock sound refinement — 2026-12-13
 
-- 锁定音重做为更柔和、更短的木质 thock：降低高频噪声与低频拖尾。
-- 新增 `dropTight()` 紧实变体，`sound-lab` 可 A/B 对比；游戏默认使用柔和版。
+- 锁定/触底进一步收敛：去掉 sub 拖尾与长混响，峰值约减半（land 0.043→0.017，lock 0.049→0.033）。
+- 锁定音改为短促的中频木质 tock，新增 `dropTight()` 紧实变体，`sound-lab` 可 A/B。
+- 新增可选的本地采样包：`public/sounds/local/manifest.json`，采样缺失时自动回退合成音；音频文件 gitignore，不提交。

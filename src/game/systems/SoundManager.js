@@ -23,6 +23,14 @@ export class SoundManager {
         this.volume = 1
         this.lastPlayTime = {}
         this._ownsContext = !options.context
+
+        // 本地采样包（public/sounds/local/manifest.json）
+        this.samples = {}
+        this.sampleGains = {}
+        this.sampleLoadStarted = false
+        this.samplesLoaded = false
+        this.onSamplesLoaded = null
+        this.sampleVolume = 0.4
     }
 
     unlock() {
@@ -46,6 +54,7 @@ export class SoundManager {
         if (!this.master) {
             this.buildGraph()
         }
+        this.loadLocalSamples()
     }
 
     buildGraph() {
@@ -117,6 +126,107 @@ export class SoundManager {
             }
         }
         return buffer
+    }
+
+    resolveUrl(path) {
+        try {
+            return new URL(path, document.baseURI || window.location.href).href
+        } catch (e) {
+            return path
+        }
+    }
+
+    normalizeBuffer(buffer) {
+        let peak = 0
+        for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+            const data = buffer.getChannelData(channel)
+            for (let i = 0; i < data.length; i++) {
+                const value = Math.abs(data[i])
+                if (value > peak) peak = value
+            }
+        }
+        if (!peak || peak <= 0.9) return buffer
+
+        const scale = 0.9 / peak
+        const normalized = this.ctx.createBuffer(
+            buffer.numberOfChannels,
+            buffer.length,
+            buffer.sampleRate
+        )
+        for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+            const source = buffer.getChannelData(channel)
+            const target = normalized.getChannelData(channel)
+            for (let i = 0; i < source.length; i++) {
+                target[i] = source[i] * scale
+            }
+        }
+        return normalized
+    }
+
+    /**
+     * 可选的本地采样包。只读取用户自己放在 public/sounds/local/ 的文件，
+     * 仓库不会提交这些音频；缺失时全部回退到合成音。
+     */
+    loadLocalSamples() {
+        if (this.sampleLoadStarted) return
+        this.sampleLoadStarted = true
+        if (typeof fetch !== 'function' || typeof document === 'undefined') return
+
+        fetch(this.resolveUrl('sounds/local/manifest.json'), { cache: 'no-store' })
+            .then((response) => (response.ok ? response.json() : null))
+            .then(async (manifest) => {
+                if (!manifest || typeof manifest !== 'object') return
+
+                const entries = Object.entries(manifest)
+                await Promise.all(
+                    entries.map(async ([key, value]) => {
+                        const file = typeof value === 'string' ? value : value?.file
+                        if (!file) return
+                        const gain = typeof value === 'object' ? Number(value.gain) : 1
+                        try {
+                            const response = await fetch(this.resolveUrl(file))
+                            if (!response.ok) return
+                            const data = await response.arrayBuffer()
+                            const buffer = await this.ctx.decodeAudioData(data)
+                            this.samples[key] = this.normalizeBuffer(buffer)
+                            this.sampleGains[key] = Number.isFinite(gain) ? gain : 1
+                        } catch (e) {
+                            // 单个文件损坏/缺失不影响其他音效
+                        }
+                    })
+                )
+
+                this.samplesLoaded = Object.keys(this.samples).length > 0
+                this.onSamplesLoaded?.(Object.keys(this.samples))
+            })
+            .catch(() => {})
+    }
+
+    getSample(keys) {
+        const list = Array.isArray(keys) ? keys : [keys]
+        for (const key of list) {
+            if (this.samples[key]) return { key, buffer: this.samples[key] }
+        }
+        return null
+    }
+
+    playSample(keys, volume, options = {}) {
+        if (!this.ctx || volume <= 0) return false
+        const found = this.getSample(keys)
+        if (!found) return false
+
+        const source = this.ctx.createBufferSource()
+        source.buffer = found.buffer
+        if (options.rate) {
+            source.playbackRate.value = clamp(options.rate, 0.75, 1.35)
+        }
+
+        const gain = this.ctx.createGain()
+        gain.gain.value = volume * (this.sampleGains[found.key] ?? 1)
+        source.connect(gain)
+        this.connectVoice(gain, options.pan || 0, options.reverb || 0)
+        source.start()
+        return true
     }
 
     /** 防抖：同一类音效的最小间隔（毫秒） */
@@ -287,6 +397,8 @@ export class SoundManager {
         const pan = clamp(direction * 0.16, -0.3, 0.3) + (Math.random() - 0.5) * 0.06
         const pitch = this.jitter(0.03)
 
+        if (this.playSample('move', v * this.sampleVolume, { rate: pitch, pan })) return
+
         this.noise({
             duration: 0.012,
             gain: v * 0.5,
@@ -311,6 +423,8 @@ export class SoundManager {
         const pan = clamp(direction * 0.1, -0.2, 0.2)
         const pitch = this.jitter(0.025)
 
+        if (this.playSample('rotate', v * this.sampleVolume, { rate: pitch, pan })) return
+
         this.noise({
             duration: 0.018,
             gain: v * 0.55,
@@ -331,66 +445,85 @@ export class SoundManager {
     }
 
     land() {
-        if (!this.ready('land', 36)) return
+        // 触底只留一个很轻的木质轻点，不做低频轰鸣
+        if (!this.ready('land', 40)) return
         const v = SOUND_VOLUMES.LAND
-        this.thump(140, 68, 0.075, v * 0.7)
-        this.noise({
-            duration: 0.045,
+        if (this.playSample('land', v * this.sampleVolume)) return
+        this.tone({
+            type: 'sine',
+            freq: 170,
+            freqEnd: 120,
+            duration: 0.028,
             gain: v * 0.28,
+            attack: 0.001
+        })
+        this.noise({
+            duration: 0.014,
+            gain: v * 0.07,
             filterType: 'lowpass',
-            freq: 620,
-            freqEnd: 180,
-            q: 0.7
+            freq: 520,
+            freqEnd: 260,
+            q: 0.6
         })
     }
 
     drop() {
-        // 默认锁定：低调的木质 thock，重点在 body，噪声只留一点点
-        if (!this.ready('drop', 18)) return
+        // 默认锁定：干净的中频 tock，没有 sub 拖尾，也没有明显混响
+        if (!this.ready('drop', 20)) return
         const v = SOUND_VOLUMES.DROP
-        const pitch = this.jitter(0.012)
+        const pitch = this.jitter(0.01)
 
-        this.thump(150 * pitch, 78, 0.075, v * 0.4, 0, 0.05)
-        this.noise({
-            duration: 0.032,
-            gain: v * 0.085,
-            filterType: 'lowpass',
-            freq: 720,
-            freqEnd: 220,
-            q: 0.6,
-            reverb: 0.05
+        if (this.playSample(['lock', 'drop'], v * this.sampleVolume)) return
+
+        this.tone({
+            type: 'triangle',
+            freq: 220 * pitch,
+            freqEnd: 145,
+            duration: 0.042,
+            gain: v * 0.26,
+            attack: 0.001
         })
         this.noise({
-            duration: 0.006,
-            gain: v * 0.028,
+            duration: 0.016,
+            gain: v * 0.045,
             filterType: 'bandpass',
-            freq: 1800,
+            freq: 1500 * pitch,
+            freqEnd: 1100,
             q: 1.8
+        })
+        this.noise({
+            duration: 0.01,
+            gain: v * 0.03,
+            filterType: 'lowpass',
+            freq: 480,
+            freqEnd: 300,
+            q: 0.6
         })
     }
 
     dropTight() {
-        // 备选锁定：更短更亮，仍然收掉高频毛刺
-        if (!this.ready('dropTight', 18)) return
+        // 备选锁定：更短更亮的中频 click，无 sub、无长混响
+        if (!this.ready('dropTight', 20)) return
         const v = SOUND_VOLUMES.DROP
-        const pitch = this.jitter(0.015)
+        const pitch = this.jitter(0.012)
 
-        this.thump(220 * pitch, 110, 0.045, v * 0.34, 0, 0.04)
-        this.noise({
-            duration: 0.02,
-            gain: v * 0.1,
-            filterType: 'bandpass',
-            freq: 1400,
-            freqEnd: 900,
-            q: 1.5,
-            reverb: 0.05
+        if (this.playSample(['lock', 'drop'], v * this.sampleVolume)) return
+
+        this.tone({
+            type: 'triangle',
+            freq: 300 * pitch,
+            freqEnd: 190,
+            duration: 0.026,
+            gain: v * 0.22,
+            attack: 0.001
         })
         this.noise({
-            duration: 0.005,
-            gain: v * 0.04,
+            duration: 0.012,
+            gain: v * 0.05,
             filterType: 'bandpass',
-            freq: 2600,
-            q: 2
+            freq: 2100,
+            freqEnd: 1500,
+            q: 1.6
         })
     }
 
@@ -399,6 +532,8 @@ export class SoundManager {
         if (!this.ready('hardDrop', 40)) return
         const v = SOUND_VOLUMES.DROP
         const strength = clamp(distance / 12, 0.4, 1)
+
+        if (this.playSample(['hardDrop', 'harddrop'], v * this.sampleVolume * strength)) return
 
         this.noise({
             duration: 0.08,
@@ -414,6 +549,7 @@ export class SoundManager {
     hold() {
         if (!this.ready('hold', 40)) return
         const v = SOUND_VOLUMES.ROTATE
+        if (this.playSample('hold', v * this.sampleVolume)) return
         this.tone({
             type: 'sine',
             freq: 780,
@@ -443,6 +579,8 @@ export class SoundManager {
             4: [523.25, 659.25, 783.99, 1046.5, 1318.51]
         }
         const notes = chords[count] || chords[1]
+
+        if (this.playSample([`clear${count}`, 'clear'], v * this.sampleVolume)) return
 
         notes.forEach((freq, index) => {
             this.tone({
@@ -485,6 +623,8 @@ export class SoundManager {
         const low = SOUND_VOLUMES.RECEIVE_LOW
         const high = SOUND_VOLUMES.RECEIVE_HIGH
 
+        if (this.playSample('receive', low * this.sampleVolume)) return
+
         // 低频警报
         this.tone({
             type: 'sawtooth',
@@ -514,6 +654,8 @@ export class SoundManager {
         if (!this.ready('explode', 0)) return
         const v = SOUND_VOLUMES.EXPLODE
 
+        if (this.playSample('explode', v * this.sampleVolume)) return
+
         this.noise({
             duration: 0.55,
             gain: v * 0.62,
@@ -537,6 +679,8 @@ export class SoundManager {
         const v = SOUND_VOLUMES.MILESTONE
         const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51]
 
+        if (this.playSample('milestone', v * this.sampleVolume)) return
+
         notes.forEach((freq, index) => {
             this.tone({
                 type: 'triangle',
@@ -555,6 +699,8 @@ export class SoundManager {
     gameOver() {
         if (!this.ready('gameOver', 0)) return
         const v = SOUND_VOLUMES.GAME_OVER
+
+        if (this.playSample('gameOver', v * this.sampleVolume)) return
 
         this.tone({
             type: 'triangle',
@@ -588,6 +734,7 @@ export class SoundManager {
     pause() {
         if (!this.ready('pause', 80)) return
         const v = SOUND_VOLUMES.PAUSE
+        if (this.playSample('pause', v * this.sampleVolume)) return
         this.tone({ type: 'sine', freq: 440, freqEnd: 660, duration: 0.09, gain: v * 0.7, reverb: 0.15 })
         this.tone({ type: 'sine', freq: 660, freqEnd: 880, duration: 0.08, gain: v * 0.4, start: 0.07, reverb: 0.15 })
     }
@@ -595,6 +742,7 @@ export class SoundManager {
     resume() {
         if (!this.ready('resume', 80)) return
         const v = SOUND_VOLUMES.RESUME
+        if (this.playSample('resume', v * this.sampleVolume)) return
         this.tone({ type: 'sine', freq: 660, freqEnd: 440, duration: 0.09, gain: v * 0.7, reverb: 0.15 })
         this.tone({ type: 'sine', freq: 440, freqEnd: 660, duration: 0.08, gain: v * 0.4, start: 0.07, reverb: 0.15 })
     }
