@@ -18,6 +18,10 @@
 | --- | --- |
 | ![移动硬核队列](docs/design-v2/hardcore-mobile.webp) | ![移动菜单](docs/design-v2/menu-mobile.webp) |
 
+| 桌面端 · 赛后面板 | 移动端 · 赛后面板 |
+| --- | --- |
+| ![桌面端赛后面板](docs/design-v2/postgame-desktop.webp) | ![移动端赛后面板](docs/design-v2/postgame-mobile.webp) |
+
 > 更多预览：`docs/design-v2/`（排行榜、平板）。
 
 ## 目录结构
@@ -36,6 +40,7 @@ vue-tetris-h5/
 │   │   ├── Leaderboard.vue     # 排行榜（桌面/移动统一抽屉）
 │   │   ├── MobileControls.vue  # 移动端控制器
 │   │   ├── NextQueue.vue       # 下一方块队列（桌面左侧栏 / 移动硬核队列）
+│   │   ├── PostGameStats.vue   # 赛后面板（PPS / 连击 / T-Spin / 消行分布）
 │   │   ├── OpponentBoard.vue   # 对手棋盘显示 (联机模式)
 │   │   ├── SeasonBackground.vue# 四季动态背景 (桌面端)
 │   │   └── ThemeSwitcher.vue   # 移动端主题滚轮
@@ -259,6 +264,19 @@ vue-tetris-h5/
 | Combo | +50/连击 |
 | Back-to-Back | ×1.5 |
 
+### 赛后统计
+
+结算面板会保留本局复盘数据：
+
+- **PPS**：方块数 / 有效游戏时间
+- **Max Combo**：本局最高连击
+- **T-Spin**：T-Spin 次数（含 Mini）
+- **Pieces**：锁定方块总数
+- **Line Clears**：Single / Double / Triple / Tetris 分布条形图
+- **Perfect Clear**：全清次数（达成时显示）
+
+数据由 `ScoringSystem` 在锁块与消行时累计，随 `onGameOver` 一起传入结算弹窗。
+
 ### 分数里程碑
 从「初出茅庐」到「不朽传奇」共 22 个成就阶段，最高「Holy Shit!」(150,000分)
 
@@ -468,6 +486,7 @@ survivalModeThreshold: 14
 | **ThemeSwitcher** | 移动端主题滚轮（HUD 内，点击 / 上下滑动切换） |
 | **Leaderboard** | 排行榜抽屉（桌面 / 移动共用） |
 | **GameOverModal** | 游戏结束弹窗（分数提交、重开） |
+| **PostGameStats** | 赛后面板：PPS、最大连击、T-Spin、方块数、消行分布条形图 |
 | **GarbageQueue** | 垃圾行双槽位显示（TETR.IO 风格） |
 | **OpponentBoard** | 对手棋盘实时显示（联机模式，定时快照同步） |
 

@@ -696,6 +696,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     finalScore: leaderboardState.finalScore,
     finalLines: leaderboardState.finalLines,
     finalTimer: leaderboardState.finalTimer,
+    finalStats: leaderboardState.finalStats,
     showForm: leaderboardState.showForm,
     showSubmitBtn: leaderboardState.showSubmitBtn,
     showRestartBtn: leaderboardState.showRestartBtn,

@@ -15,6 +15,7 @@ export function useLeaderboard() {
   const finalScore = ref(0)
   const finalLines = ref(0)
   const finalTimer = ref(0)
+  const finalStats = ref(null)
   const isWin = ref(false)
   const showForm = ref(false)
   const showSubmitBtn = ref(false)
@@ -66,6 +67,7 @@ export function useLeaderboard() {
     finalScore.value = scoreVal
     finalLines.value = linesVal
     finalTimer.value = timerVal
+    finalStats.value = typeof final === 'object' && final.stats ? final.stats : null
     isWin.value = winVal
     currentMode.value = mode
 
@@ -226,7 +228,7 @@ export function useLeaderboard() {
   return {
     leaderboard, sprintLeaderboard, showLeaderboard, leaderboardTab,
     refreshLeaderboard, refreshSprintLeaderboard, toggleLeaderboard, setLeaderboardTab, getRankByScore,
-    showModal, modalTitle, finalScore, finalLines, finalTimer, isWin, showForm, showSubmitBtn, showRestartBtn,
+    showModal, modalTitle, finalScore, finalLines, finalTimer, finalStats, isWin, showForm, showSubmitBtn, showRestartBtn,
     playerName, playerMsg, isSubmitting, submitBtnText, currentMode,
     handleGameOver, handleSubmit, handleCancelSave
   }

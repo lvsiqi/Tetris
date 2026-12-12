@@ -219,11 +219,24 @@
     }
 
     .ms-score span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
         font-family: var(--font-num);
         font-size: 7px;
-        letter-spacing: 0.18em;
-        color: var(--mech-muted);
+        letter-spacing: 0.2em;
+        color: #7fe9ff;
         text-transform: uppercase;
+        text-shadow: 0 0 8px rgba(78, 204, 163, 0.35);
+    }
+
+    .ms-score span::before {
+        content: '';
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: var(--mech-teal);
+        box-shadow: 0 0 6px var(--mech-teal);
     }
 
     .ms-score b {
@@ -231,8 +244,10 @@
         font-size: clamp(15px, 4.4vw, 21px);
         font-weight: 700;
         line-height: 1.05;
-        color: var(--mech-teal);
-        text-shadow: 0 0 8px rgba(78, 204, 163, 0.4);
+        color: #f4feff;
+        text-shadow:
+            0 0 14px rgba(78, 204, 163, 0.5),
+            0 0 3px rgba(255, 255, 255, 0.35);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
         overflow: hidden;
@@ -246,7 +261,8 @@
         justify-content: center;
         gap: 3px;
         padding-left: 10px;
-        border-left: 1px solid rgba(78, 204, 163, 0.2);
+        border-left: 1px solid rgba(78, 204, 163, 0.32);
+        box-shadow: -1px 0 10px rgba(78, 204, 163, 0.12);
     }
 
     .ms-meta div {
@@ -268,7 +284,8 @@
         font-family: var(--font-num);
         font-size: 10px;
         font-weight: 600;
-        color: var(--mech-text);
+        color: #c9f8e9;
+        text-shadow: 0 0 8px rgba(78, 204, 163, 0.25);
         font-variant-numeric: tabular-nums;
     }
 

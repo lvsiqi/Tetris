@@ -322,6 +322,7 @@
     :score="finalScore"
     :lines="finalLines"
     :timer="finalTimer"
+    :stats="finalStats"
     :show-form="showForm"
     :show-submit-btn="showSubmitBtn"
     :show-restart-btn="showRestartBtn"
@@ -508,7 +509,7 @@ const handleCancelSave = () => {
 const {
   score, lines, level, combo, isPaused, pauseCountdown, startBtnText,
   leaderboard, sprintLeaderboard, showLeaderboard, leaderboardTab, toggleLeaderboard, setLeaderboardTab,
-  showModal, modalTitle, finalScore, finalLines, finalTimer, showForm, showSubmitBtn, showRestartBtn,
+  showModal, modalTitle, finalScore, finalLines, finalTimer, finalStats, showForm, showSubmitBtn, showRestartBtn,
   playerName, playerMsg, isSubmitting, submitBtnText,
   skillText, showSkill, skillLevel,
   milestoneText, showMilestone, milestoneLevel,

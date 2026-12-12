@@ -38,6 +38,9 @@
         </div>
       </div>
 
+      <!-- 赛后面板：PPS / 连击 / T-Spin / 消行分布 -->
+      <PostGameStats v-if="stats" :stats="stats" :timer="timer" />
+
       <div v-if="showForm && !isMultiplayer" id="high-score-form">
         <p class="highlight">恭喜！你进入了排行榜！</p>
         <div class="form-group">
@@ -81,6 +84,8 @@
 </template>
 
 <script setup>
+import PostGameStats from './PostGameStats.vue'
+
 const props = defineProps({
   visible: Boolean,
   title: String,
@@ -102,6 +107,10 @@ const props = defineProps({
   playerMsg: String,
   isMultiplayer: Boolean,
   result: String, // 'win' | 'lose'
+  stats: {
+    type: Object,
+    default: null
+  },
   mode: {
     type: String,
     default: 'CLASSIC'

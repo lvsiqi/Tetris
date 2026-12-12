@@ -735,6 +735,9 @@ export class TetrisEngine {
     }
 
     lockPiece() {
+        // 每锁定一个方块计入 PPS 统计（包含本块触发的消行）
+        this.scoring.registerPiece()
+
         let spinLabel = null
         if (this.lastMoveWasRotate) {
             spinLabel = Rules.checkTSpin(this.board, this.currentPiece, this.lastMoveWasRotate, this.lastMoveWasRotate180)
@@ -1142,7 +1145,8 @@ export class TetrisEngine {
             score: this.scoring.score,
             lines: this.scoring.lines,
             timer: this.timer,
-            isWin: isWin
+            isWin: isWin,
+            stats: this.scoring.getStats()
         })
     }
 

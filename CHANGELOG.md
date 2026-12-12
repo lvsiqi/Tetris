@@ -69,3 +69,10 @@
 - 清理 `components.css` 中旧开始按钮、多人/模式按钮、操作说明、竞速计时器等死代码。
 - 新增 `usePreferences`：持久化游戏模式、手动选择的主题名、主题解锁基线 `themeBest`。
 - 主题解锁基线改为 `max(本局分数, 历史最高分)`；偏好主题不会绕过解锁，手动选择不会被自动解锁覆盖。
+
+### Post-game stats — 2026-12-13
+
+- 新增 `PostGameStats` 赛后面板：PPS、Max Combo、T-Spin、方块数、Single/Double/Triple/Tetris 分布图、Perfect Clear。
+- `ScoringSystem` 新增 pieces / maxCombo / tSpins / clearDistribution / perfectClears 统计。
+- 结算弹窗支持滚动，移动端长内容不再溢出。
+- HUD 计分区域调整：青色标签 + 状态点、白色数值辉光、薄荷色次级数据、分隔线光效。
