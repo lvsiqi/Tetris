@@ -131,3 +131,9 @@
 - 彩带改用品牌色板，并只在 Tetris / Perfect Clear 等大事件触发。
 - 本地攻击流星与跨界面飞行统一 `--attack-color`；跨界面核心改为数据菱形，修正 `currentColor` 辉光不跟色的问题。
 - 新增特效预览图；README / CHANGELOG 更新。
+
+
+### FX Lab — 2026-12-13
+
+- 新增 `fx-lab.html`：固定 60Hz Canvas 粒子预览、文字特效、攻击数据包、粒子数/FPS 面板。
+- 覆盖 Single/Double/Triple/Tetris、炸弹、硬降、锁定、Combo、T-Spin、Milestone、攻击收发与 Clear。

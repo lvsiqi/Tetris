@@ -75,6 +75,7 @@ vue-tetris-h5/
 │   └── main.js         # 入口文件
 ├── index.html          # HTML 入口
 ├── sound-lab.html      # 音效试听页（开发用，不进入生产构建）
+├── fx-lab.html         # 特效预览台（开发用，不进入生产构建）
 ├── package.json        # 项目配置
 └── vite.config.js      # Vite 构建配置
 ```
@@ -189,6 +190,7 @@ vue-tetris-h5/
 - **减少动效**：系统 `prefers-reduced-motion` 下粒子数量降低、关闭彩带/冲击波/攻击流星；Combo/Skill 文字改为静态显示而不是闪没。
 - **暂停/后台**：文字特效在暂停时隐藏，攻击层暂停时停用；季节背景在标签页隐藏时停止 RAF。
 - **季节背景**：按 DPR 渲染，30s → 15s 与文档对齐，并补上 reduced-motion / visibility 处理。
+- **FX Lab**：开发模式打开 `http://localhost:5173/fx-lab.html`，可单独触发消行、炸弹、硬降、锁定、Combo、Skill、Milestone 和攻击数据包，并实时查看粒子数/FPS。
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 
@@ -197,6 +199,8 @@ vue-tetris-h5/
 | 桌面端 · Combo / T-Spin | 移动端 · 里程碑 |
 | --- | --- |
 | ![特效文字桌面端](docs/design-v2/fx-text-desktop.webp) | ![里程碑移动端](docs/design-v2/fx-milestone.webp) |
+
+![FX Lab](docs/design-v2/fx-lab.webp)
 
 ### 性能优化
 - **AI Web Worker 架构**：将 AI 的 BFS 路径搜索逻辑迁移至后台线程（Web Worker），彻底解决计算密集型操作导致的主线程掉帧问题。
@@ -697,6 +701,7 @@ build: {
 - **减少动效**：系统 `prefers-reduced-motion` 下粒子数量降低、关闭彩带/冲击波/攻击流星；Combo/Skill 文字改为静态显示而不是闪没。
 - **暂停/后台**：文字特效在暂停时隐藏，攻击层暂停时停用；季节背景在标签页隐藏时停止 RAF。
 - **季节背景**：按 DPR 渲染，30s → 15s 与文档对齐，并补上 reduced-motion / visibility 处理。
+- **FX Lab**：开发模式打开 `http://localhost:5173/fx-lab.html`，可单独触发消行、炸弹、硬降、锁定、Combo、Skill、Milestone 和攻击数据包，并实时查看粒子数/FPS。
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 
@@ -705,6 +710,8 @@ build: {
 | 桌面端 · Combo / T-Spin | 移动端 · 里程碑 |
 | --- | --- |
 | ![特效文字桌面端](docs/design-v2/fx-text-desktop.webp) | ![里程碑移动端](docs/design-v2/fx-milestone.webp) |
+
+![FX Lab](docs/design-v2/fx-lab.webp)
 
 ### 性能优化
 - ✅ **AI Web Worker**：路径搜索移至后台线程，主线程零掉帧
