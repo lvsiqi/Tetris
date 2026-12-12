@@ -321,10 +321,37 @@ function select(item) {
 @media (max-width: 899px), (pointer: coarse) {
   .theme-wall-layer {
     padding: 10px;
+    background: rgba(0, 5, 4, 0.74);
   }
 
   .theme-wall {
     max-height: 92dvh;
+    border-color: rgba(78, 204, 163, 0.26);
+    background: linear-gradient(180deg, rgba(10, 21, 19, 0.98), rgba(3, 8, 7, 0.99));
+  }
+
+  .theme-wall-kicker {
+    color: #4ecca3;
+  }
+
+  .theme-wall-track i {
+    background: linear-gradient(90deg, #4ecca3, #35e2ff);
+  }
+
+  .theme-wall-close {
+    border-color: rgba(78, 204, 163, 0.22);
+    color: #a9d8c8;
+    background: rgba(78, 204, 163, 0.06);
+  }
+
+  .theme-card.is-current {
+    border-color: rgba(78, 204, 163, 0.55);
+    background: rgba(78, 204, 163, 0.07);
+  }
+
+  .theme-current {
+    color: #4ecca3;
+    border-color: rgba(78, 204, 163, 0.35);
   }
 
   .theme-wall-head {

@@ -142,12 +142,8 @@ export default {
     const dragStartMouse = ref({ x: 0, y: 0 })
     const dragStartTranslate = ref({ x: 0, y: 0 })
     const initialRect = ref(null) // 元素的初始位置（无偏移时）
-    const mobileQuery = window.matchMedia('(max-width: 899px), (pointer: coarse)')
-    const isMobile = ref(mobileQuery.matches)
-
-    // 监听窗口大小变化，更新移动端状态
+    // 监听窗口大小变化，更新位置/折叠状态
     const updateIsMobile = () => {
-      isMobile.value = mobileQuery.matches
       // 窗口大小变化时重置初始位置记录
       initialRect.value = null
       // 旋转到横屏时自动折叠，避免压住底部触控区

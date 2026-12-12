@@ -84,8 +84,6 @@ vue-tetris-h5/
 │   ├── App.vue         # 主应用组件
 │   └── main.js         # 入口文件
 ├── index.html          # HTML 入口
-├── sound-lab.html      # 音效试听页（开发用，不进入生产构建）
-├── fx-lab.html         # 特效预览台（开发用，不进入生产构建）
 ├── package.json        # 项目配置
 └── vite.config.js      # Vite 构建配置
 ```
@@ -107,7 +105,7 @@ vue-tetris-h5/
 - **排行榜**：由常驻 380px 侧栏改为可开合抽屉，游戏时不再挤压棋盘。
 - **首页**：启动后先进入首页，可切换 `经典 / 40 行竞速`、查看本地最佳、开始游戏或进入多人 / 排行榜。
 - **首次进入**：首页 → 开始；游戏中通过 HUD 暂停 / 菜单操作；菜单内提供返回首页。
-- **移动端特色**：竖屏保留深空机甲底、分数 HUD、主题滚轮与硬核队列；暂停 / 菜单收进棋盘右侧的竖向控制舱，顶部 HUD 只保留 4 个核心模块；硬核队列按内容高度收束为紧凑卡匣，不再拉满棋盘高度。
+- **移动端特色**：竖屏保留深空机甲底、分数 HUD、主题滚轮与硬核队列；暂停 / 菜单收进棋盘右侧的竖向控制舱，顶部 HUD 只保留 4 个核心模块；游戏菜单在移动端使用同一套机甲青绿面板。
 - **对手小窗**：单行身份/分数 + 细线数据行 + 10px 能量槽；可拖拽、可折叠为显示头像/分数的状态条，视觉与 HUD 共用令牌。
 - **主题收藏**：26 个主题的收集墙，真实主题缩略图、解锁进度、当前/锁定状态；已解锁主题可直接切换。
 - **Sprint PB Pace**：记录 10/20/30/40 行分段，HUD 显示最近检查点相对个人最佳的差值。
@@ -133,11 +131,10 @@ vue-tetris-h5/
 
 ### 1.4 本地记录
 
-- 40 行竞速额外保存 10/20/30/40 行分段（`sprintSplits`），用于实时 PB pace。
-
 - 首页展示的“个人最佳”保存在 `localStorage` 的 `tetris.records.v1`：
   - 经典模式：最高分
   - 40 行竞速：最短完成时间（仅在成功消除 40 行后记录）
+  - 额外保存 10/20/30/40 行分段（`sprintSplits`），用于实时 PB pace
 
 ### 1.5 偏好持久化
 
@@ -191,8 +188,7 @@ vue-tetris-h5/
 - **混音链**：`voice -> bus -> master -> compressor -> destination`，另有短混响 send，防止叠音削波。
 - **游戏内设置**：菜单底部提供主音量滑块与静音开关，写入 `tetris.preferences.v1`。
 - **生命周期**：标签页切后台时挂起 AudioContext 并停止排新声音，回到前台恢复；静音时不会创建无意义的声音。
-- **试听 / 测量**：开发模式打开 `http://localhost:5173/sound-lab.html`，可逐个试听，并点击「测量电平」对 24 个音效做 OfflineAudioContext 渲染，显示峰值、目标区间与时长。
-- **锁定音 A/B**：`sound-lab` 提供「柔和 / 紧实」两个版本，游戏默认使用柔和版。
+- **混音校准**：开发期用 OfflineAudioContext 逐音效测量峰值/时长，所有音效控制在设计目标区间；正式包只保留游戏内音量/静音。
 - **本地采样包（可选）**：把有权使用的音频放进 `public/sounds/local/`，在 `manifest.json` 里映射 `move / rotate / land / lock / clear1-4` 等键；加载后优先使用采样，缺失时自动回退合成音。音频文件已被 gitignore，不会提交到仓库。
 
 > 仓库不包含 TETR.IO / Techmino 的音频文件，也不会从游戏构建中提取素材。
@@ -207,7 +203,6 @@ vue-tetris-h5/
 - **减少动效**：系统 `prefers-reduced-motion` 下粒子数量降低、关闭彩带/冲击波/攻击流星；Combo/Skill 文字改为静态显示而不是闪没。
 - **暂停/后台**：文字特效在暂停时隐藏，攻击层暂停时停用；季节背景在标签页隐藏时停止 RAF。
 - **季节背景**：按 DPR 渲染，30s → 15s 与文档对齐，并补上 reduced-motion / visibility 处理。
-- **FX Lab**：开发模式打开 `http://localhost:5173/fx-lab.html`，可单独触发消行、炸弹、硬降、锁定、Combo、Skill、Milestone 和攻击数据包，并实时查看粒子数/FPS。Double / Triple / Tetris / Perfect Clear 按钮会同时触发粒子和对应文字（TETRIS! / PERFECT CLEAR!）。
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 
@@ -221,7 +216,6 @@ vue-tetris-h5/
 | --- | --- |
 | ![特效文字桌面端](docs/design-v2/fx-text-desktop.webp) | ![里程碑移动端](docs/design-v2/fx-milestone.webp) |
 
-![FX Lab](docs/design-v2/fx-lab.webp)
 
 ### 性能优化
 - **AI Web Worker 架构**：将 AI 的 BFS 路径搜索逻辑迁移至后台线程（Web Worker），彻底解决计算密集型操作导致的主线程掉帧问题。
@@ -699,11 +693,10 @@ build: {
   - 服务器自动转发快照，无需修改后端
 
 #### 视觉设计
-- **紧凑布局**：桌面右上角固定；移动端下移到右侧控制舱下方，避免遮挡暂停 / 菜单
-- **可拖拽优先**：对手小窗位于游戏层最上方（`z-index: 300`），HUD / 控制舱在它之下；因为小窗可拖动、可点击折叠，即使盖住菜单也能先拖开或折叠
-- **芯片式 UI**：分数、等级、Combo 信息使用芯片标签，防止文本溢出
-- **迷你槽位**：6px 宽度的垃圾行指示器，带数值和颜色渐变
-- **响应式缩放**：移动端 60% 缩放；横屏手机默认折叠成小圆点，点击展开，可拖拽 / 再点击最小化
+- **数据面板**：单行身份 + 分数、细线 meta 行、10px 能量槽，玻璃底 + 设计令牌描边。
+- **可拖拽优先**：对手小窗仍在游戏层最上方（`var(--z-opponent)`），HUD / 控制舱在它之下；右上角按钮最小化，折叠态显示头像/分数，点击展开。
+- **移动端**：不再整体 `scale(0.6)`，改用 96×192 canvas + 紧凑排版，文字和棋盘更清晰。
+- **横屏保护**：高度 ≤ 540px 时默认折叠成状态条，避免压住触控区。
 
 ## 14. 项目特色
 
@@ -722,7 +715,6 @@ build: {
 - **减少动效**：系统 `prefers-reduced-motion` 下粒子数量降低、关闭彩带/冲击波/攻击流星；Combo/Skill 文字改为静态显示而不是闪没。
 - **暂停/后台**：文字特效在暂停时隐藏，攻击层暂停时停用；季节背景在标签页隐藏时停止 RAF。
 - **季节背景**：按 DPR 渲染，30s → 15s 与文档对齐，并补上 reduced-motion / visibility 处理。
-- **FX Lab**：开发模式打开 `http://localhost:5173/fx-lab.html`，可单独触发消行、炸弹、硬降、锁定、Combo、Skill、Milestone 和攻击数据包，并实时查看粒子数/FPS。Double / Triple / Tetris / Perfect Clear 按钮会同时触发粒子和对应文字（TETRIS! / PERFECT CLEAR!）。
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 
@@ -736,7 +728,6 @@ build: {
 | --- | --- |
 | ![特效文字桌面端](docs/design-v2/fx-text-desktop.webp) | ![里程碑移动端](docs/design-v2/fx-milestone.webp) |
 
-![FX Lab](docs/design-v2/fx-lab.webp)
 
 ### 性能优化
 - ✅ **AI Web Worker**：路径搜索移至后台线程，主线程零掉帧

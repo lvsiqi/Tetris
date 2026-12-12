@@ -510,3 +510,120 @@
     color: var(--danger);
     text-shadow: 0 0 8px rgba(255, 84, 112, 0.3);
 }
+
+/* =========================================================
+   Mobile Settings Sheet (GameMenu) — mech skin
+   ========================================================= */
+@media (max-width: 899px), (pointer: coarse) {
+    .menu-layer {
+        background: rgba(0, 5, 4, 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+
+    .menu-sheet {
+        --menu-teal: #4ecca3;
+        --menu-teal-soft: rgba(78, 204, 163, 0.1);
+        position: relative;
+        width: min(420px, 100%);
+        padding: 18px;
+        border-radius: 16px;
+        border: 1px solid rgba(78, 204, 163, 0.28);
+        background:
+            linear-gradient(180deg, rgba(10, 21, 19, 0.98), rgba(3, 8, 7, 0.99));
+        box-shadow:
+            0 24px 70px rgba(0, 0, 0, 0.65),
+            inset 0 1px 0 rgba(255, 255, 255, 0.05),
+            inset 0 0 50px rgba(78, 204, 163, 0.035);
+    }
+
+    .menu-sheet::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 18px;
+        right: 18px;
+        height: 2px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, transparent, var(--menu-teal), transparent);
+        opacity: 0.75;
+    }
+
+    .menu-head {
+        margin-bottom: 14px;
+    }
+
+    .menu-kicker {
+        color: var(--menu-teal);
+        text-shadow: 0 0 10px rgba(78, 204, 163, 0.3);
+    }
+
+    .menu-head h2 {
+        color: #e9fbf4;
+    }
+
+    .menu-close {
+        border-color: rgba(78, 204, 163, 0.22);
+        background: rgba(78, 204, 163, 0.06);
+        color: #a9d8c8;
+    }
+
+    .menu-close:hover {
+        color: #e9fbf4;
+        background: rgba(78, 204, 163, 0.12);
+    }
+
+    .menu-item {
+        border-color: rgba(78, 204, 163, 0.14);
+        background: linear-gradient(180deg, rgba(22, 36, 32, 0.62), rgba(8, 15, 13, 0.72));
+    }
+
+    .menu-item:hover {
+        border-color: rgba(78, 204, 163, 0.38);
+        background: rgba(78, 204, 163, 0.08);
+    }
+
+    .menu-item em {
+        color: rgba(141, 201, 182, 0.62);
+    }
+
+    .menu-item.is-primary {
+        background: linear-gradient(120deg, #4ecca3, #35e2ff);
+        color: #03110d;
+        box-shadow:
+            0 10px 30px rgba(78, 204, 163, 0.18),
+            inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .menu-item.is-primary em {
+        color: rgba(3, 17, 13, 0.62);
+    }
+
+    .menu-item.is-danger span {
+        color: #ff6f86;
+    }
+
+    .menu-audio {
+        border-color: rgba(78, 204, 163, 0.16);
+        background: rgba(0, 0, 0, 0.22);
+    }
+
+    .menu-audio-head span {
+        color: #8fc7b5;
+    }
+
+    .menu-audio-toggle {
+        border-color: rgba(78, 204, 163, 0.22);
+        color: #a9d8c8;
+        background: rgba(78, 204, 163, 0.06);
+    }
+
+    .menu-audio-range {
+        accent-color: var(--menu-teal);
+    }
+
+    .menu-audio-hint,
+    .menu-foot {
+        color: rgba(141, 181, 168, 0.55);
+    }
+}

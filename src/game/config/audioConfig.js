@@ -3,7 +3,7 @@
  *
  * trim 是每个音效的最终音量微调（1 = 设计基准）；
  * throttle 是同类音效的最小触发间隔（ms），避免 DAS/ARR 时机关枪；
- * target 是 sound-lab 离线测量的峰值目标区间，用于检查混音平衡。
+ * target 是离线测量时的峰值目标区间，用于检查混音平衡。
  */
 export const AUDIO_MIX = {
     master: 0.9,
