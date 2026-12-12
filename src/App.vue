@@ -3,7 +3,7 @@
   <SeasonBackground />
 
   <div class="app-shell" :class="{ 'is-home': showHome }">
-    <div class="stage">
+    <div ref="stageRef" class="stage">
       <!-- 暂存 -->
       <aside class="area-hold">
         <section class="hold-panel panel" aria-label="暂存方块">
@@ -294,9 +294,9 @@
           <span class="pod-glyph">{{ isPaused ? '▶' : 'Ⅱ' }}</span>
           <span class="pod-label">{{ isPaused ? '继续' : '暂停' }}</span>
         </button>
-        <button class="ui-icon" type="button" aria-label="打开菜单" @click="openMenu">
-          <span class="pod-glyph">☰</span>
-          <span class="pod-label">菜单</span>
+        <button class="ui-icon" type="button" aria-label="打开菜单与设置" @click="openMenu">
+          <span class="pod-glyph">⚙</span>
+          <span class="pod-label">设置</span>
         </button>
       </div>
 
@@ -462,6 +462,7 @@ import { MULTIPLAYER_CONFIG, THEME_THRESHOLDS } from './game/config/gameConfig'
 
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
+const stageRef = ref(null)
 const holdCanvas = ref(null)
 const garbageQueueRef = ref(null)
 const opponentBoardRef = ref(null)
@@ -896,7 +897,13 @@ const onKeyDown = (e) => {
 watch(
   () => gameState.state.value,
   (state) => {
-    if (state === 'PLAYING') showHome.value = false
+    if (state === 'PLAYING') {
+      showHome.value = false
+      // 短屏从触控区滚回顶部后开局，避免 HUD 停在视口外
+      requestAnimationFrame(() => {
+        if (stageRef.value) stageRef.value.scrollTop = 0
+      })
+    }
   }
 )
 

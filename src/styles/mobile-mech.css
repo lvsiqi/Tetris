@@ -58,17 +58,33 @@
         /* 不创建 stacking context，让 HUD/控制舱的 z-index 能压过对手小窗 */
         position: relative;
 
-        --hud-h: 62px;
+        --hud-h: 82px;
         --controls-h: clamp(150px, 19.5vh, 178px);
-        --hud-cell: clamp(36px, 10.4vw, 46px);
-        --hud-theme: clamp(42px, 12vw, 52px);
+        --hud-cell: clamp(40px, 11.5vw, 48px);
+        --hud-theme: clamp(44px, 12vw, 52px);
+        --hud-actions: 40px;
 
-        grid-template-columns: var(--hud-cell) minmax(0, 1fr) var(--hud-cell) var(--hud-theme);
-        grid-template-rows: var(--hud-h) minmax(0, 1fr) var(--controls-h);
+        /* 高度不够时由 stage 内部滚动，不压缩 HUD / 触控区 */
+        height: calc(var(--app-height, 100dvh) - 2 * var(--shell-pad-y, 8px));
+        max-height: calc(var(--app-height, 100dvh) - 2 * var(--shell-pad-y, 8px));
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+
+        grid-template-columns: var(--hud-cell) var(--hud-cell) minmax(0, 1fr) var(--hud-theme) var(--hud-actions);
+        grid-template-rows: var(--hud-h) minmax(400px, 1fr) var(--controls-h);
         grid-template-areas:
-            "hold stats next theme"
-            "board board board board"
-            "controls controls controls controls";
+            "hold next stats theme actions"
+            "board board board board board"
+            "controls controls controls controls controls";
+        column-gap: 4px;
+        row-gap: var(--gap);
+    }
+
+    .stage::-webkit-scrollbar {
+        display: none;
     }
 
     /* HUD 底条：一整条机甲面板，格子之间露出底条 */
@@ -317,6 +333,10 @@
         height: 10px;
         line-height: 10px;
         font-size: 6.5px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         color: #8fb6a9;
     }
 
@@ -340,10 +360,14 @@
     .mobile-side-actions {
         display: flex;
         flex-direction: column;
-        position: fixed;
-        top: calc(var(--shell-pad-y, 8px) + var(--hud-h, 62px) + var(--gap, 8px));
-        right: max(4px, calc(50% - var(--board-w, 60vw) / 2 - 52px));
-        width: 44px;
+        grid-area: actions;
+        align-self: stretch;
+        justify-self: stretch;
+        position: relative;
+        top: auto;
+        right: auto;
+        width: auto;
+        height: 100%;
         padding: 2px;
         z-index: 130;
         border: 1px solid var(--mech-line);
@@ -373,8 +397,10 @@
         align-items: center;
         justify-content: center;
         gap: 3px;
+        flex: 1 1 0;
         width: 100%;
-        height: 44px;
+        height: auto;
+        min-height: 0;
         border: none;
         border-radius: 2px;
         background: transparent;
@@ -458,9 +484,10 @@
 /* 窄屏：进一步压缩 HUD，保证分数可读 */
 @media (max-width: 360px) {
     .stage {
-        --hud-h: 58px;
-        --hud-cell: 34px;
+        --hud-h: 76px;
+        --hud-cell: 36px;
         --hud-theme: 40px;
+        --hud-actions: 36px;
     }
 
     .ms-score b {
@@ -472,11 +499,11 @@
     }
 
     .mobile-side-actions {
-        width: 40px;
+        width: auto;
     }
 
     .mobile-side-actions .ui-icon {
-        height: 40px;
+        height: auto;
     }
 
     .mobile-side-actions .pod-glyph {
@@ -646,5 +673,63 @@
     .training-bar-actions button {
         border-color: rgba(78, 204, 163, 0.2);
         color: #a9d8c8;
+    }
+}
+
+/* 极窄屏（320px 左右）：收紧 HUD，避免时间与等级挤压主题框 */
+@media (max-width: 340px) {
+    .stage {
+        --hud-h: 72px;
+        --hud-cell: 32px;
+        --hud-theme: 34px;
+        --hud-actions: 32px;
+        column-gap: 3px;
+    }
+
+    .mobile-hud-stats {
+        gap: 4px;
+    }
+
+    .ms-score span {
+        font-size: 6px;
+        letter-spacing: 0.12em;
+    }
+
+    .ms-score b {
+        font-size: 13px;
+    }
+
+    .ms-meta {
+        padding-left: 4px;
+    }
+
+    .ms-meta div {
+        min-width: 0;
+        gap: 4px;
+    }
+
+    .ms-meta span {
+        font-size: 6px;
+        letter-spacing: 0.05em;
+    }
+
+    .ms-meta b {
+        font-size: 9px;
+    }
+
+    .area-theme .theme-item {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .area-theme .theme-item.current {
+        font-size: 6px;
+    }
+
+    .mobile-side-actions .pod-label {
+        font-size: 6px;
+        letter-spacing: 0.06em;
     }
 }
