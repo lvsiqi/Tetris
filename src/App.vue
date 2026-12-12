@@ -43,17 +43,19 @@
         <section class="stats-panel panel" aria-label="游戏数据">
           <!-- 移动端分数 HUD -->
           <div class="mobile-hud-stats">
-            <div class="ms-row is-score">
+            <div class="ms-score">
               <span>{{ gameMode === 'SPRINT' ? '时间' : '分数' }}</span>
               <b>{{ gameMode === 'SPRINT' ? formatTime(gameTimer) : score.toLocaleString() }}</b>
             </div>
-            <div class="ms-row">
-              <span>等级</span>
-              <b>{{ level }}</b>
-            </div>
-            <div class="ms-row">
-              <span>消行</span>
-              <b>{{ gameMode === 'SPRINT' ? `${lines}/40` : lines }}</b>
+            <div class="ms-meta">
+              <div>
+                <span>等级</span>
+                <b>{{ level }}</b>
+              </div>
+              <div>
+                <span>消行</span>
+                <b>{{ gameMode === 'SPRINT' ? `${lines}/40` : lines }}</b>
+              </div>
             </div>
           </div>
 
@@ -161,7 +163,7 @@
             </button>
           </div>
 
-          <!-- 移动端：暂停 + 菜单 -->
+          <!-- 非竖屏移动端（横屏）回退按钮 -->
           <button
             class="ui-icon only-mobile"
             type="button"
@@ -173,6 +175,7 @@
           <button class="ui-icon only-mobile" type="button" aria-label="打开菜单" @click="openMenu">
             ☰
           </button>
+
         </div>
       </aside>
 
@@ -240,6 +243,23 @@
           @toggle-a-i="toggleAI"
           @hardcore-mode-change="handleHardcoreModeChange"
         />
+      </div>
+
+      <!-- 移动端右侧竖向控制舱 -->
+      <div class="mobile-side-actions">
+        <button
+          class="ui-icon"
+          type="button"
+          :aria-label="isPaused ? '继续游戏' : '暂停游戏'"
+          @click="handleStartBtn"
+        >
+          <span class="pod-glyph">{{ isPaused ? '▶' : 'Ⅱ' }}</span>
+          <span class="pod-label">{{ isPaused ? '继续' : '暂停' }}</span>
+        </button>
+        <button class="ui-icon" type="button" aria-label="打开菜单" @click="openMenu">
+          <span class="pod-glyph">☰</span>
+          <span class="pod-label">菜单</span>
+        </button>
       </div>
     </div>
   </div>

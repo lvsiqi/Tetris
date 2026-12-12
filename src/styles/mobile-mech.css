@@ -5,7 +5,8 @@
    ========================================================= */
 
 .area-theme,
-.mobile-hud-stats {
+.mobile-hud-stats,
+.mobile-side-actions {
     display: none;
 }
 
@@ -62,12 +63,12 @@
         --hud-cell: clamp(36px, 10.4vw, 46px);
         --hud-theme: clamp(42px, 12vw, 52px);
 
-        grid-template-columns: var(--hud-cell) minmax(0, 1fr) var(--hud-cell) var(--hud-theme) auto;
+        grid-template-columns: var(--hud-cell) minmax(0, 1fr) var(--hud-cell) var(--hud-theme);
         grid-template-rows: var(--hud-h) minmax(0, 1fr) var(--controls-h);
         grid-template-areas:
-            "hold stats next theme actions"
-            "board board board board board"
-            "controls controls controls controls controls";
+            "hold stats next theme"
+            "board board board board"
+            "controls controls controls controls";
     }
 
     /* HUD 底条：一整条机甲面板，格子之间露出底条 */
@@ -96,12 +97,16 @@
     .area-hold,
     .area-next,
     .area-stats,
-    .area-theme,
-    .area-actions {
+    .area-theme {
         position: relative;
         z-index: 1;
         padding: 4px 0;
         min-width: 0;
+    }
+
+    /* 桌面操作区在移动端收起，改用右侧竖向控制舱 */
+    .area-actions {
+        display: none !important;
     }
 
     .area-theme {
@@ -189,41 +194,75 @@
 
     .mobile-hud-stats {
         display: flex;
+        align-items: center;
+        gap: 10px;
         width: 100%;
-        max-width: 100px;
+        max-width: 240px;
         margin: 0 auto;
-        flex-direction: column;
-        justify-content: center;
-        gap: 1px;
+        min-width: 0;
     }
 
-    .ms-row {
+    .ms-score {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+    }
+
+    .ms-score span {
+        font-family: var(--font-num);
+        font-size: 7px;
+        letter-spacing: 0.18em;
+        color: var(--mech-muted);
+        text-transform: uppercase;
+    }
+
+    .ms-score b {
+        font-family: var(--font-num);
+        font-size: clamp(15px, 4.4vw, 21px);
+        font-weight: 700;
+        line-height: 1.05;
+        color: var(--mech-teal);
+        text-shadow: 0 0 8px rgba(78, 204, 163, 0.4);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ms-meta {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        padding-left: 10px;
+        border-left: 1px solid rgba(78, 204, 163, 0.2);
+    }
+
+    .ms-meta div {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 6px;
-        font-family: var(--font-num);
-        font-size: 7.5px;
-        line-height: 1.4;
-        letter-spacing: 0.06em;
-        color: var(--mech-muted);
-        white-space: nowrap;
+        gap: 8px;
+        min-width: 56px;
     }
 
-    .ms-row b {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    .ms-meta span {
+        font-family: var(--font-num);
+        font-size: 7px;
+        letter-spacing: 0.1em;
+        color: var(--mech-muted);
+    }
+
+    .ms-meta b {
+        font-family: var(--font-num);
         font-size: 10px;
         font-weight: 600;
         color: var(--mech-text);
         font-variant-numeric: tabular-nums;
-    }
-
-    .ms-row.is-score b {
-        font-size: clamp(11px, 3.4vw, 14px);
-        color: var(--mech-teal);
-        text-shadow: 0 0 7px rgba(78, 204, 163, 0.4);
     }
 
     .stats-top,
@@ -269,42 +308,81 @@
         opacity: 0.75;
     }
 
-    /* ---------- 暂停 / 菜单按钮 ---------- */
+    /* ---------- 右侧竖向控制舱：暂停 / 菜单 ---------- */
     .area-actions {
-        padding-right: 1px;
+        display: none !important;
     }
 
-    .area-actions .actions-panel {
-        gap: 5px;
-    }
-
-    .area-actions .ui-icon {
-        width: 36px;
-        height: 36px;
-        border: 1px solid #31413b;
-        border-top-color: rgba(78, 204, 163, 0.55);
-        border-radius: 4px;
-        background: linear-gradient(160deg, #272d2b 0%, #121514 100%);
-        color: var(--mech-teal);
-        font-family: var(--font-num);
-        font-size: 12px;
-        text-shadow: 0 0 5px rgba(78, 204, 163, 0.45);
+    .mobile-side-actions {
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: calc(var(--shell-pad-y, 8px) + var(--hud-h, 62px) + var(--gap, 8px));
+        right: max(4px, calc(50% - var(--board-w, 60vw) / 2 - 52px));
+        width: 44px;
+        padding: 2px;
+        z-index: 40;
+        border: 1px solid var(--mech-line);
+        border-top: 2px solid var(--mech-teal);
+        border-radius: 5px;
+        background:
+            linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+            linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+            linear-gradient(160deg, #1c2220 0%, #0b0d0c 100%);
+        background-size: 8px 8px, 8px 8px, 100% 100%;
         clip-path: polygon(
-            5px 0,
+            6px 0,
             100% 0,
-            100% calc(100% - 5px),
-            calc(100% - 5px) 100%,
+            100% calc(100% - 6px),
+            calc(100% - 6px) 100%,
             0 100%,
-            0 5px
+            0 6px
         );
         box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.08),
-            0 3px 6px rgba(0, 0, 0, 0.5);
+            0 6px 16px rgba(0, 0, 0, 0.5),
+            0 0 10px rgba(78, 204, 163, 0.12);
     }
 
-    .area-actions .ui-icon:active {
-        background: linear-gradient(160deg, #14201c, #0a0f0d);
-        transform: translateY(1px);
+    .mobile-side-actions .ui-icon {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        width: 100%;
+        height: 44px;
+        border: none;
+        border-radius: 2px;
+        background: transparent;
+        color: var(--mech-teal);
+        font-family: var(--font-num);
+        line-height: 1;
+        clip-path: none;
+        box-shadow: none;
+    }
+
+    .mobile-side-actions .pod-glyph {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1;
+        text-shadow: 0 0 6px rgba(78, 204, 163, 0.45);
+    }
+
+    .mobile-side-actions .pod-label {
+        font-family: var(--font-ui);
+        font-size: 7px;
+        letter-spacing: 0.1em;
+        color: var(--mech-muted);
+        text-shadow: none;
+    }
+
+    .mobile-side-actions .ui-icon + .ui-icon {
+        border-top: 1px solid rgba(78, 204, 163, 0.22);
+    }
+
+    .mobile-side-actions .ui-icon:active {
+        background: rgba(78, 204, 163, 0.12);
+        transform: none;
     }
 
     /* ---------- 棋盘：青色描边 + 四角括号 ---------- */
@@ -361,21 +439,27 @@
         --hud-theme: 40px;
     }
 
-    .area-actions .ui-icon {
-        width: 32px;
-        height: 32px;
-        font-size: 11px;
+    .ms-score b {
+        font-size: 15px;
     }
 
-    .ms-row {
-        font-size: 7px;
+    .ms-meta div {
+        min-width: 48px;
     }
 
-    .ms-row b {
-        font-size: 9px;
+    .mobile-side-actions {
+        width: 40px;
     }
 
-    .ms-row.is-score b {
-        font-size: 11px;
+    .mobile-side-actions .ui-icon {
+        height: 40px;
+    }
+
+    .mobile-side-actions .pod-glyph {
+        font-size: 13px;
+    }
+
+    .mobile-side-actions .pod-label {
+        font-size: 6.5px;
     }
 }
