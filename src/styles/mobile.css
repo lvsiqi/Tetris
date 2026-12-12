@@ -10,7 +10,7 @@
 #rank-btn { display: none; }  /* 桌面端也隐藏排行榜按钮，通过其他方式访问 */
 #ai-btn { display: block; }
 
-@media (max-width: 768px) {
+@media (max-width: 899px), (pointer: coarse) {
     #rank-btn { display: none; }
     #ai-btn { display: none; }
     

@@ -1,196 +1,310 @@
 <template>
-  <!-- 四季背景 (仅桌面端) -->
+  <!-- 四季背景 -->
   <SeasonBackground />
 
-  <div class="container">
-    <!-- 下一个队列 (桌面端常显，移动端硬核模式下显示) -->
-    <NextQueue
-      :queue="previewQueue"
-      :theme="currentThemeName"
-      :bag-end-index="bagEndIndex"
-      :get-draw-strategy="getDrawStrategy"
-      :show-on-mobile="isHardcoreMode"
-    />
+  <div class="app-shell" :class="{ 'is-home': showHome }">
+    <div class="stage">
+      <!-- 暂存 -->
+      <aside class="area-hold">
+        <section class="hold-panel panel" aria-label="暂存方块">
+          <span class="panel-label">Hold</span>
+          <canvas ref="holdCanvas" width="120" height="120"></canvas>
+        </section>
+      </aside>
 
-    <!-- 中间：游戏主区域 -->
-    <div class="game-area">
-      <div class="game-board">
-        <GarbageQueue
-          ref="garbageQueueRef"
-          :outgoingQueue="outgoingQueue"
-          :incomingQueue="incomingQueue"
-          :outgoingColor="outgoingColor"
-          :gameMode="gameMode"
-          :lines="lines"
+      <!-- 下一队列 -->
+      <aside class="area-next">
+        <NextQueue
+          :queue="previewQueue"
+          :theme="currentThemeName"
+          :bag-end-index="bagEndIndex"
+          :get-draw-strategy="getDrawStrategy"
+          :show-on-mobile="false"
         />
-        <canvas ref="gameCanvas" width="300" height="660"></canvas>
-
-        <div v-if="isPaused" id="pause-overlay">
-          <span>已暂停</span>
+        <!-- 移动端单块预览 -->
+        <div class="mini-next" aria-label="下一个方块">
+          <span class="panel-label">Next</span>
+          <canvas ref="nextCanvas" width="120" height="120"></canvas>
         </div>
+      </aside>
 
-        <!-- 40行竞速计时器 -->
-        <div v-if="gameMode === 'SPRINT' && (gameState.state.value === 'PLAYING' || gameState.state.value === 'GAMEOVER')" class="sprint-timer">
-          {{ formatTime(gameTimer) }}
-        </div>
+      <!-- 数据 -->
+      <aside class="area-stats">
+        <section class="stats-panel panel" aria-label="游戏数据">
+          <div class="stats-top">
+            <span class="panel-label stats-label">{{ gameMode === 'SPRINT' ? 'Time' : 'Score' }}</span>
+            <span class="stats-score" :class="{ 'is-time': gameMode === 'SPRINT' }">
+              {{ gameMode === 'SPRINT' ? formatTime(gameTimer) : score.toLocaleString() }}
+            </span>
+            <span class="stats-sub">LV {{ level }} · {{ linesLabel }}</span>
+          </div>
+          <div class="stats-rows">
+            <div class="stat-line">
+              <span>等级</span>
+              <b>{{ level }}</b>
+            </div>
+            <div class="stat-line">
+              <span>消行</span>
+              <b>{{ lines }}</b>
+            </div>
+            <div v-if="gameMode === 'SPRINT'" class="stat-line">
+              <span>得分</span>
+              <b>{{ score.toLocaleString() }}</b>
+            </div>
+            <div class="stat-line is-accent">
+              <span>模式</span>
+              <b>{{ modeLabel }}</b>
+            </div>
+          </div>
+        </section>
+      </aside>
 
-        <!-- 倒计时覆盖层 -->
-        <div v-if="pauseCountdown > 0" id="countdown-overlay">
-          <span>{{ pauseCountdown }}</span>
-        </div>
-      </div>
+      <!-- 操作 -->
+      <aside class="area-actions">
+        <div class="actions-panel">
+          <div class="goal-panel only-desktop">
+            <span class="panel-label">{{ gameMode === 'SPRINT' ? 'Sprint' : 'Next Unlock' }}</span>
+            <template v-if="gameMode === 'SPRINT'">
+              <div class="goal-row">
+                <span>完成进度</span>
+                <b>{{ Math.min(lines, 40) }} / 40</b>
+              </div>
+              <div class="goal-track">
+                <i :style="{ width: Math.min((lines / 40) * 100, 100) + '%' }"></i>
+              </div>
+            </template>
+            <template v-else-if="nextTheme">
+              <div class="goal-row">
+                <span>{{ nextTheme.theme.toUpperCase() }}</span>
+                <b>{{ score }} / {{ nextTheme.score }}</b>
+              </div>
+              <div class="goal-track">
+                <i :style="{ width: themeProgress + '%' }"></i>
+              </div>
+              <span class="goal-hint">再得 {{ nextTheme.score - score }} 分解锁新主题</span>
+            </template>
+            <template v-else>
+              <div class="goal-row">
+                <span>全部主题已解锁</span>
+                <b>MAX</b>
+              </div>
+            </template>
+          </div>
 
-      <!-- 特效层 (移到 game-area，避免被 game-board 的 backdrop-filter 层叠上下文限制) -->
-      <Transition name="combo">
-        <div v-if="combo > 1"
-             class="combo-display"
-             :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
-             :style="{
-               '--combo-scale': Math.min(1 + (combo - 1) * 0.08, 1.6),
-               '--combo-color': getComboColor(combo)
-             }"
-             :key="combo">
-          <span class="combo-count">{{ combo }}</span> COMBO!
-        </div>
-      </Transition>
+          <div class="hint-panel only-desktop">
+            <span class="panel-label">Keys</span>
+            <ul class="hint-list">
+              <li><span>移动</span><span class="keys"><kbd>←</kbd><kbd>→</kbd></span></li>
+              <li><span>旋转</span><span class="keys"><kbd>↑</kbd><kbd>Z</kbd></span></li>
+              <li><span>硬降</span><span class="keys"><kbd>Space</kbd></span></li>
+              <li><span>暂存</span><span class="keys"><kbd>C</kbd></span></li>
+            </ul>
+          </div>
 
-      <!-- 技术特效文字 (T-Spin、Tetris等) -->
-      <div v-if="showSkill"
-           class="skill-display"
-           :class="`level-${skillLevel}`"
-           :key="skillText">
-        {{ skillText }}
-      </div>
+          <div class="actions-main">
+            <button class="ui-btn ui-btn--primary only-desktop" type="button" @click="handleStartBtn">
+              {{ startBtnText }}
+            </button>
 
-      <!-- 里程碑成就文字 (分数成就) -->
-      <div v-if="showMilestone"
-           class="milestone-display"
-           :class="`level-${milestoneLevel}`"
-           :key="milestoneText">
-        {{ milestoneText }}
-      </div>
-    </div>
+            <div class="ui-row only-desktop">
+              <button class="ui-btn" type="button" @click="toggleGameMode">
+                {{ modeLabel }}
+              </button>
+              <button class="ui-btn" type="button" @click="handleAIClick">
+                AI {{ isAIEnabled ? 'ON' : 'OFF' }}
+              </button>
+            </div>
 
-    <!-- 右侧：信息面板 -->
-    <div class="info-panel">
-      <div class="box hold-piece-box">
-        <h3>暂存</h3>
-        <canvas ref="holdCanvas" width="120" height="120"></canvas>
-      </div>
+            <button class="ui-btn only-desktop" type="button" @click="toggleMultiplayerLobby">
+              多人对战
+            </button>
+          </div>
 
-      <!-- 移动端下一个方块 (桌面端隐藏，使用左侧队列) -->
-      <div class="box next-piece-box">
-        <h3>下一个</h3>
-        <canvas ref="nextCanvas" width="120" height="120"></canvas>
-      </div>
+          <div class="actions-foot only-desktop">
+            <button class="ui-btn ui-btn--ghost" type="button" @click="toggleLeaderboard">
+              排行榜
+            </button>
+            <button class="ui-btn ui-btn--ghost" type="button" @click="cycleTheme(1)">
+              主题
+            </button>
+            <button class="ui-btn ui-btn--ghost" type="button" @click="openMenu">
+              菜单
+            </button>
+            <button class="ui-btn ui-btn--ghost" type="button" @click="goHome">
+              首页
+            </button>
+          </div>
 
-      <GameStats :score="score" :level="level" :lines="lines" />
-
-      <!-- 移动端主题切换按钮 -->
-      <ThemeSwitcher
-        :current-theme-name="currentThemeName"
-        :score="score"
-        @change="cycleTheme"
-        @swipe="cycleTheme"
-      />
-
-      <GameControls :input-type="inputType" />
-
-      <div class="btn-group">
-        <button
-          id="start-btn"
-          :class="{
-            'playing': startBtnText === '暂停游戏',
-            'paused': startBtnText === '继续游戏',
-            'restart': startBtnText === '重新开始'
-          }"
-          @mousedown="handleStartPress"
-          @mouseup="handleStartRelease"
-          @mouseleave="handleStartRelease"
-          @touchstart="handleStartPress"
-          @touchend="handleStartRelease"
-          @click="handleStartBtnClick"
-        >
-          {{ startBtnText }}
-        </button>
-        <button id="multiplayer-btn" :class="{ active: multiplayer.isInRoom.value }" @click="toggleMultiplayerLobby">多人对战</button>
-        <div class="btn-row">
-          <button id="mode-btn" @click="toggleGameMode" :class="{ active: gameMode === 'SPRINT' }">
-            {{ gameMode === 'CLASSIC' ? '经典模式' : '40行竞速' }}
+          <!-- 移动端：暂停 + 菜单 -->
+          <button
+            class="ui-icon only-mobile"
+            type="button"
+            :aria-label="isPaused ? '继续游戏' : '暂停游戏'"
+            @click="handleStartBtn"
+          >
+            {{ isPaused ? '▶' : 'Ⅱ' }}
           </button>
-          <button id="ai-btn" @click="handleAIClick" :class="{ active: isAIEnabled }">AI 托管</button>
+          <button class="ui-icon only-mobile" type="button" aria-label="打开菜单" @click="openMenu">
+            ☰
+          </button>
         </div>
-        <button id="rank-btn" @click="toggleLeaderboard">排行榜</button>
+      </aside>
+
+      <!-- 棋盘 -->
+      <main class="area-board">
+        <div class="board">
+          <GarbageQueue
+            ref="garbageQueueRef"
+            :outgoing-queue="outgoingQueue"
+            :incoming-queue="incomingQueue"
+            :outgoing-color="outgoingColor"
+            :game-mode="gameMode"
+            :lines="lines"
+          />
+          <canvas ref="gameCanvas" width="300" height="660" role="img" aria-label="俄罗斯方块棋盘"></canvas>
+
+          <div v-if="isPaused" id="pause-overlay">
+            <span>已暂停</span>
+          </div>
+
+          <!-- 倒计时覆盖层 -->
+          <div v-if="pauseCountdown > 0" id="countdown-overlay">
+            <span>{{ pauseCountdown }}</span>
+          </div>
+
+          <!-- 连击 -->
+          <Transition name="combo">
+            <div
+              v-if="combo > 1"
+              class="combo-display"
+              :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
+              :style="{
+                '--combo-scale': Math.min(1 + (combo - 1) * 0.08, 1.6),
+                '--combo-color': getComboColor(combo)
+              }"
+              :key="combo"
+            >
+              <span class="combo-count">{{ combo }}</span> COMBO!
+            </div>
+          </Transition>
+
+          <!-- 技术特效文字 -->
+          <div v-if="showSkill" class="skill-display" :class="`level-${skillLevel}`" :key="skillText">
+            {{ skillText }}
+          </div>
+
+          <!-- 里程碑 -->
+          <div
+            v-if="showMilestone"
+            class="milestone-display"
+            :class="`level-${milestoneLevel}`"
+            :key="milestoneText"
+          >
+            {{ milestoneText }}
+          </div>
+        </div>
+      </main>
+
+      <!-- 触控 -->
+      <div v-if="!showHome" class="area-controls">
+        <MobileControls
+          @start-action="startMobileAction"
+          @stop-action="stopMobileAction"
+          @toggle-theme-lock="handleThemeLock"
+          @toggle-a-i="toggleAI"
+          @hardcore-mode-change="handleHardcoreModeChange"
+        />
       </div>
     </div>
-
-    <!-- 侧边：排行榜 -->
-    <Leaderboard
-      :visible="showLeaderboard"
-      :list="leaderboard"
-      :sprintList="sprintLeaderboard"
-      :activeTab="leaderboardTab"
-      @close="toggleLeaderboard"
-      @tabChange="setLeaderboardTab"
-    />
-
-    <!-- 模态框 -->
-    <GameOverModal
-      :visible="showModal"
-      :title="modalTitle"
-      :score="finalScore"
-      :lines="finalLines"
-      :timer="finalTimer"
-      :show-form="showForm"
-      :show-submit-btn="showSubmitBtn"
-      :show-restart-btn="showRestartBtn"
-      :is-submitting="isSubmitting"
-      :submit-btn-text="submitBtnText"
-      :is-multiplayer="multiplayer.isInRoom.value"
-      :result="multiplayer.gameResult.value"
-      :mode="gameMode"
-      v-model:player-name="playerName"
-      v-model:player-msg="playerMsg"
-      @cancel="handleCancelSave"
-      @submit="handleSubmit"
-      @restart="handleRestart"
-    />
-
-    <!-- 多人游戏大厅 -->
-    <MultiplayerLobby
-      :visible="showMultiplayerLobby"
-      :is-connected="multiplayer.isConnected.value"
-      :connecting="multiplayer.connecting.value"
-      :room-list="multiplayer.roomList.value"
-      :current-room="multiplayer.currentRoom.value"
-      :is-ready="multiplayer.isReady.value"
-      :opponent-ready="multiplayer.opponentReady.value"
-      :is-game-playing="multiplayer.isGamePlaying.value"
-      :error-message="multiplayer.errorMessage.value"
-      :player-name="multiplayer.playerName.value"
-      @close="toggleMultiplayerLobby"
-      @connect="multiplayer.connect"
-      @create-room="multiplayer.createRoom"
-      @join-room="multiplayer.joinRoom"
-      @leave-room="handleLeaveRoom"
-      @refresh-rooms="multiplayer.refreshRoomList"
-      @toggle-ready="multiplayer.toggleReady"
-      @start-game="multiplayer.startGame"
-      @surrender="multiplayer.surrender"
-    />
-
-    <!-- NEW: 对手棋盘小窗 -->
-    <!-- 移动端控制器 -->
-    <MobileControls
-      @start-action="startMobileAction"
-      @stop-action="stopMobileAction"
-      @toggle-theme-lock="handleThemeLock"
-      @toggle-a-i="toggleAI"
-      @hardcore-mode-change="handleHardcoreModeChange"
-    />
   </div>
 
-  <!-- NEW: 对手棋盘小窗 -->
+  <!-- 首页 -->
+  <HomeScreen
+    v-if="showHome"
+    :mode="gameMode"
+    :classic-best="records.classicBest"
+    :sprint-best="records.sprintBest"
+    @start="startFromHome"
+    @select-mode="selectMode"
+    @multiplayer="toggleMultiplayerLobby"
+    @leaderboard="toggleLeaderboard"
+  />
+
+  <!-- 菜单 -->
+  <GameMenu
+    v-if="showMenu"
+    :mode="gameMode"
+    :theme="currentThemeName"
+    :ai-enabled="isAIEnabled"
+    :paused="isPaused"
+    :in-room="multiplayer.isInRoom.value"
+    @close="closeMenu"
+    @resume="resumeFromMenu"
+    @restart="restartFromMenu"
+    @home="goHome"
+    @theme="cycleTheme(1)"
+    @ai="handleAIClick"
+    @multiplayer="openMultiplayerFromMenu"
+    @leaderboard="openLeaderboardFromMenu"
+  />
+
+  <!-- 排行榜抽屉 -->
+  <div v-if="showLeaderboard" class="drawer-scrim" @click="toggleLeaderboard"></div>
+  <Leaderboard
+    :visible="showLeaderboard"
+    :list="leaderboard"
+    :sprint-list="sprintLeaderboard"
+    :active-tab="leaderboardTab"
+    @close="toggleLeaderboard"
+    @tab-change="setLeaderboardTab"
+  />
+
+  <!-- 结算弹窗 -->
+  <GameOverModal
+    :visible="showModal"
+    :title="modalTitle"
+    :score="finalScore"
+    :lines="finalLines"
+    :timer="finalTimer"
+    :show-form="showForm"
+    :show-submit-btn="showSubmitBtn"
+    :show-restart-btn="showRestartBtn"
+    :is-submitting="isSubmitting"
+    :submit-btn-text="submitBtnText"
+    :is-multiplayer="multiplayer.isInRoom.value"
+    :result="multiplayer.gameResult.value"
+    :mode="gameMode"
+    v-model:player-name="playerName"
+    v-model:player-msg="playerMsg"
+    @cancel="handleCancelSave"
+    @submit="handleSubmit"
+    @restart="handleRestart"
+  />
+
+  <!-- 多人游戏大厅 -->
+  <MultiplayerLobby
+    :visible="showMultiplayerLobby"
+    :is-connected="multiplayer.isConnected.value"
+    :connecting="multiplayer.connecting.value"
+    :room-list="multiplayer.roomList.value"
+    :current-room="multiplayer.currentRoom.value"
+    :is-ready="multiplayer.isReady.value"
+    :opponent-ready="multiplayer.opponentReady.value"
+    :is-game-playing="multiplayer.isGamePlaying.value"
+    :error-message="multiplayer.errorMessage.value"
+    :player-name="multiplayer.playerName.value"
+    @close="toggleMultiplayerLobby"
+    @connect="multiplayer.connect"
+    @create-room="multiplayer.createRoom"
+    @join-room="multiplayer.joinRoom"
+    @leave-room="handleLeaveRoom"
+    @refresh-rooms="multiplayer.refreshRoomList"
+    @toggle-ready="multiplayer.toggleReady"
+    @start-game="multiplayer.startGame"
+    @surrender="multiplayer.surrender"
+  />
+
+  <!-- 对手棋盘小窗 -->
   <OpponentBoard
     ref="opponentBoardRef"
     v-if="multiplayer.isInRoom.value && multiplayer.isGamePlaying.value"
@@ -208,24 +322,24 @@
     :default-color="outgoingColor"
   />
 </template>
+
 <script setup>
-// Vue Tetris App
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+// Vue Tetris App — Redesign v2
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useGameLogic } from './composables/useGameLogic'
 import Leaderboard from './components/Leaderboard.vue'
 import GameOverModal from './components/GameOverModal.vue'
-import GameControls from './components/GameControls.vue'
-import GameStats from './components/GameStats.vue'
 import MobileControls from './components/MobileControls.vue'
-import ThemeSwitcher from './components/ThemeSwitcher.vue'
 import SeasonBackground from './components/SeasonBackground.vue'
 import NextQueue from './components/NextQueue.vue'
 import MultiplayerLobby from './components/MultiplayerLobby.vue'
 import GarbageQueue from './components/GarbageQueue.vue'
 import OpponentBoard from './components/OpponentBoard.vue'
 import GlobalAttackEffect from './components/GlobalAttackEffect.vue'
+import HomeScreen from './components/HomeScreen.vue'
+import GameMenu from './components/GameMenu.vue'
 import { useMultiplayer } from './composables/useMultiplayer'
-import { MULTIPLAYER_CONFIG } from './game/config/gameConfig'
+import { MULTIPLAYER_CONFIG, THEME_THRESHOLDS } from './game/config/gameConfig'
 
 const gameCanvas = ref(null)
 const nextCanvas = ref(null)
@@ -237,6 +351,37 @@ const attackEffectRef = ref(null)
 // 多人游戏状态
 const multiplayer = useMultiplayer()
 const showMultiplayerLobby = ref(false)
+
+// 页面级状态
+const showHome = ref(true)
+const showMenu = ref(false)
+
+// 本地最佳记录
+const RECORDS_KEY = 'tetris.records.v1'
+const records = ref({ classicBest: 0, sprintBest: 0 })
+
+const loadRecords = () => {
+  try {
+    const raw = localStorage.getItem(RECORDS_KEY)
+    if (!raw) return
+    const parsed = JSON.parse(raw)
+    records.value = {
+      classicBest: Number(parsed?.classicBest) || 0,
+      sprintBest: Number(parsed?.sprintBest) || 0
+    }
+  } catch (e) {
+    // localStorage 不可用时静默降级
+  }
+}
+loadRecords()
+
+const persistRecords = () => {
+  try {
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records.value))
+  } catch (e) {
+    // ignore
+  }
+}
 
 const toggleMultiplayerLobby = () => {
   showMultiplayerLobby.value = !showMultiplayerLobby.value
@@ -250,24 +395,14 @@ multiplayer.setOnGameStarting(() => {
 // 移动端硬核模式状态
 const isHardcoreMode = ref(false)
 
-// 长按逻辑
-let longPressTimer = null
-const LONG_PRESS_DURATION = 800 // 长按 800ms 触发
-
-const handleStartPress = (e) => {
-  // 移除长按逻辑
+const handleHardcoreModeChange = (value) => {
+  isHardcoreMode.value = value
+  showSkillText(value ? '硬核模式' : '普通模式', 0)
 }
 
-const handleStartRelease = () => {
-  // 移除长按逻辑
-}
-
-const handleStartBtnClick = () => {
-  if (multiplayer.isInRoom.value) {
-    showSkillText('多人模式下请在对战大厅操作', 2)
-    return
-  }
-  handleStartBtn()
+const handleThemeLock = () => {
+  const locked = toggleThemeLock()
+  showSkillText(locked ? '特效已锁定' : '特效已解锁', 0)
 }
 
 const handleAIClick = () => {
@@ -278,17 +413,6 @@ const handleAIClick = () => {
   toggleAI()
 }
 
-const handleHardcoreModeChange = (value) => {
-  isHardcoreMode.value = value
-  // 显示模式切换提示
-  showSkillText(value ? '硬核模式' : '普通模式', 0)
-}
-
-const handleThemeLock = () => {
-  const locked = toggleThemeLock()
-  showSkillText(locked ? '特效已锁定' : '特效已解锁', 0)
-}
-
 const getComboColor = (c) => {
   const colors = [
     '#ff5722', // 2: Orange Red
@@ -297,18 +421,18 @@ const getComboColor = (c) => {
     '#00e676', // 5: Green
     '#00bcd4', // 6: Cyan
     '#d500f9', // 7: Purple
-    '#ff1744'  // 8+: Red
+    '#ff1744' // 8+: Red
   ]
   return colors[Math.min(c - 2, colors.length - 1)]
 }
 
 const handleRestart = () => {
+  showMenu.value = false
+  showHome.value = false
   if (multiplayer.isInRoom.value) {
     showModal.value = false
-    showMultiplayerLobby.value = true // 重新打开大厅方便准备
-    // 清除上局结果信息
+    showMultiplayerLobby.value = true
     multiplayer.errorMessage.value = ''
-    // 调用逻辑层的重置
     logicRestart()
     return
   }
@@ -316,10 +440,9 @@ const handleRestart = () => {
 }
 
 const handleLeaveRoom = () => {
-  // 先关闭所有弹窗
   showModal.value = false
   showMultiplayerLobby.value = false
-  
+
   multiplayer.leaveRoom()
   resetGame()
 }
@@ -328,7 +451,6 @@ const handleCancelSave = () => {
   logicCancelSave()
   if (multiplayer.isInRoom.value) {
     showMultiplayerLobby.value = true
-    // 清除上局结果信息
     multiplayer.errorMessage.value = ''
   }
 }
@@ -343,14 +465,36 @@ const {
   handleStartBtn, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, currentThemeName,
-  inputType, toggleAI, isAIEnabled,
+  toggleAI, isAIEnabled,
   previewQueue, bagEndIndex, getDrawStrategy,
-  outgoingQueue, incomingQueue, outgoingColor, b2bLevel, b2bCharge,
+  outgoingQueue, incomingQueue, outgoingColor,
   lastAttackAmount, attackTrigger,
   lastTankSendAmount, tankSendTrigger,
   gameMode, gameTimer, gameState,
   showSkillText
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
+
+const modeLabel = computed(() => (gameMode.value === 'CLASSIC' ? '经典' : '竞速'))
+
+const linesLabel = computed(() =>
+  gameMode.value === 'SPRINT' ? `${lines.value} / 40 行` : `${lines.value} 行`
+)
+
+const nextTheme = computed(() => {
+  const current = score.value
+  return THEME_THRESHOLDS.find((t) => t.score > current) || null
+})
+
+const themeProgress = computed(() => {
+  const target = nextTheme.value
+  if (!target) return 100
+  const unlocked = [...THEME_THRESHOLDS]
+    .filter((t) => t.score <= score.value)
+    .sort((a, b) => b.score - a.score)[0]
+  const from = unlocked ? unlocked.score : 0
+  const span = Math.max(1, target.score - from)
+  return Math.min(100, Math.max(0, ((score.value - from) / span) * 100))
+})
 
 const formatTime = (ms) => {
   const totalSeconds = Math.floor(ms / 1000)
@@ -366,8 +510,116 @@ const toggleGameMode = () => {
     return
   }
   gameMode.value = gameMode.value === 'CLASSIC' ? 'SPRINT' : 'CLASSIC'
-  showSkillText(gameMode.value === 'CLASSIC' ? '经典模式' : '40行竞速', 0)
+  showSkillText(gameMode.value === 'CLASSIC' ? '经典模式' : '40 行竞速', 0)
 }
+
+// ---------- 首页 / 菜单 ----------
+const startFromHome = () => {
+  showHome.value = false
+  handleStartBtn()
+}
+
+const selectMode = (mode) => {
+  if (gameMode.value === mode) return
+  if (gameState.state.value === 'READY' || gameState.state.value === 'GAMEOVER') {
+    gameMode.value = mode
+  }
+}
+
+const openMenu = () => {
+  // 开局倒计时期间不打断
+  if (pauseCountdown.value > 0) return
+  // 打开菜单时自动暂停，避免“菜单里游戏还在跑”
+  if (gameState.state.value === 'PLAYING') {
+    handleStartBtn()
+  }
+  showMenu.value = true
+}
+
+const closeMenu = () => {
+  showMenu.value = false
+}
+
+const resumeFromMenu = () => {
+  showMenu.value = false
+  if (isPaused.value) handleStartBtn()
+}
+
+const goHome = () => {
+  showMenu.value = false
+  showMultiplayerLobby.value = false
+  showModal.value = false
+  if (multiplayer.isInRoom.value) {
+    multiplayer.leaveRoom()
+  }
+  resetGame()
+  showHome.value = true
+}
+
+const restartFromMenu = () => {
+  showMenu.value = false
+  showHome.value = false
+  logicRestart()
+}
+
+const openMultiplayerFromMenu = () => {
+  showMenu.value = false
+  toggleMultiplayerLobby()
+}
+
+const openLeaderboardFromMenu = () => {
+  showMenu.value = false
+  toggleLeaderboard()
+}
+
+// 键盘：首页 Enter 开始（阻断输入层重复触发）
+const onKeyDown = (e) => {
+  if (showHome.value) {
+    if (e.key === 'Enter' || e.key === 'NumpadEnter') {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      startFromHome()
+    }
+    return
+  }
+  if (showMenu.value && e.key === 'Escape') {
+    showMenu.value = false
+  }
+}
+
+// 游戏真正开始后收起首页
+watch(
+  () => gameState.state.value,
+  (state) => {
+    if (state === 'PLAYING') showHome.value = false
+  }
+)
+
+// 联机开局时收起首页
+watch(
+  () => multiplayer.isGamePlaying.value,
+  (playing) => {
+    if (playing) showHome.value = false
+  }
+)
+
+// 结算时记录本地最佳
+watch(showModal, (visible) => {
+  if (!visible || multiplayer.isInRoom.value) return
+  if (gameMode.value === 'SPRINT') {
+    if (finalLines.value >= 40 && finalTimer.value > 0) {
+      if (!records.value.sprintBest || finalTimer.value < records.value.sprintBest) {
+        records.value = { ...records.value, sprintBest: Math.round(finalTimer.value) }
+        persistRecords()
+      }
+    }
+    return
+  }
+  if (finalScore.value > records.value.classicBest) {
+    records.value = { ...records.value, classicBest: finalScore.value }
+    persistRecords()
+  }
+})
 
 // 监听攻击产生（飞入本地坦克槽）
 watch(attackTrigger, () => {
@@ -400,8 +652,8 @@ const preventContextMenu = (e) => {
 
 onMounted(() => {
   document.addEventListener('contextmenu', preventContextMenu)
-  
-  // 注册多人游戏结束回调
+  window.addEventListener('keydown', onKeyDown, true)
+
   if (multiplayer) {
     multiplayer.setOnGameEnd(() => {
       showMultiplayerLobby.value = false
@@ -411,21 +663,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('contextmenu', preventContextMenu)
+  window.removeEventListener('keydown', onKeyDown, true)
 })
 </script>
-
-<style scoped>
-.close-btn {
-  position: absolute;
-  top: 10px;
-  right: 15px;
-  font-size: 28px;
-  cursor: pointer;
-  color: #aaa;
-  line-height: 1;
-  z-index: 10;
-}
-.close-btn:hover {
-  color: #fff;
-}
-</style>

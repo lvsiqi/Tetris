@@ -56,8 +56,8 @@ let lastQueueTypes = []
 let bombIndices = []
 // Canvas 是否已初始化
 let canvasInitialized = false
-// 是否为移动端
-const isMobile = window.innerWidth <= 768
+// 是否为移动端（与样式断点保持一致）
+const isMobile = window.matchMedia('(max-width: 899px), (pointer: coarse)').matches
 
 // 判断是否需要绘制（桌面端始终绘制，移动端仅硬核模式绘制）
 const shouldRender = () => {

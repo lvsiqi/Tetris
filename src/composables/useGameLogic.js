@@ -12,6 +12,13 @@ import { getPresetById } from '../game/config/garbageConfig'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInstance = null) {
   let engine = null
+  let sprintCountdownTimer = null
+  const clearSprintCountdown = () => {
+    if (sprintCountdownTimer) {
+      clearInterval(sprintCountdownTimer)
+      sprintCountdownTimer = null
+    }
+  }
   const inputManager = ref(null)
   const isThemeLocked = ref(false)
   const inputType = ref('keyboard')
@@ -383,6 +390,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   })
 
   onUnmounted(() => {
+    clearSprintCountdown()
     if (engine) {
       engine.destroy()
     }
@@ -395,6 +403,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   })
 
   function handleStartBtn() {
+    // 开局倒计时期间避免重复触发开始/暂停
+    if (gameState.pauseCountdown.value > 0) return
     if (engine.isGameOver) {
       startGame()
     } else if (!engine.animationId && !engine.isPaused) {
@@ -454,11 +464,12 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     // 40行竞速模式：显示倒计时
     if (gameState.gameMode.value === 'SPRINT') {
+      clearSprintCountdown()
       gameState.pauseCountdown.value = 3
-      const countdownInterval = setInterval(() => {
+      sprintCountdownTimer = setInterval(() => {
         gameState.pauseCountdown.value--
         if (gameState.pauseCountdown.value <= 0) {
-          clearInterval(countdownInterval)
+          clearSprintCountdown()
           // 倒计时结束，启动游戏
           engine.start(startOptions)
           gameState.state.value = GAME_STATES.PLAYING
@@ -504,7 +515,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       previewQueue.value = engine.getPreviewQueue()
       bagEndIndex.value = engine.getBagEndIndex()
     }
+    clearSprintCountdown()
+    gameState.pauseCountdown.value = 0
     gameState.resetGameState()
+    gameState.state.value = GAME_STATES.READY
     gameState.startBtnText.value = '开始游戏'
 
     // 确保输入循环运行（如果之前被暂停停止了）

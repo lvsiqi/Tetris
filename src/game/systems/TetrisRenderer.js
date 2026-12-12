@@ -17,7 +17,10 @@ export class TetrisRenderer {
         this.staticCanvas = document.createElement('canvas')
         this.staticCtx = this.staticCanvas.getContext('2d')
 
+        this.renderScale = 1
+        this.lastDpr = window.devicePixelRatio || 1
         this.initCanvas()
+        this.setupAutoResize()
         this.isDirty = true // 标记静态层是否需要重绘
         this.hasBombs = false // 标记是否有炸弹需要动画
         this.currentTheme = 'classic' // 默认主题
@@ -195,9 +198,14 @@ export class TetrisRenderer {
         neighbors.forEach(theme => this._preloadTheme(theme))
     }
 
-    initCanvas() {
-        const dpr = window.devicePixelRatio || 1
-        
+    initCanvas(scale = this.renderScale) {
+        // 渲染缩放：CSS 尺寸可能大于/小于 300x660 的逻辑尺寸，
+        // 按实际显示宽度提升/降低像素密度，避免棋盘被拉伸后发虚。
+        const ratio = window.devicePixelRatio || 1
+        const dpr = Math.min(4, Math.max(0.5, ratio * scale))
+        this.renderScale = scale
+        this.lastDpr = ratio
+
         // 1. 计算逻辑尺寸
         // 增加 2 格高度作为“缓冲区”（Vanishing Zone），模拟主流游戏的 22 格高度
         this.bufferRows = 2
@@ -225,6 +233,33 @@ export class TetrisRenderer {
         this.holdCanvas.width = previewSize * dpr
         this.holdCanvas.height = previewSize * dpr
         this.holdCtx.scale(dpr, dpr)
+    }
+
+    setupAutoResize() {
+        if (typeof ResizeObserver === 'undefined') return
+        this._resizeObserver = new ResizeObserver(() => this.syncDisplayScale())
+        this._resizeObserver.observe(this.canvas.parentElement || this.canvas)
+        this._onWindowResize = () => this.syncDisplayScale()
+        window.addEventListener('resize', this._onWindowResize)
+    }
+
+    syncDisplayScale() {
+        const rect = this.canvas.getBoundingClientRect()
+        if (!rect.width) return
+        const logicalWidth = COLS * BLOCK_SIZE
+        const scale = Math.max(0.4, Math.min(2.5, rect.width / logicalWidth))
+        const dpr = window.devicePixelRatio || 1
+        if (Math.abs(scale - this.renderScale) < 0.02 && dpr === this.lastDpr) return
+        this.initCanvas(scale)
+        this.isDirty = true
+        this.forceRedrawNext = true
+    }
+
+    destroy() {
+        this._resizeObserver?.disconnect()
+        if (this._onWindowResize) {
+            window.removeEventListener('resize', this._onWindowResize)
+        }
     }
 
     markDirty() {

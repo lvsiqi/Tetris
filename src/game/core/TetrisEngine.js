@@ -1352,6 +1352,7 @@ export class TetrisEngine {
         if (this.aiWorker) {
             this.aiWorker.terminate()
         }
+        this.renderer?.destroy?.()
     }
 
     executeAIAction(action) {
