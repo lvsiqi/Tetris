@@ -58,7 +58,7 @@
         /* 不创建 stacking context，让 HUD/控制舱的 z-index 能压过对手小窗 */
         position: relative;
 
-        --hud-h: 82px;
+        --hud-h: 62px;
         --controls-h: clamp(150px, 19.5vh, 178px);
         --hud-cell: clamp(40px, 11.5vw, 48px);
         --hud-theme: clamp(44px, 12vw, 52px);
@@ -368,7 +368,7 @@
         right: auto;
         width: auto;
         height: 100%;
-        padding: 2px;
+        padding: 1px;
         z-index: 130;
         border: 1px solid var(--mech-line);
         border-top: 2px solid var(--mech-teal);
@@ -393,14 +393,15 @@
 
     .mobile-side-actions .ui-icon {
         display: flex;
-        flex-direction: column;
+        flex-direction: row;
         align-items: center;
         justify-content: center;
-        gap: 3px;
+        gap: 2px;
         flex: 1 1 0;
         width: 100%;
         height: auto;
         min-height: 0;
+        padding: 0;
         border: none;
         border-radius: 2px;
         background: transparent;
@@ -412,7 +413,7 @@
     }
 
     .mobile-side-actions .pod-glyph {
-        font-size: 14px;
+        font-size: 11px;
         font-weight: 700;
         line-height: 1;
         text-shadow: 0 0 6px rgba(78, 204, 163, 0.45);
@@ -420,8 +421,9 @@
 
     .mobile-side-actions .pod-label {
         font-family: var(--font-ui);
-        font-size: 7px;
-        letter-spacing: 0.1em;
+        font-size: 6.5px;
+        line-height: 1;
+        letter-spacing: 0.02em;
         color: var(--mech-muted);
         text-shadow: none;
     }
@@ -484,7 +486,7 @@
 /* 窄屏：进一步压缩 HUD，保证分数可读 */
 @media (max-width: 360px) {
     .stage {
-        --hud-h: 76px;
+        --hud-h: 58px;
         --hud-cell: 36px;
         --hud-theme: 40px;
         --hud-actions: 36px;
@@ -507,11 +509,11 @@
     }
 
     .mobile-side-actions .pod-glyph {
-        font-size: 13px;
+        font-size: 10px;
     }
 
     .mobile-side-actions .pod-label {
-        font-size: 6.5px;
+        font-size: 6px;
     }
 }
 
@@ -679,7 +681,7 @@
 /* 极窄屏（320px 左右）：收紧 HUD，避免时间与等级挤压主题框 */
 @media (max-width: 340px) {
     .stage {
-        --hud-h: 72px;
+        --hud-h: 56px;
         --hud-cell: 32px;
         --hud-theme: 34px;
         --hud-actions: 32px;
