@@ -252,9 +252,9 @@ export default {
 
     // 指针松开事件
     const onPointerUp = () => {
-      // 完整视图用右上角按钮最小化；折叠状态点击任意位置展开，避免误触
-      if (!hasDragged.value && isMinimized.value) {
-        isMinimized.value = false
+      // 点击任意位置切换折叠/展开；拖动超过阈值时不触发
+      if (!hasDragged.value) {
+        isMinimized.value = !isMinimized.value
         initialRect.value = null
       }
 
@@ -909,9 +909,39 @@ export default {
   }
 
   .opponent-board-container.is-minimized {
-    min-width: 96px;
-    height: 32px;
-    padding: 0 8px;
+    width: 40px;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+  }
+
+  .opponent-board-container.is-minimized .minimized-card {
+    justify-content: center;
+    gap: 0;
+  }
+
+  .opponent-board-container.is-minimized .mini-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+    flex-basis: 22px;
+  }
+
+  .opponent-board-container.is-minimized .mini-presence {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 4px;
+    height: 4px;
+    flex-basis: 4px;
+  }
+
+  .opponent-board-container.is-minimized .mini-score,
+  .opponent-board-container.is-minimized .mini-expand {
+    display: none;
   }
 
   .board-canvas-wrapper canvas {
