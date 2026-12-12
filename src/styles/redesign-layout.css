@@ -389,11 +389,6 @@ button {
     color: var(--brand);
 }
 
-/* 40 行进度已移到右侧目标面板，隐藏棋盘内旧进度槽 */
-.sprint-progress {
-    display: none !important;
-}
-
 /* ---------- 按钮 ---------- */
 .ui-btn {
     display: inline-flex;
