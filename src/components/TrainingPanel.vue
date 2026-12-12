@@ -24,6 +24,13 @@
             <span class="training-card-desc">{{ drill.description }}</span>
             <span class="training-card-goal">{{ drill.goalText }}</span>
           </button>
+
+          <button class="training-card" type="button" @click="$emit('custom')">
+            <span class="training-card-kicker">CUSTOM</span>
+            <span class="training-card-name">自定义题面</span>
+            <span class="training-card-desc">自己摆墙、屋檐和起始方块，练习任何 T-Spin / All-Spin。</span>
+            <span class="training-card-goal">无目标 · 观察 Spin 判定</span>
+          </button>
         </div>
 
         <footer class="training-foot">
@@ -42,7 +49,7 @@ defineProps({
   visible: Boolean
 })
 
-defineEmits(['close', 'select'])
+defineEmits(['close', 'select', 'custom'])
 
 const drills = TRAINING_DRILLS
 </script>

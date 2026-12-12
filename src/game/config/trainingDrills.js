@@ -8,7 +8,7 @@ const emptyBoard = () =>
  * - 井宽 holeEnd - holeStart + 1
  * - 井顶加一块“屋檐”，方便练习旋转塞入 / All-Spin
  */
-function wellBoard(holeStart, holeEnd, roof = true) {
+function wellBoard(holeStart, holeEnd, roof = true, roofRow = ROWS - 2) {
     const board = emptyBoard()
     const top = ROWS - 4
     for (let y = top; y < ROWS; y++) {
@@ -18,8 +18,8 @@ function wellBoard(holeStart, holeEnd, roof = true) {
             }
         }
     }
-    if (roof && top > 0) {
-        board[top - 1][holeStart] = BLOCK_TYPES.I
+    if (roof && roofRow >= 0 && roofRow < ROWS) {
+        board[roofRow][holeStart] = BLOCK_TYPES.I
     }
     return board
 }
@@ -29,21 +29,11 @@ export const TRAINING_DRILLS = [
         id: 'tspin',
         name: 'T-Spin 槽',
         kicker: 'T-SPIN',
-        description: '三格宽竖井 + 屋檐。试着用 T 旋转进入并消除至少一行。',
-        goalText: 'T-Spin · 至少 1 行',
+        description: '三格宽竖井 + 屋檐。提示：右移两格、顺转三次、落底后再顺转一次。',
+        goalText: 'T-Spin（含 Mini）· 至少 1 行',
         piece: BLOCK_TYPES.T,
         board: wellBoard(4, 6, true),
         goal: { spin: 't-spin', lines: 1 }
-    },
-    {
-        id: 'allspin',
-        name: 'All-Spin 井',
-        kicker: 'ALL-SPIN',
-        description: '两格宽窄井。S / Z / L / J / I 都可以尝试，检测任意 Spin。',
-        goalText: '任意 Spin · 至少 1 行',
-        piece: BLOCK_TYPES.S,
-        board: wellBoard(4, 5, true),
-        goal: { spin: 'any', lines: 1 }
     },
     {
         id: 'free',

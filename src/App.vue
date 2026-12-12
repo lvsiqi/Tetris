@@ -338,6 +338,13 @@
     :visible="showTrainingPanel"
     @close="showTrainingPanel = false"
     @select="handleTrainingSelect"
+    @custom="openTrainingEditor"
+  />
+
+  <TrainingEditor
+    :visible="showTrainingEditor"
+    @close="showTrainingEditor = false"
+    @start="handleCustomTraining"
   />
 
   <!-- 菜单 -->
@@ -446,6 +453,7 @@ import OpponentBoard from './components/OpponentBoard.vue'
 import GlobalAttackEffect from './components/GlobalAttackEffect.vue'
 import ThemeCollection from './components/ThemeCollection.vue'
 import TrainingPanel from './components/TrainingPanel.vue'
+import TrainingEditor from './components/TrainingEditor.vue'
 import HomeScreen from './components/HomeScreen.vue'
 import GameMenu from './components/GameMenu.vue'
 import { useMultiplayer } from './composables/useMultiplayer'
@@ -468,6 +476,7 @@ const showHome = ref(true)
 const showMenu = ref(false)
 const showThemeCollection = ref(false)
 const showTrainingPanel = ref(false)
+const showTrainingEditor = ref(false)
 
 // 本地最佳记录
 const RECORDS_KEY = 'tetris.records.v1'
@@ -741,6 +750,26 @@ const handleTrainingSelect = (drill) => {
   showTrainingPanel.value = false
   showHome.value = false
   startTraining(drill)
+}
+
+const openTrainingEditor = () => {
+  showTrainingPanel.value = false
+  showTrainingEditor.value = true
+}
+
+const handleCustomTraining = ({ board, piece }) => {
+  showTrainingEditor.value = false
+  showTrainingPanel.value = false
+  showHome.value = false
+  startTraining({
+    id: 'custom',
+    name: '自定义题面',
+    goalText: '无目标 · 任意 Spin',
+    description: '自定义棋盘',
+    board,
+    piece,
+    goal: null
+  })
 }
 
 const linesLabel = computed(() =>
