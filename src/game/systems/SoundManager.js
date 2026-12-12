@@ -83,10 +83,15 @@ export class SoundManager {
         const convolver = ctx.createConvolver()
         convolver.buffer = this.createImpulseResponse(0.55, 2.6)
         const wet = ctx.createGain()
-        wet.gain.value = 0.16
+        wet.gain.value = 0.11
+        const reverbTone = ctx.createBiquadFilter()
+        reverbTone.type = 'lowpass'
+        reverbTone.frequency.value = 2400
+        reverbTone.Q.value = 0.6
         this.reverbIn = ctx.createGain()
         this.reverbIn.gain.value = AUDIO_MIX.bus
-        this.reverbIn.connect(convolver)
+        this.reverbIn.connect(reverbTone)
+        reverbTone.connect(convolver)
         convolver.connect(wet)
         wet.connect(this.master)
 
@@ -435,20 +440,22 @@ export class SoundManager {
 
         if (this.playSample('move', v * this.sampleVolume, { rate: pitch, pan })) return
 
-        this.noise({
-            duration: 0.012,
-            gain: v * 0.5,
-            filterType: 'bandpass',
-            freq: 3400 * pitch,
-            q: 1.2,
-            pan
-        })
         this.tone({
             type: 'triangle',
-            freq: 1500 * pitch,
-            freqEnd: 980,
-            duration: 0.02,
-            gain: v * 0.32,
+            freq: 420 * pitch,
+            freqEnd: 300,
+            duration: 0.022,
+            gain: v * 0.65,
+            attack: 0.001,
+            pan
+        })
+        this.noise({
+            duration: 0.008,
+            gain: v * 0.06,
+            filterType: 'lowpass',
+            freq: 1100 * pitch,
+            freqEnd: 700,
+            q: 0.7,
             pan
         })
     }
@@ -461,22 +468,32 @@ export class SoundManager {
 
         if (this.playSample('rotate', v * this.sampleVolume, { rate: pitch, pan })) return
 
-        this.noise({
-            duration: 0.018,
-            gain: v * 0.55,
-            filterType: 'bandpass',
-            freq: 2300 * pitch,
-            q: 1.6,
-            pan
-        })
         this.tone({
             type: 'sine',
-            freq: 560 * pitch,
-            freqEnd: 420,
-            duration: 0.05,
-            gain: v * 0.8,
+            freq: 380 * pitch,
+            freqEnd: 300,
+            duration: 0.04,
+            gain: v * 0.7,
+            attack: 0.001,
             pan,
-            reverb: 0.06
+            reverb: 0.04
+        })
+        this.tone({
+            type: 'triangle',
+            freq: 760 * pitch,
+            freqEnd: 620,
+            duration: 0.022,
+            gain: v * 0.18,
+            pan
+        })
+        this.noise({
+            duration: 0.008,
+            gain: v * 0.04,
+            filterType: 'lowpass',
+            freq: 900 * pitch,
+            freqEnd: 600,
+            q: 0.6,
+            pan
         })
     }
 
@@ -514,27 +531,27 @@ export class SoundManager {
 
         this.tone({
             type: 'triangle',
-            freq: 220 * pitch,
-            freqEnd: 145,
-            duration: 0.042,
-            gain: v * 0.26 * punch,
+            freq: 210 * pitch,
+            freqEnd: 140,
+            duration: 0.045,
+            gain: v * 0.38 * punch,
+            attack: 0.001
+        })
+        this.tone({
+            type: 'sine',
+            freq: 900 * pitch,
+            freqEnd: 700,
+            duration: 0.012,
+            gain: v * 0.08,
             attack: 0.001
         })
         this.noise({
-            duration: 0.016,
-            gain: v * 0.045 * (1 + clamp(intensity, 0, 1) * 0.25),
-            filterType: 'bandpass',
-            freq: 1500 * pitch,
-            freqEnd: 1100,
-            q: 1.8
-        })
-        this.noise({
-            duration: 0.01,
-            gain: v * 0.03,
+            duration: 0.012,
+            gain: v * 0.035 * (1 + clamp(intensity, 0, 1) * 0.2),
             filterType: 'lowpass',
-            freq: 480,
-            freqEnd: 300,
-            q: 0.6
+            freq: 1000 * pitch,
+            freqEnd: 650,
+            q: 0.7
         })
     }
 
@@ -548,19 +565,19 @@ export class SoundManager {
 
         this.tone({
             type: 'triangle',
-            freq: 300 * pitch,
-            freqEnd: 190,
-            duration: 0.026,
-            gain: v * 0.22,
+            freq: 280 * pitch,
+            freqEnd: 180,
+            duration: 0.028,
+            gain: v * 0.28,
             attack: 0.001
         })
         this.noise({
-            duration: 0.012,
-            gain: v * 0.05,
-            filterType: 'bandpass',
-            freq: 2100,
-            freqEnd: 1500,
-            q: 1.6
+            duration: 0.008,
+            gain: v * 0.03,
+            filterType: 'lowpass',
+            freq: 1200,
+            freqEnd: 800,
+            q: 0.6
         })
     }
 
@@ -573,14 +590,14 @@ export class SoundManager {
         if (this.playSample(['hardDrop', 'harddrop'], v * this.sampleVolume * strength)) return
 
         this.noise({
-            duration: 0.08,
-            gain: v * 0.14 * strength,
-            filterType: 'bandpass',
-            freq: 400,
-            freqEnd: 2600,
-            q: 1.1
+            duration: 0.06,
+            gain: v * 0.1 * strength,
+            filterType: 'lowpass',
+            freq: 700,
+            freqEnd: 180,
+            q: 0.7
         })
-        this.thump(95, 55, 0.1, v * 0.12 * strength)
+        this.thump(100, 55, 0.09, v * 0.16 * strength)
     }
 
     hold() {
@@ -637,22 +654,24 @@ export class SoundManager {
         if (count === 4) {
             this.thump(130.81, 130.81, 0.5, v * 0.35, 0, 0.2)
             this.noise({
-                duration: 0.32,
-                gain: v * 0.12,
-                filterType: 'highpass',
-                freq: 6000,
-                q: 0.7,
-                reverb: 0.25
+                duration: 0.22,
+                gain: v * 0.035,
+                filterType: 'lowpass',
+                freq: 3200,
+                freqEnd: 1600,
+                q: 0.6,
+                reverb: 0.12
             })
         } else if (count >= 2) {
             this.noise({
-                duration: 0.18,
-                gain: v * 0.06,
-                filterType: 'highpass',
-                freq: 5000,
-                q: 0.8,
+                duration: 0.12,
+                gain: v * 0.03,
+                filterType: 'lowpass',
+                freq: 2800,
+                freqEnd: 1600,
+                q: 0.6,
                 start: 0.03,
-                reverb: 0.2
+                reverb: 0.1
             })
         }
 
@@ -825,10 +844,12 @@ export class SoundManager {
         })
         this.thump(85, 28, 0.5, v * 0.5, 0, 0.3)
         this.noise({
-            duration: 0.05,
-            gain: v * 0.18,
-            filterType: 'highpass',
-            freq: 2200
+            duration: 0.06,
+            gain: v * 0.08,
+            filterType: 'lowpass',
+            freq: 900,
+            freqEnd: 220,
+            q: 0.6
         })
     }
 
