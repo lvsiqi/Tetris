@@ -39,6 +39,11 @@
           <em>英雄榜</em>
         </button>
 
+        <button class="menu-item" type="button" @click="$emit('themes')">
+          <span>主题收藏</span>
+          <em>Gallery</em>
+        </button>
+
         <button class="menu-item" type="button" @click="$emit('restart')">
           <span>重新开始</span>
           <em>Restart</em>
@@ -117,6 +122,7 @@ defineEmits([
   'ai',
   'multiplayer',
   'leaderboard',
+  'themes',
   'sound-volume',
   'toggle-sound'
 ])

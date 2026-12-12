@@ -302,6 +302,10 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     engine.sound?.setVolume(pendingSoundVolume)
     engine.sound?.setEnabled(!pendingSoundMuted)
 
+    // 失焦/切后台自动暂停，避免回来时已经掉块
+    window.addEventListener('blur', pauseForFocus)
+    document.addEventListener('visibilitychange', onVisibilityForPause)
+
     // 绑定多人游戏
     if (multiplayerInstance) {
       multiplayerInstance.bindGameEngine(engine)
@@ -415,6 +419,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
   onUnmounted(() => {
     clearSprintCountdown()
+    window.removeEventListener('blur', pauseForFocus)
+    document.removeEventListener('visibilitychange', onVisibilityForPause)
     if (engine) {
       engine.destroy()
     }
@@ -425,6 +431,19 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       multiplayerInstance.unbindGameEngine()
     }
   })
+
+  function pauseForFocus() {
+    if (!engine || engine.isGameOver) return
+    // 多人对局不允许靠失焦暂停规避攻击
+    if (multiplayerInstance?.isInRoom?.value) return
+    if (gameState.pauseCountdown.value > 0) return
+    if (gameState.state.value !== GAME_STATES.PLAYING || gameState.isPaused.value) return
+    handleStartBtn()
+  }
+
+  function onVisibilityForPause() {
+    if (document.hidden) pauseForFocus()
+  }
 
   function handleStartBtn() {
     // 开局倒计时期间避免重复触发开始/暂停
@@ -632,6 +651,20 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     }
   }
 
+  function selectTheme(name) {
+    if (!engine) return false
+    const entry = THEME_THRESHOLDS.find((item) => item.theme === name)
+    if (!entry || themeUnlockScore.value < entry.score) return false
+
+    if (gameState.currentThemeName.value !== name) {
+      engine.setTheme(name)
+      gameState.currentThemeName.value = name
+    }
+    // 手动选择后锁定，避免自动解锁覆盖玩家偏好
+    isThemeLocked.value = true
+    return true
+  }
+
   function setSoundVolume(value) {
     pendingSoundVolume = Math.min(1, Math.max(0, Number(value) || 0))
     engine?.sound?.setVolume(pendingSoundVolume)
@@ -782,6 +815,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     stopMobileAction: touchControls.stopMobileAction,
     toggleThemeLock,
     cycleTheme,
+    selectTheme,
     getDrawStrategy,
     toggleAI,
     setSoundVolume,

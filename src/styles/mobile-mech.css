@@ -487,3 +487,26 @@
         font-size: 6.5px;
     }
 }
+
+/* Sprint PB pace（移动 HUD） */
+.ms-pace {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-num);
+    font-size: 7px;
+    font-style: normal;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #8fb8c8;
+    white-space: nowrap;
+}
+
+.ms-pace.is-ahead {
+    color: var(--success);
+    text-shadow: 0 0 8px rgba(60, 227, 143, 0.35);
+}
+
+.ms-pace.is-behind {
+    color: var(--danger);
+    text-shadow: 0 0 8px rgba(255, 84, 112, 0.3);
+}

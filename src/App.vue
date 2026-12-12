@@ -46,6 +46,11 @@
             <div class="ms-score">
               <span>{{ gameMode === 'SPRINT' ? '时间' : '分数' }}</span>
               <b>{{ gameMode === 'SPRINT' ? formatTime(gameTimer) : score.toLocaleString() }}</b>
+              <em
+                v-if="sprintPace"
+                class="ms-pace"
+                :class="{ 'is-ahead': sprintPace.delta < 0, 'is-behind': sprintPace.delta > 0 }"
+              >{{ sprintPace.label }} {{ formatPace(sprintPace.delta) }}</em>
             </div>
             <div class="ms-meta">
               <div>
@@ -65,6 +70,15 @@
               {{ gameMode === 'SPRINT' ? formatTime(gameTimer) : score.toLocaleString() }}
             </span>
             <span class="stats-sub">LV {{ level }} · {{ linesLabel }}</span>
+            <div
+              v-if="sprintPace"
+              class="sprint-pace"
+              :class="{ 'is-ahead': sprintPace.delta < 0, 'is-behind': sprintPace.delta > 0 }"
+            >
+              <span>{{ sprintPace.label }}</span>
+              <b>{{ formatPace(sprintPace.delta) }}</b>
+              <em>vs PB</em>
+            </div>
           </div>
           <div class="stats-rows">
             <div class="stat-line">
@@ -289,6 +303,16 @@
     @select-mode="selectMode"
     @multiplayer="toggleMultiplayerLobby"
     @leaderboard="toggleLeaderboard"
+    @themes="openThemeCollection"
+  />
+
+  <!-- 主题收藏 -->
+  <ThemeCollection
+    :visible="showThemeCollection"
+    :unlock-score="themeUnlockScore"
+    :current-theme="currentThemeName"
+    @close="showThemeCollection = false"
+    @select="handleThemeSelect"
   />
 
   <!-- 菜单 -->
@@ -311,6 +335,7 @@
     @ai="handleAIClick"
     @multiplayer="openMultiplayerFromMenu"
     @leaderboard="openLeaderboardFromMenu"
+    @themes="openThemeCollection"
   />
 
   <!-- 排行榜抽屉 -->
@@ -394,6 +419,7 @@ import MultiplayerLobby from './components/MultiplayerLobby.vue'
 import GarbageQueue from './components/GarbageQueue.vue'
 import OpponentBoard from './components/OpponentBoard.vue'
 import GlobalAttackEffect from './components/GlobalAttackEffect.vue'
+import ThemeCollection from './components/ThemeCollection.vue'
 import HomeScreen from './components/HomeScreen.vue'
 import GameMenu from './components/GameMenu.vue'
 import { useMultiplayer } from './composables/useMultiplayer'
@@ -414,10 +440,11 @@ const showMultiplayerLobby = ref(false)
 // 页面级状态
 const showHome = ref(true)
 const showMenu = ref(false)
+const showThemeCollection = ref(false)
 
 // 本地最佳记录
 const RECORDS_KEY = 'tetris.records.v1'
-const records = ref({ classicBest: 0, sprintBest: 0 })
+const records = ref({ classicBest: 0, sprintBest: 0, sprintSplits: [] })
 
 const {
   prefs,
@@ -435,7 +462,13 @@ const loadRecords = () => {
     const parsed = JSON.parse(raw)
     records.value = {
       classicBest: Number(parsed?.classicBest) || 0,
-      sprintBest: Number(parsed?.sprintBest) || 0
+      sprintBest: Number(parsed?.sprintBest) || 0,
+      sprintSplits: Array.isArray(parsed?.sprintSplits)
+        ? parsed.sprintSplits.slice(0, 4).map((value) => {
+            const split = Number(value)
+            return Number.isFinite(split) && split > 0 ? split : null
+          })
+        : []
     }
   } catch (e) {
     // localStorage 不可用时静默降级
@@ -449,6 +482,20 @@ const persistRecords = () => {
   } catch (e) {
     // ignore
   }
+}
+
+// Sprint 分段 PB pace
+const sprintSplits = ref([null, null, null, null])
+const sprintPace = ref(null)
+
+const resetSprintPace = () => {
+  sprintSplits.value = [null, null, null, null]
+  sprintPace.value = null
+}
+
+const formatPace = (delta) => {
+  const sign = delta < 0 ? '−' : '+'
+  return `${sign}${(Math.abs(delta) / 1000).toFixed(2)}s`
 }
 
 const toggleMultiplayerLobby = () => {
@@ -533,7 +580,7 @@ const {
   milestoneText, showMilestone, milestoneLevel,
   handleStartBtn, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
   startMobileAction, stopMobileAction,
-  toggleThemeLock, cycleTheme, currentThemeName,
+  toggleThemeLock, cycleTheme, selectTheme, currentThemeName,
   toggleAI, isAIEnabled,
   previewQueue, bagEndIndex, getDrawStrategy,
   outgoingQueue, incomingQueue, outgoingColor,
@@ -551,6 +598,38 @@ if (prefs.value.mode === 'SPRINT' || prefs.value.mode === 'CLASSIC') {
 }
 setThemeBaseline(Math.max(records.value.classicBest, prefs.value.themeBest))
 setPreferredTheme(prefs.value.theme)
+
+// Sprint 分段 PB pace（需等 gameState/lines/gameTimer 初始化后注册）
+watch(
+  () => gameState.state.value,
+  (state) => {
+    if (state === 'READY') resetSprintPace()
+  }
+)
+
+watch(lines, (next, previous) => {
+  if (gameMode.value !== 'SPRINT') return
+  const from = previous ?? 0
+  if (next <= from) {
+    if (next === 0) resetSprintPace()
+    return
+  }
+
+  const checkpoints = [10, 20, 30, 40]
+  checkpoints.forEach((checkpoint, index) => {
+    if (from < checkpoint && next >= checkpoint && sprintSplits.value[index] == null) {
+      const split = Math.round(gameTimer.value)
+      sprintSplits.value[index] = split
+      const pb = Number(records.value.sprintSplits?.[index])
+      if (Number.isFinite(pb) && pb > 0) {
+        sprintPace.value = {
+          label: `${checkpoint}L`,
+          delta: split - pb
+        }
+      }
+    }
+  })
+})
 setSoundVolume(prefs.value.soundVolume)
 setSoundMuted(prefs.value.soundMuted)
 
@@ -569,6 +648,15 @@ watch(combo, (value) => {
   }
 })
 onUnmounted(() => clearTimeout(comboTimer))
+
+const openThemeCollection = () => {
+  showThemeCollection.value = true
+}
+
+const handleThemeSelect = (theme) => {
+  selectTheme(theme)
+  showThemeCollection.value = false
+}
 
 const handleSoundVolume = (value) => {
   const volume = Math.min(1, Math.max(0, Number(value) || 0))
@@ -738,7 +826,13 @@ watch(showModal, (visible) => {
   if (gameMode.value === 'SPRINT') {
     if (finalLines.value >= 40 && finalTimer.value > 0) {
       if (!records.value.sprintBest || finalTimer.value < records.value.sprintBest) {
-        records.value = { ...records.value, sprintBest: Math.round(finalTimer.value) }
+        const splits = sprintSplits.value.map((value) => (value == null ? null : Math.round(value)))
+        if (splits[3] == null) splits[3] = Math.round(finalTimer.value)
+        records.value = {
+          ...records.value,
+          sprintBest: Math.round(finalTimer.value),
+          sprintSplits: splits
+        }
         persistRecords()
       }
     }

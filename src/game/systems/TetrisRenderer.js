@@ -4,6 +4,7 @@ import { EFFECT_TUNING } from '../config/effectsConfig'
 import { THEME_THRESHOLDS } from '../config/gameConfig'
 import { isDynamic, getRenderColor } from '../utils/BlockBehavior'
 import { drawClassicStyle, drawClassicLock } from '../themes/classic'
+import { THEME_LOADERS } from '../themes/registry'
 
 export class TetrisRenderer {
     constructor(canvas, nextCanvas, holdCanvas) {
@@ -57,34 +58,7 @@ export class TetrisRenderer {
             }
         }
         
-        this.themeLoaders = {
-            'classic': () => Promise.resolve({ drawClassicStyle, drawClassicLock }),
-            'jelly': () => import('../themes/jelly'),
-            'neon': () => import('../themes/neon'),
-            'origami': () => import('../themes/origami'),
-            'pixel': () => import('../themes/pixel'),
-            'blueprint': () => import('../themes/blueprint'),
-            'bubble': () => import('../themes/bubble'),
-            'steampunk': () => import('../themes/steampunk'),
-            'runes': () => import('../themes/runes'),
-            'chalk': () => import('../themes/chalk'),
-            'ascii': () => import('../themes/ascii'),
-            'constellation': () => import('../themes/constellation'),
-            'universe': () => import('../themes/universe'),
-            'glitch': () => import('../themes/glitch'),
-            'go': () => import('../themes/go'),
-            'crystal': () => import('../themes/crystal'),
-            'lego': () => import('../themes/lego'),
-            'hologram': () => import('../themes/hologram'),
-            'circuit': () => import('../themes/circuit'),
-            'comic': () => import('../themes/comic'),
-            'alchemy': () => import('../themes/alchemy'),
-            'porcelain': () => import('../themes/porcelain'),
-            'stainedglass': () => import('../themes/stainedglass'),
-            'chineseChess': () => import('../themes/chineseChess'),
-            'cosmicGlow': () => import('../themes/cosmicGlow'),
-            'abyss': () => import('../themes/abyss')
-        }
+        this.themeLoaders = THEME_LOADERS
     }
 
     setParticleSystem(particleSystem) {

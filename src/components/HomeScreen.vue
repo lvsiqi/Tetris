@@ -63,6 +63,7 @@
         <div class="home-secondary">
           <button type="button" @click="$emit('multiplayer')">多人对战</button>
           <button type="button" @click="$emit('leaderboard')">排行榜</button>
+          <button type="button" @click="$emit('themes')">主题收藏</button>
         </div>
 
         <div class="home-keys" aria-hidden="true">
@@ -94,7 +95,7 @@ defineProps({
   }
 })
 
-defineEmits(['start', 'select-mode', 'multiplayer', 'leaderboard'])
+defineEmits(['start', 'select-mode', 'multiplayer', 'leaderboard', 'themes'])
 
 const formatTime = (ms) => {
   if (!ms || ms <= 0) return '—'

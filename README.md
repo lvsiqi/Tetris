@@ -26,6 +26,10 @@
 | --- | --- |
 | ![桌面端对手小窗](docs/design-v2/opponent-desktop.webp) | ![移动端对手小窗](docs/design-v2/opponent-mobile.webp) |
 
+| 主题收藏 | 战绩分享卡 |
+| --- | --- |
+| ![主题收藏](docs/design-v2/theme-wall-desktop.webp) | ![战绩分享卡](docs/design-v2/share-card.webp) |
+
 > 更多预览：`docs/design-v2/`（排行榜、平板）。
 
 ## 目录结构
@@ -39,7 +43,9 @@ vue-tetris-h5/
 │   ├── components/     # UI 组件
 │   │   ├── GameOverModal.vue   # 游戏结束弹窗
 │   │   ├── GarbageQueue.vue    # 垃圾行双槽位显示 (TETR.IO风格)
-│   │   ├── GameMenu.vue        # 游戏内菜单（模式/主题/AI/联机/排行榜）
+│   │   ├── GameMenu.vue        # 游戏内菜单（模式/主题/AI/联机/排行榜/收藏）
+│   │   ├── ThemeCollection.vue # 主题收藏墙
+│   │   ├── ThemeThumb.vue      # 主题缩略图渲染
 │   │   ├── HomeScreen.vue      # 首页（模式选择 / 个人最佳 / 开始）
 │   │   ├── Leaderboard.vue     # 排行榜（桌面/移动统一抽屉）
 │   │   ├── MobileControls.vue  # 移动端控制器
@@ -103,6 +109,10 @@ vue-tetris-h5/
 - **首次进入**：首页 → 开始；游戏中通过 HUD 暂停 / 菜单操作；菜单内提供返回首页。
 - **移动端特色**：竖屏保留深空机甲底、分数 HUD、主题滚轮与硬核队列；暂停 / 菜单收进棋盘右侧的竖向控制舱，顶部 HUD 只保留 4 个核心模块；硬核队列按内容高度收束为紧凑卡匣，不再拉满棋盘高度。
 - **对手小窗**：单行身份/分数 + 细线数据行 + 10px 能量槽；可拖拽、可折叠为显示头像/分数的状态条，视觉与 HUD 共用令牌。
+- **主题收藏**：26 个主题的收集墙，真实主题缩略图、解锁进度、当前/锁定状态；已解锁主题可直接切换。
+- **Sprint PB Pace**：记录 10/20/30/40 行分段，HUD 显示最近检查点相对个人最佳的差值。
+- **战绩分享**：结算面板可生成 1080×1350 的本地战绩图并下载。
+- **失焦暂停**：切换标签页或窗口失焦时自动暂停，回来时保持局面。
 
 ### 1.2 设计令牌
 
@@ -122,6 +132,8 @@ vue-tetris-h5/
 - 静态层缓存、粒子对象池、AI Worker 等原有优化保持不变。
 
 ### 1.4 本地记录
+
+- 40 行竞速额外保存 10/20/30/40 行分段（`sprintSplits`），用于实时 PB pace。
 
 - 首页展示的“个人最佳”保存在 `localStorage` 的 `tetris.records.v1`：
   - 经典模式：最高分
