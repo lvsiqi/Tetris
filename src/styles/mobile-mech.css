@@ -55,8 +55,8 @@
     }
 
     .stage {
+        /* 不创建 stacking context，让 HUD/控制舱的 z-index 能压过对手小窗 */
         position: relative;
-        z-index: 1;
 
         --hud-h: 62px;
         --controls-h: clamp(150px, 19.5vh, 178px);
@@ -99,7 +99,8 @@
     .area-stats,
     .area-theme {
         position: relative;
-        z-index: 1;
+        /* 永远压在对手小窗（z-index:100）之上 */
+        z-index: 130;
         padding: 4px 0;
         min-width: 0;
     }
@@ -107,6 +108,12 @@
     /* 桌面操作区在移动端收起，改用右侧竖向控制舱 */
     .area-actions {
         display: none !important;
+    }
+
+    /* 触控区同样压在对手小窗之上 */
+    .area-controls {
+        position: relative;
+        z-index: 130;
     }
 
     .area-theme {
@@ -321,7 +328,7 @@
         right: max(4px, calc(50% - var(--board-w, 60vw) / 2 - 52px));
         width: 44px;
         padding: 2px;
-        z-index: 40;
+        z-index: 130;
         border: 1px solid var(--mech-line);
         border-top: 2px solid var(--mech-teal);
         border-radius: 5px;

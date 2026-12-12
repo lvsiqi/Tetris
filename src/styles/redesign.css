@@ -79,7 +79,7 @@ button {
     gap: var(--gap);
     height: var(--board-h);
     max-height: 100%;
-    animation: stage-in 0.5s var(--ease-out) both;
+    animation: stage-in 0.5s var(--ease-out);
     transition: opacity 0.32s var(--ease-out), transform 0.32s var(--ease-out);
 }
 
@@ -1516,7 +1516,7 @@ kbd {
     .area-next,
     .area-actions {
         position: fixed;
-        z-index: 30;
+        z-index: 130;
         display: flex;
         min-height: 0;
         width: auto;
@@ -1613,7 +1613,7 @@ kbd {
         padding: 0;
         border: none;
         pointer-events: none;
-        z-index: 40;
+        z-index: 130;
     }
 
     .area-controls .mobile-controls::before,

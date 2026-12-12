@@ -117,7 +117,10 @@ export default {
     const canvasHeight = computed(() => ROWS * scaledBlockSize.value)
 
     // ========== 最小化功能 ==========
-    const isMinimized = ref(false)
+    // 横屏手机空间紧张，默认折叠成小圆点，避免压住触控区
+    const isMinimized = ref(
+      window.innerWidth > window.innerHeight && window.innerHeight <= 540
+    )
 
     // ========== 拖拽功能 ==========
     const isDragging = ref(false)
@@ -127,13 +130,18 @@ export default {
     const dragStartMouse = ref({ x: 0, y: 0 })
     const dragStartTranslate = ref({ x: 0, y: 0 })
     const initialRect = ref(null) // 元素的初始位置（无偏移时）
-    const isMobile = ref(window.innerWidth <= 768)
+    const mobileQuery = window.matchMedia('(max-width: 899px), (pointer: coarse)')
+    const isMobile = ref(mobileQuery.matches)
 
     // 监听窗口大小变化，更新移动端状态
     const updateIsMobile = () => {
-      isMobile.value = window.innerWidth <= 768
+      isMobile.value = mobileQuery.matches
       // 窗口大小变化时重置初始位置记录
       initialRect.value = null
+      // 旋转到横屏时自动折叠，避免压住底部触控区
+      if (window.innerWidth > window.innerHeight && window.innerHeight <= 540) {
+        isMinimized.value = true
+      }
     }
 
     // 容器样式：合并 translate（拖拽）和 scale（移动端缩放）
@@ -954,11 +962,11 @@ export default {
   height: 240px !important;
 }
 
-/* 移动端适配 */
-@media (max-width: 768px) {
+/* 移动端适配：让开右侧控制舱，避免遮挡暂停/菜单 */
+@media (max-width: 899px), (pointer: coarse) {
   .opponent-board-container {
-    top: 65px;
-    right: 10px;
+    top: 182px;
+    right: 8px;
     padding: 8px;
   }
 

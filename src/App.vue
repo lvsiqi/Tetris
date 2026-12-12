@@ -261,6 +261,16 @@
           <span class="pod-label">菜单</span>
         </button>
       </div>
+
+      <!-- 对手棋盘小窗：放在 app-shell 内，与 HUD 共享层级上下文 -->
+      <OpponentBoard
+        ref="opponentBoardRef"
+        v-if="multiplayer.isInRoom.value && multiplayer.isGamePlaying.value"
+        :visible="true"
+        :opponent-snapshot="multiplayer.opponentBoardSnapshot.value"
+        :opponent-name="multiplayer.currentRoom.value?.opponentName"
+        :scale="0.4"
+      />
     </div>
   </div>
 
@@ -348,16 +358,6 @@
     @toggle-ready="multiplayer.toggleReady"
     @start-game="multiplayer.startGame"
     @surrender="multiplayer.surrender"
-  />
-
-  <!-- 对手棋盘小窗 -->
-  <OpponentBoard
-    ref="opponentBoardRef"
-    v-if="multiplayer.isInRoom.value && multiplayer.isGamePlaying.value"
-    :visible="true"
-    :opponent-snapshot="multiplayer.opponentBoardSnapshot.value"
-    :opponent-name="multiplayer.currentRoom.value?.opponentName"
-    :scale="0.4"
   />
 
   <!-- 全局攻击特效层 -->
