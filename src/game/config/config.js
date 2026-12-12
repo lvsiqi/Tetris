@@ -100,11 +100,11 @@ export const BOMB_EXPLOSION_RADIUS = 1  // 炸弹爆炸半径（1 表示 3x3 区
 // ============================================
 
 export const SOUND_VOLUMES = {
-    MOVE: 0.075,        // 移动音效（最轻）
-    ROTATE: 0.06,       // 旋转音效
-    LAND: 0.17,         // 触底音效
-    DROP: 0.32,         // 硬降/锁定音效
-    CLEAR: 0.12,        // 消行音效
+    MOVE: 0.06,         // 移动音效（最轻）
+    ROTATE: 0.05,       // 旋转音效
+    LAND: 0.15,         // 触底音效
+    DROP: 0.3,         // 硬降/锁定音效
+    CLEAR: 0.1,         // 消行音效
     GAME_OVER: 0.3,     // 游戏结束音效
     PAUSE: 0.1,         // 暂停音效
     RESUME: 0.1,        // 恢复音效
