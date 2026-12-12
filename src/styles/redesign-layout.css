@@ -644,3 +644,74 @@ button {
     color: var(--danger);
     text-shadow: 0 0 10px rgba(255, 84, 112, 0.3);
 }
+
+/* Training mode bar */
+.training-bar {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid rgba(53, 226, 255, 0.2);
+    border-radius: 8px;
+    background: rgba(4, 5, 10, 0.76);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.training-bar-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.training-bar-copy span {
+    font-family: var(--font-num);
+    font-size: 7px;
+    letter-spacing: 0.2em;
+    color: var(--brand);
+}
+
+.training-bar-copy b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-num);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text-1);
+}
+
+.training-bar-copy b.is-success {
+    color: var(--success);
+    text-shadow: 0 0 10px rgba(60, 227, 143, 0.4);
+}
+
+.training-bar-actions {
+    display: flex;
+    gap: 5px;
+    flex: 0 0 auto;
+}
+
+.training-bar-actions button {
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid var(--line-1);
+    background: var(--surface-1);
+    color: var(--text-2);
+    font-size: 9px;
+    cursor: pointer;
+}
+
+.training-bar-actions button:hover {
+    color: var(--text-1);
+    border-color: var(--line-2);
+}

@@ -4,7 +4,7 @@
       <header class="menu-head">
         <div>
           <span class="menu-kicker">
-            {{ paused ? 'Paused' : 'Menu' }} · {{ mode === 'CLASSIC' ? 'Classic' : 'Sprint' }}
+            {{ paused ? 'Paused' : 'Menu' }} · {{ mode === 'CLASSIC' ? 'Classic' : mode === 'TRAINING' ? 'Training' : 'Sprint' }}
           </span>
           <h2>{{ paused ? '已暂停' : '游戏菜单' }}</h2>
         </div>

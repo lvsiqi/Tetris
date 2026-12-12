@@ -53,10 +53,27 @@
               <span class="best-value">{{ sprintBest ? formatTime(sprintBest) : '—' }}</span>
             </span>
           </button>
+
+          <button
+            class="mode-card"
+            :class="{ 'is-active': mode === 'TRAINING' }"
+            role="radio"
+            :aria-checked="mode === 'TRAINING'"
+            @click="$emit('select-mode', 'TRAINING')"
+          >
+            <span class="mode-copy">
+              <span class="mode-name">训练模式</span>
+              <span class="mode-desc">全 Spin 题库 · 不计成绩</span>
+            </span>
+            <span class="mode-best">
+              <span class="best-label">题库</span>
+              <span class="best-value">SPIN</span>
+            </span>
+          </button>
         </div>
 
         <button class="home-start" @click="$emit('start')">
-          <span>开始游戏</span>
+          <span>{{ mode === 'TRAINING' ? '进入训练' : '开始游戏' }}</span>
           <kbd>Enter</kbd>
         </button>
 

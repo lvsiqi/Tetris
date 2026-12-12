@@ -7,7 +7,7 @@ import { useGameState } from './useGameState'
 import { useLeaderboard } from './useLeaderboard'
 import { useTouchControls } from './useTouchControls'
 import { THEME_THRESHOLDS, MULTIPLAYER_CONFIG } from '../game/config/gameConfig'
-import { GAME_STATES } from '../game/config/constants'
+import { GAME_STATES, GAME_MODES } from '../game/config/constants'
 import { getPresetById } from '../game/config/garbageConfig'
 
 export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInstance = null) {
@@ -15,6 +15,9 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   let pendingSoundVolume = 0.8
   let pendingSoundMuted = false
   let sprintCountdownTimer = null
+  const trainingDrill = ref(null)
+  const trainingResult = ref(null)
+  const trainingSpinCount = ref(0)
   const clearSprintCountdown = () => {
     if (sprintCountdownTimer) {
       clearInterval(sprintCountdownTimer)
@@ -174,6 +177,16 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 提取引擎回调逻辑，保持构造函数简洁
     const engineCallbacks = {
       onScore: (stats) => {
+        // 训练模式只更新基础 HUD，不触发主题解锁 / 里程碑 / 排行榜逻辑
+        if (gameState.gameMode.value === GAME_MODES.TRAINING) {
+          // 训练分数不参与主题解锁，HUD 分数保持 0
+          gameState.score.value = 0
+          gameState.lines.value = stats.lines || 0
+          gameState.level.value = stats.level || 1
+          if (stats.timer !== undefined) gameState.gameTimer.value = stats.timer
+          return
+        }
+
         // AI 模式下节流 UI 更新，减少 Vue 响应式压力
         if (engine && engine.isAutoPlay) {
           const now = Date.now()
@@ -223,8 +236,17 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       onTimerUpdate: (timer) => {
         gameState.gameTimer.value = timer
       },
+      onTrainingResult: (result) => {
+        trainingResult.value = result
+        if (result?.spinLabel) trainingSpinCount.value += 1
+      },
       onGameOver: async (final) => {
         gameState.state.value = GAME_STATES.GAMEOVER
+
+        if (gameState.gameMode.value === GAME_MODES.TRAINING) {
+          gameState.showSkillText('训练结束 · 点击重置', 0)
+          return
+        }
         // 延迟显示结算弹窗，让玩家看清最后的场地状态
         setTimeout(async () => {
           await leaderboardState.handleGameOver(final, gameState.gameMode.value)
@@ -448,6 +470,13 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   function handleStartBtn() {
     // 开局倒计时期间避免重复触发开始/暂停
     if (gameState.pauseCountdown.value > 0) return
+
+    // 训练结束后重新开始当前题目，避免进入空训练局
+    if (gameState.gameMode.value === GAME_MODES.TRAINING && trainingDrill.value && engine.isGameOver) {
+      startTraining(trainingDrill.value)
+      return
+    }
+
     if (engine.isGameOver) {
       startGame()
     } else if (!engine.animationId && !engine.isPaused) {
@@ -485,6 +514,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     // 1. 重置 Vue 状态 (包括主题名)
     gameState.resetGameState()
+    if (!startOptions.training) {
+      trainingDrill.value = null
+      trainingResult.value = null
+      trainingSpinCount.value = 0
+    }
 
     // 重置垃圾行系统
     if (engine.resetGarbageSystem) {
@@ -665,6 +699,19 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     return true
   }
 
+  function startTraining(drill) {
+    if (!engine || !drill) return
+    gameState.gameMode.value = GAME_MODES.TRAINING
+    trainingDrill.value = drill
+    trainingResult.value = null
+    trainingSpinCount.value = 0
+    startGame({ training: drill })
+  }
+
+  function restartTraining() {
+    if (trainingDrill.value) startTraining(trainingDrill.value)
+  }
+
   function setSoundVolume(value) {
     pendingSoundVolume = Math.min(1, Math.max(0, Number(value) || 0))
     engine?.sound?.setVolume(pendingSoundVolume)
@@ -820,6 +867,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     toggleAI,
     setSoundVolume,
     setSoundMuted,
+    trainingDrill,
+    trainingResult,
+    trainingSpinCount,
+    startTraining,
+    restartTraining,
     showSkillText: gameState.showSkillText,
     getComboColor: (c) => {
         const colors = ['#fff', '#fff', '#4ec9b0', '#ce9178', '#dcdcaa', '#569cd6', '#c586c0']

@@ -44,8 +44,8 @@
           <!-- 移动端分数 HUD -->
           <div class="mobile-hud-stats">
             <div class="ms-score">
-              <span>{{ gameMode === 'SPRINT' ? '时间' : '分数' }}</span>
-              <b>{{ gameMode === 'SPRINT' ? formatTime(gameTimer) : score.toLocaleString() }}</b>
+              <span>{{ gameMode === 'SPRINT' ? '时间' : gameMode === 'TRAINING' ? 'SPIN' : '分数' }}</span>
+              <b>{{ gameMode === 'SPRINT' ? formatTime(gameTimer) : gameMode === 'TRAINING' ? trainingSpinCount : score.toLocaleString() }}</b>
               <em
                 v-if="sprintPace"
                 class="ms-pace"
@@ -65,9 +65,9 @@
           </div>
 
           <div class="stats-top">
-            <span class="panel-label stats-label">{{ gameMode === 'SPRINT' ? 'Time' : 'Score' }}</span>
+            <span class="panel-label stats-label">{{ gameMode === 'SPRINT' ? 'Time' : gameMode === 'TRAINING' ? 'Spin' : 'Score' }}</span>
             <span class="stats-score" :class="{ 'is-time': gameMode === 'SPRINT' }">
-              {{ gameMode === 'SPRINT' ? formatTime(gameTimer) : score.toLocaleString() }}
+              {{ gameMode === 'SPRINT' ? formatTime(gameTimer) : gameMode === 'TRAINING' ? trainingSpinCount : score.toLocaleString() }}
             </span>
             <span class="stats-sub">LV {{ level }} · {{ linesLabel }}</span>
             <div
@@ -105,8 +105,15 @@
       <aside class="area-actions">
         <div class="actions-panel">
           <div class="goal-panel only-desktop">
-            <span class="panel-label">{{ gameMode === 'SPRINT' ? 'Sprint' : 'Next Unlock' }}</span>
-            <template v-if="gameMode === 'SPRINT'">
+            <span class="panel-label">{{ gameMode === 'SPRINT' ? 'Sprint' : gameMode === 'TRAINING' ? 'Training' : 'Next Unlock' }}</span>
+            <template v-if="gameMode === 'TRAINING'">
+              <div class="goal-row">
+                <span>{{ trainingDrill?.name || 'Spin Trainer' }}</span>
+                <b>{{ trainingSpinCount }} SPIN</b>
+              </div>
+              <span class="goal-hint">{{ trainingDrill?.goalText || '每次锁定都会反馈 Spin 类型' }}</span>
+            </template>
+            <template v-else-if="gameMode === 'SPRINT'">
               <div class="goal-row">
                 <span>完成进度</span>
                 <b>{{ Math.min(lines, 40) }} / 40</b>
@@ -215,6 +222,18 @@
             <span>{{ pauseCountdown }}</span>
           </div>
 
+          <!-- 训练模式状态条 -->
+          <div v-if="gameMode === 'TRAINING'" class="training-bar">
+            <div class="training-bar-copy">
+              <span>SPIN TRAINER · ×{{ trainingSpinCount }}</span>
+              <b :class="{ 'is-success': trainingResult?.success }">{{ trainingFeedback }}</b>
+            </div>
+            <div class="training-bar-actions">
+              <button type="button" @click="restartTraining">重置</button>
+              <button type="button" @click="openTrainingPanel">换题</button>
+            </div>
+          </div>
+
           <!-- 连击 -->
           <Transition name="combo">
             <div
@@ -313,6 +332,12 @@
     :current-theme="currentThemeName"
     @close="showThemeCollection = false"
     @select="handleThemeSelect"
+  />
+
+  <TrainingPanel
+    :visible="showTrainingPanel"
+    @close="showTrainingPanel = false"
+    @select="handleTrainingSelect"
   />
 
   <!-- 菜单 -->
@@ -420,6 +445,7 @@ import GarbageQueue from './components/GarbageQueue.vue'
 import OpponentBoard from './components/OpponentBoard.vue'
 import GlobalAttackEffect from './components/GlobalAttackEffect.vue'
 import ThemeCollection from './components/ThemeCollection.vue'
+import TrainingPanel from './components/TrainingPanel.vue'
 import HomeScreen from './components/HomeScreen.vue'
 import GameMenu from './components/GameMenu.vue'
 import { useMultiplayer } from './composables/useMultiplayer'
@@ -441,6 +467,7 @@ const showMultiplayerLobby = ref(false)
 const showHome = ref(true)
 const showMenu = ref(false)
 const showThemeCollection = ref(false)
+const showTrainingPanel = ref(false)
 
 // 本地最佳记录
 const RECORDS_KEY = 'tetris.records.v1'
@@ -545,6 +572,10 @@ const getComboColor = (c) => {
 const handleRestart = () => {
   showMenu.value = false
   showHome.value = false
+  if (gameMode.value === 'TRAINING' && trainingDrill.value) {
+    restartTraining()
+    return
+  }
   if (multiplayer.isInRoom.value) {
     showModal.value = false
     showMultiplayerLobby.value = true
@@ -589,11 +620,13 @@ const {
   gameMode, gameTimer, gameState,
   themeUnlockScore, isThemeLocked, setThemeBaseline, setPreferredTheme,
   setSoundVolume, setSoundMuted,
+  trainingDrill, trainingResult, trainingSpinCount,
+  startTraining, restartTraining,
   showSkillText
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
 
 // 恢复用户偏好（模式 / 主题）；主题是否可用由解锁进度决定
-if (prefs.value.mode === 'SPRINT' || prefs.value.mode === 'CLASSIC') {
+if (['CLASSIC', 'SPRINT', 'TRAINING'].includes(prefs.value.mode)) {
   gameMode.value = prefs.value.mode
 }
 setThemeBaseline(Math.max(records.value.classicBest, prefs.value.themeBest))
@@ -684,7 +717,31 @@ watch(
   (best) => setThemeBaseline(Math.max(best, prefs.value.themeBest))
 )
 
-const modeLabel = computed(() => (gameMode.value === 'CLASSIC' ? '经典' : '竞速'))
+const modeLabel = computed(() => {
+  if (gameMode.value === 'TRAINING') return '训练'
+  return gameMode.value === 'CLASSIC' ? '经典' : '竞速'
+})
+
+const trainingFeedback = computed(() => {
+  if (!trainingDrill.value) return '等待题目'
+  const result = trainingResult.value
+  if (!result) return trainingDrill.value.name
+  if (!result.spinLabel) return result.rowCount ? `${result.rowCount} LINES` : '无 SPIN'
+  const base = result.spinLabel.replace('-spin', '').toUpperCase()
+  const lines = result.rowCount ? ` · ${result.rowCount} L` : ' · 0 L'
+  return `${base}-SPIN${lines}${result.success ? ' ✓' : ''}`
+})
+
+const openTrainingPanel = () => {
+  if (gameState.state.value === 'PLAYING') handleStartBtn()
+  showTrainingPanel.value = true
+}
+
+const handleTrainingSelect = (drill) => {
+  showTrainingPanel.value = false
+  showHome.value = false
+  startTraining(drill)
+}
 
 const linesLabel = computed(() =>
   gameMode.value === 'SPRINT' ? `${lines.value} / 40 行` : `${lines.value} 行`
@@ -725,6 +782,10 @@ const toggleGameMode = () => {
 
 // ---------- 首页 / 菜单 ----------
 const startFromHome = () => {
+  if (gameMode.value === 'TRAINING') {
+    showTrainingPanel.value = true
+    return
+  }
   showHome.value = false
   handleStartBtn()
 }
@@ -733,6 +794,7 @@ const selectMode = (mode) => {
   if (gameMode.value === mode) return
   if (gameState.state.value === 'READY' || gameState.state.value === 'GAMEOVER') {
     gameMode.value = mode
+    if (mode === 'TRAINING') showTrainingPanel.value = true
   }
 }
 
@@ -769,6 +831,10 @@ const goHome = () => {
 const restartFromMenu = () => {
   showMenu.value = false
   showHome.value = false
+  if (gameMode.value === 'TRAINING' && trainingDrill.value) {
+    restartTraining()
+    return
+  }
   logicRestart()
 }
 

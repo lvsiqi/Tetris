@@ -85,7 +85,8 @@ export const GAME_STATES = {
 
 export const GAME_MODES = {
     CLASSIC: 'CLASSIC',     // 经典模式 (无限)
-    SPRINT: 'SPRINT'        // 40行竞速
+    SPRINT: 'SPRINT',       // 40行竞速
+    TRAINING: 'TRAINING'    // 全 Spin 训练
 }
 
 export const ACTIONS = {

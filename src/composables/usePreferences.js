@@ -18,7 +18,7 @@ function readPreferences() {
         if (!raw) return { ...DEFAULTS }
         const parsed = JSON.parse(raw)
         return {
-            mode: parsed?.mode === 'SPRINT' ? 'SPRINT' : 'CLASSIC',
+            mode: ['CLASSIC', 'SPRINT', 'TRAINING'].includes(parsed?.mode) ? parsed.mode : 'CLASSIC',
             theme: typeof parsed?.theme === 'string' ? parsed.theme : DEFAULTS.theme,
             themeBest: Number(parsed?.themeBest) || 0,
             soundVolume: Number.isFinite(Number(parsed?.soundVolume))
@@ -53,7 +53,7 @@ export function usePreferences() {
 
     return {
         prefs,
-        setMode: (mode) => patch({ mode: mode === 'SPRINT' ? 'SPRINT' : 'CLASSIC' }),
+        setMode: (mode) => patch({ mode: ['CLASSIC', 'SPRINT', 'TRAINING'].includes(mode) ? mode : 'CLASSIC' }),
         setTheme: (theme) => patch({ theme: theme || DEFAULTS.theme }),
         setThemeBest: (score) => patch({ themeBest: Math.max(0, Number(score) || 0) }),
         setSoundVolume: (value) => patch({ soundVolume: clamp(Number(value) || 0, 0, 1) }),

@@ -627,3 +627,24 @@
         color: rgba(141, 181, 168, 0.55);
     }
 }
+
+/* Training bar on mobile */
+@media (max-width: 899px), (pointer: coarse) {
+    .training-bar {
+        top: 6px;
+        left: 6px;
+        right: 6px;
+        padding: 5px 7px;
+        border-color: rgba(78, 204, 163, 0.22);
+        background: rgba(3, 8, 7, 0.78);
+    }
+
+    .training-bar-copy span {
+        color: #4ecca3;
+    }
+
+    .training-bar-actions button {
+        border-color: rgba(78, 204, 163, 0.2);
+        color: #a9d8c8;
+    }
+}

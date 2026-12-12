@@ -191,6 +191,16 @@ export class TetrisEngine {
         if (this.animationId) cancelAnimationFrame(this.animationId)
         this.resetBoard()
         this.particleSystem.clear()
+
+        // 训练模式：注入预设棋盘与指定方块；普通模式清空训练状态
+        this.training = startOptions.training || null
+        this.trainingGoal = this.training?.goal || null
+        this.trainingPieces = this.training?.piece != null
+            ? [this.training.piece]
+            : null
+        if (this.training?.board) {
+            this.applyTrainingBoard(this.training.board)
+        }
         this.scoring.reset()
         this.resetGarbageSystem() // 确保垃圾行系统重置
 
@@ -292,15 +302,42 @@ export class TetrisEngine {
         return this.state === GAME_STATES.GAMEOVER
     }
 
+    makePiece(type) {
+        const shape = SHAPES[type]
+        if (!shape) return this.randomizer.nextPiece()
+        const matrix = shape.map(row => [...row])
+        return new Piece(
+            type,
+            matrix,
+            Math.floor((COLS - matrix[0].length) / 2),
+            0
+        )
+    }
+
     createPiece() {
+        if (this.trainingPieces?.length) {
+            return this.makePiece(this.trainingPieces.shift())
+        }
         return this.randomizer.nextPiece()
+    }
+
+    applyTrainingBoard(board) {
+        if (!Array.isArray(board)) return
+        this.arena.matrix = Array.from({ length: ROWS }, (_, y) =>
+            Array.from({ length: COLS }, (_, x) => board[y]?.[x] ?? 0)
+        )
+        this.renderer.markDirty()
     }
 
     /**
      * 更新预览队列（从 Randomizer 获取最新的预览方块）
      */
     updatePreviewQueue() {
-        this.previewQueue = this.randomizer.peekQueue(6)
+        if (this.trainingPieces?.length) {
+            this.previewQueue = this.trainingPieces.slice(0, 6).map(type => this.makePiece(type))
+        } else {
+            this.previewQueue = this.randomizer.peekQueue(6)
+        }
         this.queueDirty = true
     }
 
@@ -317,6 +354,7 @@ export class TetrisEngine {
      * @returns {number} 当前 Bag 最后一个方块的索引，-1 表示无边界在预览范围内
      */
     getBagEndIndex() {
+        if (this.training) return -1
         return this.randomizer.getCurrentBagEndIndex(6)
     }
 
@@ -927,6 +965,23 @@ export class TetrisEngine {
              if (result.combo === 0) {
                  this.callbacks.onScore(result)
              }
+        }
+
+        // 训练模式：每次锁定都反馈，包括没有消行/没有 Spin 的情况
+        if (this.mode === GAME_MODES.TRAINING) {
+            let success = null
+            if (this.trainingGoal) {
+                const spinOk = this.trainingGoal.spin === 'any'
+                    ? !!spinLabel
+                    : String(spinLabel || '').includes(this.trainingGoal.spin)
+                success = spinOk && rowCount >= (this.trainingGoal.lines || 1)
+            }
+            this.callbacks.onTrainingResult?.({
+                spinLabel,
+                rowCount,
+                event: result.event,
+                success
+            })
         }
 
         // 检查 40 行竞速模式是否完成

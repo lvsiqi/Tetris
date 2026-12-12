@@ -30,6 +30,10 @@
 | --- | --- |
 | ![主题收藏](docs/design-v2/theme-wall-desktop.webp) | ![战绩分享卡](docs/design-v2/share-card.webp) |
 
+| 移动端 · 训练模式 | 移动端 · 训练题库 |
+| --- | --- |
+| ![训练模式](docs/design-v2/training-mobile.webp) | ![训练题库](docs/design-v2/training-panel-mobile.webp) |
+
 > 更多预览：`docs/design-v2/`（排行榜、平板）。
 
 ## 目录结构
@@ -46,6 +50,7 @@ vue-tetris-h5/
 │   │   ├── GameMenu.vue        # 游戏内菜单（模式/主题/AI/联机/排行榜/收藏）
 │   │   ├── ThemeCollection.vue # 主题收藏墙
 │   │   ├── ThemeThumb.vue      # 主题缩略图渲染
+│   │   ├── TrainingPanel.vue   # 全 Spin 训练题库
 │   │   ├── HomeScreen.vue      # 首页（模式选择 / 个人最佳 / 开始）
 │   │   ├── Leaderboard.vue     # 排行榜（桌面/移动统一抽屉）
 │   │   ├── MobileControls.vue  # 移动端控制器
@@ -138,7 +143,7 @@ vue-tetris-h5/
 
 ### 1.5 偏好持久化
 
-- 游戏模式（`CLASSIC / SPRINT`）与手动选择的主题名保存在 `tetris.preferences.v1`，刷新后恢复。
+- 游戏模式（`CLASSIC / SPRINT / TRAINING`）与手动选择的主题名保存在 `tetris.preferences.v1`，刷新后恢复。
 - 主题解锁基线 = `max(本局分数, 历史最高分)`；任意模式的历史最高分都会更新 `themeBest`。
 - 偏好主题仍遵守解锁进度，不会绕过解锁：
   - 历史最高分已解锁该主题时，新一局直接以该主题开始。
@@ -273,7 +278,7 @@ vue-tetris-h5/
 
 ## 4. 游戏模式
 
-项目支持两种游戏模式，可在首页模式卡或右栏模式按钮切换（游戏进行中除外）。
+项目支持三种体验：经典、40 行竞速和训练模式。经典/竞速可在首页模式卡或右栏按钮切换（游戏进行中除外）；训练模式从首页「训练模式」进入。
 
 ### 经典模式 (Classic)
 - **目标**：无尽模式，追求最高分数
@@ -288,6 +293,15 @@ vue-tetris-h5/
 - **胜负判定**：
   - 成功消除 40 行 → 挑战成功，记录用时
   - 方块堆满 → 挑战失败
+
+### 训练模式 (Training)
+- **目标**：全 Spin 练习，不进入排行榜、不影响主题解锁
+- **题目**：
+  - T-Spin 槽：三格宽竖井 + 屋檐
+  - All-Spin 井：两格宽井，练习任意旋转 Spin
+  - 自由沙盒：空棋盘，观察每次锁定的 Spin 类型
+- **反馈**：每次锁定显示 Spin 类型 / 消行数；完成目标显示 ✓
+- **操作**：训练条「重置」重开当前题，「换题」返回题库
 
 ### 双排行榜系统
 - 两种模式各自独立排行榜
@@ -546,6 +560,7 @@ survivalModeThreshold: 14
 | **Leaderboard** | 排行榜抽屉（桌面 / 移动共用） |
 | **GameOverModal** | 游戏结束弹窗（分数提交、重开） |
 | **PostGameStats** | 赛后面板：PPS、最大连击、T-Spin、方块数、消行分布条形图 |
+| **TrainingPanel** | 训练题库：T-Spin / All-Spin / 自由沙盒 |
 | **GarbageQueue** | 垃圾行双槽位显示（TETR.IO 风格） |
 | **OpponentBoard** | 对手棋盘实时显示（联机模式，定时快照同步） |
 
