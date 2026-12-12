@@ -321,7 +321,7 @@
     .area-next,
     .area-actions {
         position: fixed;
-        z-index: 130;
+        z-index: var(--z-hud, 130);
         display: flex;
         min-height: 0;
         width: auto;
@@ -418,7 +418,7 @@
         padding: 0;
         border: none;
         pointer-events: none;
-        z-index: 130;
+        z-index: var(--z-hud, 130);
     }
 
     .area-controls .mobile-controls::before,
@@ -579,10 +579,18 @@
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+
+    /* 文字特效不要被全局规则“闪没”，改成静态显示 */
+    .combo-display,
+    .skill-display,
+    .milestone-display {
+        animation: none !important;
+        opacity: 1 !important;
+    }
 }
 
 /* ---------- 保证弹窗在最上层 ---------- */
 .modal {
-    z-index: 1000 !important;
+    z-index: var(--z-modal, 1000) !important;
 }
 

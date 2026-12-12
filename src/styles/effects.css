@@ -11,7 +11,7 @@
     font-size: 2rem;
     font-weight: bold;
     color: var(--text-color);
-    z-index: 10;
+    z-index: var(--z-pause, 150);
     border-radius: 4px; /* 匹配 game-board 的圆角，防止溢出直角 */
     backdrop-filter: blur(2px); /* 增加一点模糊效果，更精致 */
 }
@@ -27,7 +27,7 @@
     color: #ffeb3b;
     text-shadow: 2px 2px 0 #000;
     pointer-events: none;
-    z-index: 100; /* 提升层级，防止被其他元素遮挡 */
+    z-index: var(--z-board-fx, 100); /* 提升层级，防止被其他元素遮挡 */
     white-space: nowrap;
     font-style: italic;
     transition: font-size 0.1s;
@@ -86,7 +86,7 @@
     font-style: italic;
     font-weight: 900;
     pointer-events: none;
-    z-index: 100; /* 确保文字浮在所有元素之上 */
+    z-index: var(--z-board-fx, 100); /* 确保文字浮在所有元素之上 */
     white-space: nowrap;
     letter-spacing: 2px;
 }
@@ -254,7 +254,7 @@
     font-style: italic;
     font-weight: 900;
     pointer-events: none;
-    z-index: 101; /* 高于技术特效，确保不被遮挡 */
+    z-index: calc(var(--z-board-fx, 100) + 1); /* 高于技术特效，确保不被遮挡 */
     white-space: nowrap;
     letter-spacing: 3px;
 }

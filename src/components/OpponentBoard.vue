@@ -569,7 +569,7 @@ export default {
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(16px);
   /* 游戏层最上方：小窗可以被拖动，必须始终抓得住 */
-  z-index: 300;
+  z-index: var(--z-opponent, 300);
   cursor: grab;
   user-select: none;
   transition: box-shadow 0.3s ease, width 0.3s ease, height 0.3s ease;

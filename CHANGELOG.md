@@ -112,3 +112,14 @@
 - 生命周期：页面隐藏时挂起 AudioContext 并停止排新声音，回到前台恢复。
 - sound-lab 测量扩展到 24 个音效，新增倒计时/GO/升级/胜利/B2B/PC，当前 24/24 命中目标。
 - 触底/锁定最终峰值约 0.015 / 0.030。
+
+
+### Effects foundation P0 — 2026-12-13
+
+- 新增 `effectsConfig.js`：粒子数量/衰减、冲量、攻击时长、季节切换间隔集中配置。
+- 新增层级令牌，攻击流星 `9999 → var(--z-attack)`，不再盖住菜单/弹窗；暂停遮罩高于文字特效。
+- 粒子与棋盘弹簧改为固定 60Hz 更新，修复高刷新率下节奏变快。
+- 粒子/炸弹/硬降颜色统一走 `getRenderColor`，跟随主题。
+- 接入 `prefers-reduced-motion`：降低粒子、关闭彩带/冲击波/攻击流星，文字特效静态显示。
+- 暂停时隐藏 Combo/Skill/Milestone，攻击层停用；季节背景在后台停止 RAF。
+- 季节背景补 DPR、15s 切换、visibility/reduced-motion 清理，移除死分支。

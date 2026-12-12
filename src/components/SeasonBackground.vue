@@ -21,6 +21,8 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { EFFECT_TUNING } from '../game/config/effectsConfig'
+import { prefersReducedMotion } from '../game/utils/motion'
 
 // 季节配置
 const seasonConfig = {
@@ -68,6 +70,12 @@ let animationId = null
 let autoSwitchTimer = null
 let width = 0
 let height = 0
+let dpr = 1
+let isAnimating = false
+let reducedMotion = false
+let reducedMotionQuery = null
+let reducedMotionHandler = null
+let visibilityHandler = null
 
 // 计算背景样式
 const bgStyle = computed(() => ({
@@ -103,9 +111,6 @@ class Particle {
       this.size = Math.random() * 2 + 1
       this.vy = (Math.random() - 0.5) * 0.5
       this.vx = (Math.random() - 0.5) * 0.5
-    } else if (config.type === 'leaf') {
-      this.size = Math.random() * 8 + 5
-      this.vy = Math.random() * 1.5 + 1
     } else if (config.type === 'spring') {
       // 春雨 - 细长的雨滴，快速下落
       this.size = Math.random() * 1.5 + 0.5
@@ -168,32 +173,13 @@ class Particle {
     ctx.translate(this.x, this.y)
     ctx.rotate(this.angle * Math.PI / 180)
 
-    if (config.type === 'petal') {
-      // 樱花瓣
-      ctx.fillStyle = `rgba(255, 220, 235, ${this.alpha})`
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.quadraticCurveTo(this.size, -this.size, 0, -this.size * 2)
-      ctx.quadraticCurveTo(-this.size, -this.size, 0, 0)
-      ctx.fill()
-    } else if (config.type === 'summer') {
+    if (config.type === 'summer') {
       // 夏天的萤火虫 firefly
       ctx.fillStyle = `rgba(255, 255, 180, ${this.alpha})`
       ctx.shadowBlur = 10
       ctx.shadowColor = 'rgba(255, 255, 0, 0.5)'
       ctx.beginPath()
       ctx.arc(0, 0, this.size, 0, Math.PI * 2)
-      ctx.fill()
-    } else if (config.type === 'leaf') {
-      // 枫叶
-      const r = 200
-      const g = Math.floor(Math.random() * 100 + 50)
-      ctx.fillStyle = `rgba(${r}, ${g}, 20, ${this.alpha})`
-      ctx.beginPath()
-      ctx.moveTo(0, -this.size)
-      ctx.lineTo(this.size / 2, 0)
-      ctx.lineTo(0, this.size)
-      ctx.lineTo(-this.size / 2, 0)
       ctx.fill()
     } else if (config.type === 'winter') {
       // 雪花
@@ -237,14 +223,18 @@ class Particle {
 function initParticles() {
   const config = seasonConfig[currentSeason.value]
   particles = []
-  for (let i = 0; i < config.particleCount; i++) {
+  const count = reducedMotion ? 0 : config.particleCount
+  for (let i = 0; i < count; i++) {
     particles.push(new Particle(currentSeason.value))
   }
 }
 
 // 动画循环
 function animate() {
-  if (!ctx) return
+  if (!ctx || reducedMotion || document.hidden) {
+    isAnimating = false
+    return
+  }
 
   if (currentSeason.value === 'summer') {
     // 夏夜萤火虫拖尾
@@ -266,6 +256,18 @@ function animate() {
   animationId = requestAnimationFrame(animate)
 }
 
+function startAnimation() {
+  if (!ctx || reducedMotion || document.hidden || isAnimating) return
+  isAnimating = true
+  animate()
+}
+
+function stopAnimation() {
+  if (animationId) cancelAnimationFrame(animationId)
+  animationId = null
+  isAnimating = false
+}
+
 // 切换季节
 function switchSeason() {
   const currentIndex = seasons.indexOf(currentSeason.value)
@@ -276,6 +278,11 @@ function switchSeason() {
 // 监听季节变化，重新初始化粒子
 watch(currentSeason, () => {
   initParticles()
+  if (reducedMotion) {
+    ctx?.clearRect(0, 0, width, height)
+    return
+  }
+  startAnimation()
 })
 
 // 调整画布大小
@@ -283,28 +290,59 @@ function resize() {
   if (!particleCanvas.value) return
   width = window.innerWidth
   height = window.innerHeight
-  particleCanvas.value.width = width
-  particleCanvas.value.height = height
+  dpr = Math.min(window.devicePixelRatio || 1, EFFECT_TUNING.season.maxDpr)
+  particleCanvas.value.width = Math.round(width * dpr)
+  particleCanvas.value.height = Math.round(height * dpr)
+  ctx?.setTransform(dpr, 0, 0, dpr, 0, 0)
 }
 
 onMounted(() => {
   if (!particleCanvas.value) return
 
   ctx = particleCanvas.value.getContext('2d')
+  reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  reducedMotion = reducedMotionQuery ? reducedMotionQuery.matches : prefersReducedMotion()
   resize()
   initParticles()
-  animate()
+  startAnimation()
 
-  // 15秒自动切换
-  autoSwitchTimer = setInterval(switchSeason, 30000)
+  // 15 秒自动切换
+  autoSwitchTimer = setInterval(switchSeason, EFFECT_TUNING.season.autoSwitchMs)
 
   window.addEventListener('resize', resize)
+
+  visibilityHandler = () => {
+    if (document.hidden) {
+      stopAnimation()
+    } else {
+      startAnimation()
+    }
+  }
+  document.addEventListener('visibilitychange', visibilityHandler)
+
+  reducedMotionHandler = (event) => {
+    reducedMotion = event.matches
+    initParticles()
+    if (reducedMotion) {
+      stopAnimation()
+      ctx?.clearRect(0, 0, width, height)
+    } else {
+      startAnimation()
+    }
+  }
+  reducedMotionQuery?.addEventListener?.('change', reducedMotionHandler)
 })
 
 onUnmounted(() => {
-  if (animationId) cancelAnimationFrame(animationId)
+  stopAnimation()
   if (autoSwitchTimer) clearInterval(autoSwitchTimer)
   window.removeEventListener('resize', resize)
+  if (visibilityHandler) {
+    document.removeEventListener('visibilitychange', visibilityHandler)
+  }
+  if (reducedMotionHandler) {
+    reducedMotionQuery?.removeEventListener?.('change', reducedMotionHandler)
+  }
 })
 </script>
 

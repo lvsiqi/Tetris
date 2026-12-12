@@ -204,7 +204,7 @@
           <!-- 连击 -->
           <Transition name="combo">
             <div
-              v-if="combo > 1"
+              v-if="combo > 1 && !isPaused"
               class="combo-display"
               :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
               :style="{
@@ -218,13 +218,13 @@
           </Transition>
 
           <!-- 技术特效文字 -->
-          <div v-if="showSkill" class="skill-display" :class="`level-${skillLevel}`" :key="skillText">
+          <div v-if="showSkill && !isPaused" class="skill-display" :class="`level-${skillLevel}`" :key="skillText">
             {{ skillText }}
           </div>
 
           <!-- 里程碑 -->
           <div
-            v-if="showMilestone"
+            v-if="showMilestone && !isPaused"
             class="milestone-display"
             :class="`level-${milestoneLevel}`"
             :key="milestoneText"
@@ -371,6 +371,7 @@
     :garbage-queue-ref="garbageQueueRef"
     :opponent-board-ref="opponentBoardRef"
     :default-color="outgoingColor"
+    :paused="isPaused"
   />
 </template>
 

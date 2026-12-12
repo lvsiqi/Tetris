@@ -45,6 +45,17 @@
     --font-num: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas,
         "Liberation Mono", monospace;
 
+    /* 层级令牌 */
+    --z-board-fx: 100;
+    --z-hud: 130;
+    --z-pause: 150;
+    --z-opponent: 300;
+    --z-attack: 320;
+    --z-home: 800;
+    --z-drawer: 860;
+    --z-menu: 900;
+    --z-modal: 1000;
+
     /* 阴影与动效 */
     --shadow-1: 0 10px 30px rgba(0, 0, 0, 0.35);
     --shadow-2: 0 24px 80px rgba(0, 0, 0, 0.5);

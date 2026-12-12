@@ -1,5 +1,6 @@
 import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, BLOCK_TYPES } from '../config/constants'
 import { GHOST_ALPHA, GHOST_HIDE_HEIGHT } from '../config/config'
+import { EFFECT_TUNING } from '../config/effectsConfig'
 import { THEME_THRESHOLDS } from '../config/gameConfig'
 import { isDynamic, getRenderColor } from '../utils/BlockBehavior'
 import { drawClassicStyle, drawClassicLock } from '../themes/classic'
@@ -29,9 +30,9 @@ export class TetrisRenderer {
         // 抖动/下沉效果
         this.yOffset = 0
         this.yVelocity = 0
-        this.springK = 0.8  // 进一步提高刚性，回弹速度极快
-        this.friction = 0.3 // 显著增大阻尼，能量消耗极快，几乎没有回弹晃动
-        this.maxOffset = 15 // 增加最大位移限制，允许更大的视觉反馈
+        this.springK = EFFECT_TUNING.impulse.springK
+        this.friction = EFFECT_TUNING.impulse.friction
+        this.maxOffset = EFFECT_TUNING.impulse.maxOffset
 
         // Optimization: Reusable 3x3 matrix for bomb rendering with context
         this._temp3x3Matrix = [
@@ -303,8 +304,7 @@ export class TetrisRenderer {
         const logicalWidth = COLS * BLOCK_SIZE
         const logicalHeight = (ROWS + this.bufferRows) * BLOCK_SIZE
 
-        // 更新物理偏移
-        this.updateOffset()
+        // 物理偏移由引擎固定步长调用 updateOffset()，避免 120Hz 下变快
 
         // 1. 仅当静态层脏了才重绘
         if (this.isDirty) {

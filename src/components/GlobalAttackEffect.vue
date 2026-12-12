@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="global-attack-layer">
+    <div v-show="!paused" class="global-attack-layer">
       <div 
         v-for="effect in effects" 
         :key="effect.id" 
@@ -19,6 +19,8 @@
 
 <script setup>
 import { ref } from 'vue'
+import { EFFECT_TUNING } from '../game/config/effectsConfig'
+import { prefersReducedMotion } from '../game/utils/motion'
 
 const props = defineProps({
   garbageQueueRef: {
@@ -32,6 +34,10 @@ const props = defineProps({
   defaultColor: {
     type: String,
     default: '#00f2ff'
+  },
+  paused: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -83,6 +89,8 @@ const triggerIncoming = (amount, colorOverride) => {
 const createEffect = (startRect, endRect, amount, color) => {
   // 如果元素不可见（宽高为0），则不触发
   if (startRect.width === 0 || endRect.width === 0) return
+  // 减少动效 / 后台时不做横跨界面的飞行
+  if (props.paused || document.hidden || prefersReducedMotion()) return
 
   // 计算中心点
   const startX = startRect.left + startRect.width / 2
@@ -104,7 +112,8 @@ const createEffect = (startRect, endRect, amount, color) => {
       '--start-y': `${startY}px`,
       '--end-x': `${endX}px`,
       '--end-y': `${endY}px`,
-      '--angle': `${angle}deg`
+      '--angle': `${angle}deg`,
+      '--attack-duration': `${EFFECT_TUNING.attack.durationMs}ms`
     }
   }
 
@@ -113,7 +122,7 @@ const createEffect = (startRect, endRect, amount, color) => {
   // 动画结束后移除
   setTimeout(() => {
     effects.value = effects.value.filter(e => e.id !== id)
-  }, 1000)
+  }, EFFECT_TUNING.attack.cleanupMs)
 }
 
 defineExpose({
@@ -130,7 +139,7 @@ defineExpose({
   width: 100vw;
   height: 100vh;
   pointer-events: none;
-  z-index: 9999;
+  z-index: var(--z-attack, 320);
   overflow: hidden;
 }
 
@@ -141,7 +150,7 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: tank-fly 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: tank-fly var(--attack-duration, 800ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .particle-visual {

@@ -1,6 +1,7 @@
-import { BLOCK_SIZE, COLORS, COLS, ROWS } from '../config/constants'
-import { MAX_ACTIVE_PARTICLES, EXPLOSION_PARTICLE_COUNT } from '../config/config'
+import { BLOCK_SIZE, COLS, ROWS } from '../config/constants'
+import { EFFECT_TUNING } from '../config/effectsConfig'
 import { getRenderColor } from '../utils/BlockBehavior'
+import { prefersReducedMotion } from '../utils/motion'
 import { drawClassicLock } from '../themes/classic'
 
 class ParticlePool {
@@ -40,7 +41,7 @@ export class ParticleSystem {
         // 池大小与最大活跃粒子数一致，避免频繁创建销毁
         this.particlePool = new ParticlePool(() => ({
             x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '#fff', size: 0, active: false
-        }), MAX_ACTIVE_PARTICLES)
+        }), EFFECT_TUNING.particles.maxActive)
 
         this.currentLockStrategy = drawClassicLock
     }
@@ -52,7 +53,7 @@ export class ParticleSystem {
     }
     
     addParticle(p) {
-        if (this.particles.length >= MAX_ACTIVE_PARTICLES) {
+        if (this.particles.length >= EFFECT_TUNING.particles.maxActive) {
             // 移除最旧的粒子以腾出空间
             const oldP = this.particles.shift()
             if (oldP) {
@@ -72,7 +73,11 @@ export class ParticleSystem {
 
     createBlockExplosion(x, y, color) {
         // 炸弹爆炸：更剧烈，四散飞溅
-        for (let i = 0; i < EXPLOSION_PARTICLE_COUNT; i++) {
+        const reduced = prefersReducedMotion()
+        const count = reduced
+            ? EFFECT_TUNING.particles.bombBurstReduced
+            : EFFECT_TUNING.particles.bombBurst
+        for (let i = 0; i < count; i++) {
             const p = this.particlePool.get()
             const speed = Math.random() * 15 + 5
             const angle = Math.random() * Math.PI * 2
@@ -90,21 +95,26 @@ export class ParticleSystem {
         }
         
         // 冲击波
-        this.shockwaves.push({
-            x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
-            y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
-            radius: 10,
-            speed: 15,
-            life: 1.0
-        })
+        if (!reduced) {
+            this.shockwaves.push({
+                x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
+                y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
+                radius: 10,
+                speed: 15,
+                life: 1.0
+            })
+        }
     }
 
     createConfetti() {
         // 简单的庆祝彩带
         const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff', '#ffffff'];
-        
-        // 增加数量：70 -> 80
-        for (let i = 0; i < 80; i++) {
+        const count = prefersReducedMotion()
+            ? EFFECT_TUNING.particles.confettiReduced
+            : EFFECT_TUNING.particles.confetti
+        if (count <= 0) return
+
+        for (let i = 0; i < count; i++) {
             const p = this.particlePool.get()
             
             // 从屏幕上方随机位置落下
@@ -116,7 +126,7 @@ export class ParticleSystem {
             p.vx = (Math.random() - 0.5) * 2; // 增加一点初始水平随机速度
             p.vy = Math.random() * 4 + 6; // 基础下落速度增加，让飘落更快
             
-            p.life = 4.0 
+            p.life = EFFECT_TUNING.particles.confettiLife
             
             p.color = colors[Math.floor(Math.random() * colors.length)];
             p.size = Math.random() * 4 + 6 
@@ -154,11 +164,13 @@ export class ParticleSystem {
 
         if (maxPx === -1) return;
 
-        // 获取方块颜色
-        const color = COLORS[piece.type] || '#00f2ff';
+        const reduced = prefersReducedMotion()
+
+        // 获取主题化方块颜色
+        const color = getRenderColor(piece.type) || '#00f2ff';
 
         // 创建一个整体的拖尾对象，记录总的边界
-        this.beams.push({
+        if (!reduced) this.beams.push({
             x: (piece.x + minPx) * BLOCK_SIZE,
             width: (maxPx - minPx + 1) * BLOCK_SIZE,
             yStart: (startY + minPy) * BLOCK_SIZE,
@@ -170,7 +182,10 @@ export class ParticleSystem {
         // 在落点产生冲击火花
         const worldXCenter = (piece.x + minPx + (maxPx - minPx + 1) / 2) * BLOCK_SIZE;
         const worldYBase = (endY + maxPy + 1) * BLOCK_SIZE;
-        for (let i = 0; i < 10; i++) {
+        const sparkCount = reduced
+            ? EFFECT_TUNING.particles.hardDropSparksReduced
+            : EFFECT_TUNING.particles.hardDropSparks
+        for (let i = 0; i < sparkCount; i++) {
             const p = this.particlePool.get();
             p.x = worldXCenter + (Math.random() - 0.5) * ((maxPx - minPx + 1) * BLOCK_SIZE);
             p.y = worldYBase;
@@ -187,12 +202,16 @@ export class ParticleSystem {
     createRowExplosion(y, rowData) {
         // 消除行的特效：横向爆发
         // rowData is array of color indices
+        const reduced = prefersReducedMotion()
+        const perBlock = reduced
+            ? EFFECT_TUNING.particles.rowBurstReduced
+            : EFFECT_TUNING.particles.rowBurstPerBlock
+
         for (let x = 0; x < rowData.length; x++) {
             const colorIndex = rowData[x]
-            const color = COLORS[colorIndex] || '#ffffff'
-            
-            // 增加粒子数量
-            for (let i = 0; i < 12; i++) {
+            const color = getRenderColor(colorIndex)
+
+            for (let i = 0; i < perBlock; i++) {
                 const p = this.particlePool.get()
                 p.x = x * BLOCK_SIZE + BLOCK_SIZE / 2
                 p.y = y * BLOCK_SIZE + BLOCK_SIZE / 2
@@ -208,13 +227,15 @@ export class ParticleSystem {
         }
         
         // 添加一道横向闪光
-        this.shockwaves.push({
-            x: (rowData.length * BLOCK_SIZE) / 2,
-            y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
-            radius: 10,
-            speed: 20, // 快速扩散
-            life: 1.0
-        })
+        if (!reduced) {
+            this.shockwaves.push({
+                x: (rowData.length * BLOCK_SIZE) / 2,
+                y: y * BLOCK_SIZE + BLOCK_SIZE / 2,
+                radius: 10,
+                speed: 20, // 快速扩散
+                life: 1.0
+            })
+        }
     }
 
     addLockEffect(x, y, style = 'classic', color = '#fff') {
@@ -254,18 +275,18 @@ export class ParticleSystem {
                 if (p.x > COLS * BLOCK_SIZE + 20) p.x = -20;
                 if (p.x < -20) p.x = COLS * BLOCK_SIZE + 20;
 
-                p.life -= 0.01
+                p.life -= EFFECT_TUNING.particles.confettiDecay
             } else if (p.type === 'trail') {
                 // 尾迹粒子：向上飘，无重力
                 p.x += p.vx
                 p.y += p.vy
-                p.life -= 0.03 // 消失得快一点
+                p.life -= EFFECT_TUNING.particles.trailDecay // 消失得快一点
             } else {
                 // 普通粒子：正常物理
                 p.x += p.vx
                 p.y += p.vy
                 p.vy += 0.8 // 增加重力 (0.5 -> 0.8) 让下落更快
-                p.life -= 0.02
+                p.life -= EFFECT_TUNING.particles.normalDecay
 
                 // 简单的地面碰撞
                 if (p.y > ROWS * BLOCK_SIZE) { // 使用实际高度
@@ -289,7 +310,7 @@ export class ParticleSystem {
         for (let i = 0; i < this.shockwaves.length; i++) {
             const wave = this.shockwaves[i]
             wave.radius += wave.speed
-            wave.life -= 0.05
+            wave.life -= EFFECT_TUNING.particles.shockwaveDecay
             if (wave.life > 0) {
                 this.shockwaves[writeIndex++] = wave
             }
@@ -300,7 +321,7 @@ export class ParticleSystem {
         writeIndex = 0
         for (let i = 0; i < this.lockEffects.length; i++) {
             const effect = this.lockEffects[i]
-            effect.life -= 0.02
+            effect.life -= EFFECT_TUNING.particles.lockDecay
             if (effect.life > 0) {
                 this.lockEffects[writeIndex++] = effect
             }
@@ -311,7 +332,7 @@ export class ParticleSystem {
         writeIndex = 0
         for (let i = 0; i < this.beams.length; i++) {
             const beam = this.beams[i]
-            beam.life -= 0.08 // 消失得很快，增加冲击感
+            beam.life -= EFFECT_TUNING.particles.beamDecay // 消失得很快，增加冲击感
             if (beam.life > 0) {
                 this.beams[writeIndex++] = beam
             }

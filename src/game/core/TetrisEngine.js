@@ -14,6 +14,7 @@ import {
     LOCK_DELAY_SCALING
 } from '../config/config'
 import { DEFAULT_AI_WEIGHTS, AI_ACTION_DELAY } from '../config/aiConfig'
+import { EFFECT_TUNING } from '../config/effectsConfig'
 import { getRenderColor } from '../utils/BlockBehavior'
 import { ScoringSystem } from '../systems/ScoringSystem'
 import { CollisionDetector } from '../utils/CollisionDetector'
@@ -332,6 +333,7 @@ export class TetrisEngine {
                 this.updateLogic(this.timeStep)
             }
             this.particleSystem.update()
+            this.renderer.updateOffset?.()
             this.accumulator -= this.timeStep
         }
 
@@ -756,7 +758,7 @@ export class TetrisEngine {
         const dropIntensity = this.lastDropIntensity || 0
         this.lastDropIntensity = 0
         this.sound.drop(dropIntensity)
-        this.renderer.applyImpulse(8) // 增加基础冲量 (2 -> 8)
+        this.renderer.applyImpulse(EFFECT_TUNING.impulse.lock)
         const { rowCount, isWin } = this.arenaSweep(spinLabel, hasExploded)
 
         // 🔧 FIX: 优先检测40行胜利，再检测溢出失败
@@ -890,7 +892,7 @@ export class TetrisEngine {
                     pieceMatrix.forEach((row, py) => {
                         row.forEach((val, px) => {
                             if (val !== 0) {
-                                const color = COLORS[val]
+                                const color = getRenderColor(val)
                                 if (color) {
                                     this.particleSystem.createBlockExplosion(
                                         pieceX + px,
@@ -996,7 +998,10 @@ export class TetrisEngine {
             this.currentPiece.floatY = this.gravitySystem.getFloatY()
 
             // 应用硬降冲量（下沉效果）- 增加最小冲量保证打击感
-            this.renderer.applyImpulse(Math.max(10, Math.min(result.distance * 0.55, 12)))
+            this.renderer.applyImpulse(Math.max(
+                EFFECT_TUNING.impulse.hardDropMin,
+                Math.min(result.distance * EFFECT_TUNING.impulse.hardDropScale, EFFECT_TUNING.impulse.hardDropMax)
+            ))
             this.lastDropIntensity = Math.min(1, result.distance / 12)
             this.sound.hardDrop?.(result.distance)
 
@@ -1303,7 +1308,10 @@ export class TetrisEngine {
 
             // 标记需要重绘
             this.renderer.markDirty()
-            this.renderer.applyImpulse(-Math.min(garbageLines.length * 0.7, 8)) // 恢复向上弹起，并增加力度
+            this.renderer.applyImpulse(-Math.min(
+                garbageLines.length * EFFECT_TUNING.impulse.garbagePerLine,
+                EFFECT_TUNING.impulse.garbageMax
+            )) // 恢复向上弹起，并增加力度
 
             // 播放音效
             this.sound.receive?.(amount)
