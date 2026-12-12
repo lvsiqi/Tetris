@@ -331,9 +331,10 @@ onUnmounted(() => {
     left: max(4px, calc(50% - var(--board-w, 60vw) / 2 - 58px));
     top: calc(var(--shell-pad-y, 8px) + var(--hud-h, 62px) + var(--gap, 8px));
     width: 54px;
-    height: var(--board-h, 60dvh);
+    height: auto;
+    max-height: var(--board-h, 60dvh);
     z-index: 30;
-    padding: 6px 3px;
+    padding: 7px 3px 8px;
     background: linear-gradient(160deg, rgba(20, 26, 24, 0.96) 0%, rgba(8, 10, 9, 0.98) 100%);
     border: 1px solid rgba(78, 204, 163, 0.38);
     border-left: 2px solid #4ecca3;
@@ -366,7 +367,7 @@ onUnmounted(() => {
   .next-queue-panel.mobile-visible h3 {
     display: block;
     flex: 0 0 auto;
-    margin: 0 0 4px;
+    margin: 0 0 5px;
     font-family: var(--font-num);
     font-size: 7px;
     color: #4ecca3;
@@ -378,18 +379,19 @@ onUnmounted(() => {
   }
 
   .next-queue-panel.mobile-visible .queue-list {
-    flex: 1;
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
-    justify-content: space-evenly;
+    justify-content: flex-start;
     align-items: center;
-    gap: 0;
+    gap: 3px;
     min-height: 0;
   }
 
   .next-queue-panel.mobile-visible .queue-item-canvas {
-    width: 42px;
-    height: 42px;
+    /* 覆盖桌面左栏的自适应尺寸，移动端队列固定 42px */
+    width: 42px !important;
+    height: 42px !important;
     border-radius: 3px;
     background: rgba(0, 0, 0, 0.42);
     border: 1px solid rgba(78, 204, 163, 0.18);
@@ -398,12 +400,12 @@ onUnmounted(() => {
   }
 
   .next-queue-panel.mobile-visible .bag-separator {
-    width: 28px;
-    height: 2px;
-    background: linear-gradient(90deg, transparent 0%, #4ecca3 30%, #4ecca3 70%, transparent 100%);
+    width: 24px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(78, 204, 163, 0.55) 30%, rgba(78, 204, 163, 0.55) 70%, transparent 100%);
     margin: 0 auto;
     border-radius: 1px;
-    box-shadow: 0 0 4px rgba(78, 204, 163, 0.5);
+    box-shadow: none;
     opacity: 0;
     transition: opacity 0.2s ease;
     flex: 0 0 auto;
@@ -440,7 +442,7 @@ onUnmounted(() => {
 @media (orientation: landscape) and (max-height: 540px) {
   .next-queue-panel.mobile-visible {
     top: 6px;
-    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
   }
 }
 </style>
