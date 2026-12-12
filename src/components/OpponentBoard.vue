@@ -15,6 +15,9 @@
 
     <!-- 完整视图 -->
     <template v-if="!isMinimized">
+      <!-- 拖拽把手 -->
+      <div class="drag-grip" aria-hidden="true">⠿</div>
+
       <!-- 头部信息 -->
       <div class="board-header">
         <div class="opponent-info">
@@ -565,7 +568,8 @@ export default {
     0 8px 40px rgba(0, 242, 255, 0.15),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(16px);
-  z-index: 100;
+  /* 游戏层最上方：小窗可以被拖动，必须始终抓得住 */
+  z-index: 300;
   cursor: grab;
   user-select: none;
   transition: box-shadow 0.3s ease, width 0.3s ease, height 0.3s ease;
@@ -694,6 +698,17 @@ export default {
 }
 
 /* ========== 头部信息 ========== */
+.drag-grip {
+  text-align: center;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 2px;
+  color: rgba(0, 242, 255, 0.45);
+  margin-bottom: 4px;
+  cursor: grab;
+  text-shadow: 0 0 6px rgba(0, 242, 255, 0.3);
+}
+
 .board-header {
   display: flex;
   flex-direction: column;
