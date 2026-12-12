@@ -194,7 +194,9 @@ vue-tetris-h5/
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 
-**视觉语言**：棋盘特效统一为“能量/数据”体系——等宽数字、宽字距、细线框、冷色辉光；Combo 走青→紫→金→橙红升温，Skill/Milestone 不再使用 Comic Sans / Impact 和彩虹色。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
+**视觉语言**：棋盘特效统一为“能量/数据”体系——等宽数字、宽字距、细线框、冷色辉光；Combo 走青→紫→金→橙红升温，Skill/Milestone 不再使用 Comic Sans / Impact 和彩虹色。
+
+**动效层级**：Combo 保留短促跳动（overshoot + 高连击脉冲），Skill 用精准的 scale punch，Milestone 按等级逐步增加字号、辉光、节点尺寸、持续时间和 overshoot；去掉的是卡通字体、旋转和持续晃动，而不是反馈力度。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
 
 | 桌面端 · Combo / T-Spin | 移动端 · 里程碑 |
 | --- | --- |
@@ -705,7 +707,9 @@ build: {
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 
-**视觉语言**：棋盘特效统一为“能量/数据”体系——等宽数字、宽字距、细线框、冷色辉光；Combo 走青→紫→金→橙红升温，Skill/Milestone 不再使用 Comic Sans / Impact 和彩虹色。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
+**视觉语言**：棋盘特效统一为“能量/数据”体系——等宽数字、宽字距、细线框、冷色辉光；Combo 走青→紫→金→橙红升温，Skill/Milestone 不再使用 Comic Sans / Impact 和彩虹色。
+
+**动效层级**：Combo 保留短促跳动（overshoot + 高连击脉冲），Skill 用精准的 scale punch，Milestone 按等级逐步增加字号、辉光、节点尺寸、持续时间和 overshoot；去掉的是卡通字体、旋转和持续晃动，而不是反馈力度。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
 
 | 桌面端 · Combo / T-Spin | 移动端 · 里程碑 |
 | --- | --- |

@@ -138,9 +138,21 @@
         <div class="row">
           <button data-action="combo3">Combo 3</button>
           <button data-action="combo6">Combo 6</button>
-          <button data-action="skill">T-Spin Double</button>
-          <button data-action="milestone">Milestone</button>
           <button data-action="system">System</button>
+        </div>
+        <div class="row" style="margin-top:7px">
+          <button data-action="skill1">Skill L1</button>
+          <button data-action="skill2">L2</button>
+          <button data-action="skill3">L3</button>
+          <button data-action="skill4">L4</button>
+          <button data-action="skill5">L5</button>
+        </div>
+        <div class="row" style="margin-top:7px">
+          <button data-action="milestone1">Milestone L1</button>
+          <button data-action="milestone2">L2</button>
+          <button data-action="milestone3">L3</button>
+          <button data-action="milestone4">L4</button>
+          <button data-action="milestone5">L5</button>
         </div>
       </div>
 
@@ -276,12 +288,14 @@
       el.style.setProperty('--combo-scale', String(Math.min(1 + (combo - 1) * 0.08, 1.6)))
     }
 
-    function showSkill() {
-      textEffect('T-SPIN DOUBLE', 'skill-display level-3', 2600)
+    function showSkill(level = 3) {
+      const durations = { 1: 2200, 2: 2500, 3: 2700, 4: 3000, 5: 3300 }
+      textEffect('T-SPIN DOUBLE', `skill-display level-${level}`, durations[level] || 2700)
     }
 
-    function showMilestone() {
-      textEffect('1000 分达成', 'milestone-display level-3', 2800)
+    function showMilestone(level = 3) {
+      const durations = { 1: 2200, 2: 2400, 3: 2700, 4: 3000, 5: 3400 }
+      textEffect('1000 分达成', `milestone-display level-${level}`, durations[level] || 2700)
     }
 
     function showSystem() {
@@ -348,12 +362,16 @@
         case 'combo6':
           showCombo(6)
           break
-        case 'skill':
-          showSkill()
-          break
-        case 'milestone':
-          showMilestone()
-          break
+        case 'skill1': showSkill(1); break
+        case 'skill2': showSkill(2); break
+        case 'skill3': showSkill(3); break
+        case 'skill4': showSkill(4); break
+        case 'skill5': showSkill(5); break
+        case 'milestone1': showMilestone(1); break
+        case 'milestone2': showMilestone(2); break
+        case 'milestone3': showMilestone(3); break
+        case 'milestone4': showMilestone(4); break
+        case 'milestone5': showMilestone(5); break
         case 'system':
           showSystem()
           break

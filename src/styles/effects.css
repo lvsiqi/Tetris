@@ -61,6 +61,7 @@
 .combo-count {
     font-size: calc(2.7rem * var(--combo-scale, 1));
     line-height: 0.74;
+    display: inline-block;
     color: var(--combo-color, var(--fx-cyan));
     font-weight: 700;
     letter-spacing: -0.05em;
@@ -72,10 +73,15 @@
         0 0 8px var(--combo-color),
         0 0 24px var(--combo-color),
         0 0 48px var(--combo-color);
+    animation: combo-count-pulse 0.36s var(--ease-spring) both;
+}
+
+.shake-effect .combo-count {
+    animation: combo-count-shake 0.34s var(--ease-out) both;
 }
 
 .combo-enter-active {
-    animation: combo-in 0.24s var(--ease-out) both;
+    animation: combo-in 0.28s var(--ease-spring) both;
 }
 
 .combo-leave-active {
@@ -100,8 +106,8 @@
         rgba(4, 5, 10, 0.74) 84%,
         transparent
     );
-    text-shadow: 0 0 18px currentColor;
-    animation: fx-title-in 2.2s var(--ease-out) both;
+    text-shadow: 0 0 var(--fx-glow, 18px) currentColor;
+    animation: fx-title-in var(--fx-duration, 2.2s) var(--ease-out) both;
     z-index: var(--z-board-fx, 100);
 }
 
@@ -127,35 +133,52 @@
 .skill-display.level-0 {
     --fx-color: var(--text-2);
     --fx-size: 1.05rem;
-    animation-duration: 1.8s;
+    --fx-duration: 1.8s;
+    --fx-glow: 10px;
+    --fx-overshoot: 1.01;
 }
 
 .skill-display.level-1 {
     --fx-color: var(--fx-cyan);
     --fx-size: 1.25rem;
+    --fx-duration: 2.2s;
+    --fx-glow: 16px;
+    --fx-overshoot: 1.02;
 }
 
 .skill-display.level-2 {
     --fx-color: var(--fx-green);
     --fx-size: 1.5rem;
+    --fx-duration: 2.5s;
+    --fx-glow: 22px;
+    --fx-overshoot: 1.03;
 }
 
 .skill-display.level-3 {
     --fx-color: var(--fx-gold);
     --fx-size: 1.8rem;
+    --fx-duration: 2.7s;
+    --fx-glow: 30px;
+    --fx-overshoot: 1.04;
 }
 
 .skill-display.level-4 {
     --fx-color: var(--fx-violet);
     --fx-size: 2.05rem;
+    --fx-duration: 3s;
+    --fx-glow: 36px;
+    --fx-overshoot: 1.05;
 }
 
 .skill-display.level-5 {
     --fx-color: var(--fx-hot);
     --fx-size: 2.3rem;
+    --fx-duration: 3.3s;
+    --fx-glow: 42px;
+    --fx-overshoot: 1.06;
     text-shadow:
         0 0 18px currentColor,
-        0 0 52px var(--fx-hot);
+        0 0 58px var(--fx-hot);
 }
 
 /* ---------- Milestone ---------- */
@@ -179,17 +202,17 @@
         rgba(4, 5, 10, 0.8) 86%,
         transparent
     );
-    text-shadow: 0 0 20px currentColor;
-    animation: fx-title-in 2.6s var(--ease-out) both;
+    text-shadow: 0 0 var(--fx-glow, 20px) currentColor;
+    animation: fx-title-in var(--fx-duration, 2.4s) var(--ease-out) both;
     z-index: calc(var(--z-board-fx, 100) + 1);
 }
 
 .milestone-display::before,
 .milestone-display::after {
     content: '';
-    width: 5px;
-    height: 5px;
-    flex: 0 0 5px;
+    width: var(--fx-node, 5px);
+    height: var(--fx-node, 5px);
+    flex: 0 0 var(--fx-node, 5px);
     background: currentColor;
     transform: rotate(45deg);
     box-shadow: 0 0 10px currentColor;
@@ -198,41 +221,79 @@
 .milestone-display.level-1 {
     --fx-color: var(--fx-cyan);
     --fx-size: 1.05rem;
+    --fx-duration: 2.2s;
+    --fx-glow: 12px;
+    --fx-node: 4px;
+    --fx-overshoot: 1.01;
 }
 
 .milestone-display.level-2 {
     --fx-color: var(--fx-green);
     --fx-size: 1.15rem;
+    --fx-duration: 2.4s;
+    --fx-glow: 16px;
+    --fx-node: 4px;
+    --fx-overshoot: 1.02;
 }
 
 .milestone-display.level-3 {
     --fx-color: var(--fx-gold);
     --fx-size: 1.3rem;
+    --fx-duration: 2.7s;
+    --fx-glow: 22px;
+    --fx-node: 5px;
+    --fx-overshoot: 1.03;
 }
 
 .milestone-display.level-4 {
     --fx-color: var(--fx-violet);
     --fx-size: 1.45rem;
+    --fx-duration: 3s;
+    --fx-glow: 30px;
+    --fx-node: 6px;
+    --fx-overshoot: 1.04;
 }
 
 .milestone-display.level-5 {
     --fx-color: var(--fx-hot);
-    --fx-size: 1.6rem;
+    --fx-size: 1.7rem;
+    --fx-duration: 3.4s;
+    --fx-glow: 40px;
+    --fx-node: 8px;
+    --fx-overshoot: 1.06;
     text-shadow:
         0 0 18px currentColor,
-        0 0 44px var(--fx-hot);
+        0 0 60px var(--fx-hot);
+    box-shadow: 0 0 90px -30px var(--fx-hot);
 }
 
 /* ---------- 动效 ---------- */
 @keyframes combo-in {
-    from {
+    0% {
         opacity: 0;
-        transform: translate(-50%, -42%) scale(0.96);
+        transform: translate(-50%, -40%) scale(0.9);
     }
-    to {
+    55% {
+        opacity: 1;
+        transform: translate(-50%, -52%) scale(1.04);
+    }
+    100% {
         opacity: 1;
         transform: translate(-50%, -50%) scale(1);
     }
+}
+
+@keyframes combo-count-pulse {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+}
+
+@keyframes combo-count-shake {
+    0%, 100% { transform: translateX(0) scale(1); }
+    25% { transform: translateX(-2px) scale(1.04); }
+    55% { transform: translateX(2px) scale(1.02); }
+    80% { transform: translateX(-1px) scale(1); }
 }
 
 @keyframes combo-out {
@@ -245,14 +306,17 @@
 @keyframes fx-title-in {
     0% {
         opacity: 0;
-        transform: translate(-50%, -44%) scale(0.98);
+        transform: translate(-50%, -44%) scale(0.96);
         filter: blur(6px);
     }
     12% {
         opacity: 1;
         filter: blur(0);
     }
-    18% {
+    22% {
+        transform: translate(-50%, -50%) scale(var(--fx-overshoot, 1.02));
+    }
+    32% {
         transform: translate(-50%, -50%) scale(1);
     }
     82% {

@@ -137,3 +137,11 @@
 
 - 新增 `fx-lab.html`：固定 60Hz Canvas 粒子预览、文字特效、攻击数据包、粒子数/FPS 面板。
 - 覆盖 Single/Double/Triple/Tetris、炸弹、硬降、锁定、Combo、T-Spin、Milestone、攻击收发与 Clear。
+
+
+### Motion hierarchy — 2026-12-13
+
+- 恢复 Combo 的短促跳动：0.28s overshoot，高连击叠加数字脉冲/2px 抖动，无旋转。
+- Skill 改为按等级递增的 scale punch / glow / duration，保持精准不晃。
+- Milestone 恢复逐级增强：字号 1.05→1.7rem、辉光 12→40px、节点 4→8px、时长 2.2→3.4s，L5 增加强外发光。
+- FX Lab 增加 Skill / Milestone L1–L5 对比按钮。
