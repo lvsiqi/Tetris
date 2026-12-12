@@ -449,13 +449,13 @@ export class SoundManager {
             attack: 0.001,
             pan
         })
-        this.noise({
-            duration: 0.008,
-            gain: v * 0.06,
-            filterType: 'lowpass',
-            freq: 1100 * pitch,
-            freqEnd: 700,
-            q: 0.7,
+        this.tone({
+            type: 'triangle',
+            freq: 1500 * pitch,
+            freqEnd: 1100,
+            duration: 0.007,
+            gain: v * 0.18,
+            attack: 0.0005,
             pan
         })
     }
@@ -486,13 +486,13 @@ export class SoundManager {
             gain: v * 0.18,
             pan
         })
-        this.noise({
+        this.tone({
+            type: 'triangle',
+            freq: 1450 * pitch,
+            freqEnd: 1000,
             duration: 0.008,
-            gain: v * 0.04,
-            filterType: 'lowpass',
-            freq: 900 * pitch,
-            freqEnd: 600,
-            q: 0.6,
+            gain: v * 0.2,
+            attack: 0.0005,
             pan
         })
     }
@@ -510,13 +510,13 @@ export class SoundManager {
             gain: v * 0.28,
             attack: 0.001
         })
-        this.noise({
-            duration: 0.014,
-            gain: v * 0.07,
-            filterType: 'lowpass',
-            freq: 520,
-            freqEnd: 260,
-            q: 0.6
+        this.tone({
+            type: 'triangle',
+            freq: 1200,
+            freqEnd: 800,
+            duration: 0.005,
+            gain: v * 0.08,
+            attack: 0.0005
         })
     }
 
@@ -545,13 +545,13 @@ export class SoundManager {
             gain: v * 0.08,
             attack: 0.001
         })
-        this.noise({
-            duration: 0.012,
-            gain: v * 0.035 * (1 + clamp(intensity, 0, 1) * 0.2),
-            filterType: 'lowpass',
-            freq: 1000 * pitch,
-            freqEnd: 650,
-            q: 0.7
+        this.tone({
+            type: 'triangle',
+            freq: 1800 * pitch,
+            freqEnd: 1200,
+            duration: 0.006,
+            gain: v * 0.16 * punch,
+            attack: 0.0005
         })
     }
 
@@ -571,13 +571,13 @@ export class SoundManager {
             gain: v * 0.28,
             attack: 0.001
         })
-        this.noise({
-            duration: 0.008,
-            gain: v * 0.03,
-            filterType: 'lowpass',
-            freq: 1200,
-            freqEnd: 800,
-            q: 0.6
+        this.tone({
+            type: 'triangle',
+            freq: 2200 * pitch,
+            freqEnd: 1500,
+            duration: 0.005,
+            gain: v * 0.14,
+            attack: 0.0005
         })
     }
 
@@ -596,6 +596,14 @@ export class SoundManager {
             freq: 700,
             freqEnd: 180,
             q: 0.7
+        })
+        this.tone({
+            type: 'triangle',
+            freq: 1400,
+            freqEnd: 700,
+            duration: 0.009,
+            gain: v * 0.12 * strength,
+            attack: 0.0005
         })
         this.thump(100, 55, 0.09, v * 0.16 * strength)
     }
@@ -618,6 +626,14 @@ export class SoundManager {
             duration: 0.05,
             gain: v * 0.4,
             start: 0.05
+        })
+        this.tone({
+            type: 'triangle',
+            freq: 1600,
+            freqEnd: 1100,
+            duration: 0.007,
+            gain: v * 0.16,
+            attack: 0.0005
         })
     }
 
@@ -644,7 +660,7 @@ export class SoundManager {
                 freq: freq * lift,
                 duration: count === 4 ? 0.6 : 0.42,
                 gain: v * (count === 4 ? 0.32 : 0.3),
-                attack: 0.004,
+                attack: 0.0015,
                 start: index * 0.045,
                 pan: (index / Math.max(1, notes.length - 1) - 0.5) * 0.35,
                 reverb: 0.28
@@ -674,6 +690,17 @@ export class SoundManager {
                 reverb: 0.1
             })
         }
+
+        // 干净的高频起音：给普通消行一点“脆”的attack，不用噪声
+        this.tone({
+            type: 'triangle',
+            freq: count === 4 ? 2637 : 1975.5,
+            freqEnd: count === 4 ? 1975.5 : 1480,
+            duration: 0.008,
+            gain: v * (count === 4 ? 0.09 : 0.055),
+            attack: 0.0005,
+            pan: 0.1
+        })
 
         // T-Spin / All-Spin 额外加一层高音闪光，不和普通消行混淆
         if (spinType) {
