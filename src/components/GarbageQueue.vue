@@ -18,10 +18,6 @@
           <div v-for="i in 4" :key="i" class="marker"></div>
         </div>
       </div>
-      <div class="queue-label sprint-label sprint-label-bottom">
-        <span class="label-value">{{ lines }}</span>
-        <span class="label-text">/40</span>
-      </div>
     </div>
 
     <!-- 非竞速模式：我的垃圾行槽（左侧，接收对手的攻击） -->
@@ -555,29 +551,6 @@ export default {
 
 .sprint-fill .energy-glow {
   box-shadow: 0 0 15px #fff, 0 0 30px var(--glow-color, #4ecca3);
-}
-
-.sprint-label {
-  color: #4ecca3;
-  flex-direction: row;
-  gap: 0;
-}
-
-/* 竞速标签放在底部，避免移动端被遮挡 */
-.sprint-label-bottom {
-  top: auto;
-  bottom: -20px;
-}
-
-.sprint-label .label-value {
-  font-size: 16px;
-  color: #fff;
-  text-shadow: 0 0 8px currentColor;
-}
-
-.sprint-label .label-text {
-  font-size: 12px;
-  opacity: 0.7;
 }
 
 /* 危险状态动画 */
