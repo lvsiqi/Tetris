@@ -202,3 +202,8 @@
 - 更新 README 对手小窗说明，移除旧的 60% 缩放/芯片式描述。
 - 清理开发测试页 `sound-lab.html`、`fx-lab.html` 及对应预览图/README 入口；音频校准说明改为离线测量。
 - 清理未被应用引用的 `tetris_guide.html`（内容仍可在 git 历史中找回）。
+
+### Opponent touch fix — 2026-12-13
+
+- 修复移动端折叠后无法再次展开：触摸抖动不再被误判为拖拽（阈值 8→14px）。
+- 对 `touchend` 与合成 `mouseup` 做 320ms 去重，避免一次点击切换两次。

@@ -137,6 +137,7 @@ export default {
     // ========== 拖拽功能 ==========
     const isDragging = ref(false)
     const hasDragged = ref(false)  // 标记是否发生了实际拖拽（用于区分点击和拖拽）
+    let lastMinimizeToggle = 0
     // 使用 translate 偏移量而不是绝对位置，避免 transform scale 导致的坐标问题
     const dragTranslate = ref({ x: 0, y: 0 })
     const dragStartMouse = ref({ x: 0, y: 0 })
@@ -224,8 +225,8 @@ export default {
       const deltaX = clientX - dragStartMouse.value.x
       const deltaY = clientY - dragStartMouse.value.y
 
-      // 如果移动距离超过阈值（8px），标记为已拖拽
-      if (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8) {
+      // 触摸时手指会有轻微抖动；阈值太小会把点击误判成拖拽
+      if (Math.abs(deltaX) > 14 || Math.abs(deltaY) > 14) {
         hasDragged.value = true
       }
 
@@ -251,11 +252,19 @@ export default {
     }
 
     // 指针松开事件
+    const toggleMinimized = () => {
+      // 触摸端可能同时收到 touchend 与合成 mouseup，做一次去重
+      const now = Date.now()
+      if (now - lastMinimizeToggle < 320) return
+      lastMinimizeToggle = now
+      isMinimized.value = !isMinimized.value
+      initialRect.value = null
+    }
+
     const onPointerUp = () => {
       // 点击任意位置切换折叠/展开；拖动超过阈值时不触发
       if (!hasDragged.value) {
-        isMinimized.value = !isMinimized.value
-        initialRect.value = null
+        toggleMinimized()
       }
 
       isDragging.value = false
