@@ -55,8 +55,9 @@
     --fx-white: #f3f5fb;
 
     /* 文字特效三条“车道”，互不遮挡 */
-    --fx-lane-combo: 13%;
+    --fx-lane-combo: 12%;
     --fx-lane-skill: 26%;
+    --fx-lane-support: 19%;
     --fx-lane-milestone: 38%;
 
     /* 层级令牌 */

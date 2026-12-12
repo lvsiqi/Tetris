@@ -198,7 +198,7 @@ vue-tetris-h5/
 
 **动效层级**：Combo 保留短促跳动（overshoot + 高连击脉冲），Skill 用精准的 scale punch，Milestone 按等级逐步增加字号、辉光、节点尺寸、持续时间和 overshoot；去掉的是卡通字体、旋转和持续晃动，而不是反馈力度。
 
-**反馈契约**：文字进入 ≤280ms，停留时静止；退出 ≤170ms，用向上的扫描裁切收束，不再做长时间模糊淡出。Combo 只显示 1.2s 就自动收束，不常驻棋盘；三条文本车道（13% / 26% / 38%）只占棋盘上半区，Combo / Skill / Milestone 不叠在同一行，避免喧宾夺主。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
+**反馈契约**：文字进入 ≤280ms，停留时静止；退出 ≤170ms，用向上的扫描裁切收束，不再做长时间模糊淡出。Combo 只显示 1.2s 就自动收束，不常驻棋盘；三条文本车道（Combo 12% / Skill 26% / Support 19% / Milestone 38%）只占棋盘上半区。Milestone 为主公告时，Skill 降为小号辅助文本，不删除效果；三者不叠在同一行。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
 
 | 桌面端 · Combo / T-Spin | 移动端 · 里程碑 |
 | --- | --- |
@@ -713,7 +713,7 @@ build: {
 
 **动效层级**：Combo 保留短促跳动（overshoot + 高连击脉冲），Skill 用精准的 scale punch，Milestone 按等级逐步增加字号、辉光、节点尺寸、持续时间和 overshoot；去掉的是卡通字体、旋转和持续晃动，而不是反馈力度。
 
-**反馈契约**：文字进入 ≤280ms，停留时静止；退出 ≤170ms，用向上的扫描裁切收束，不再做长时间模糊淡出。Combo 只显示 1.2s 就自动收束，不常驻棋盘；三条文本车道（13% / 26% / 38%）只占棋盘上半区，Combo / Skill / Milestone 不叠在同一行，避免喧宾夺主。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
+**反馈契约**：文字进入 ≤280ms，停留时静止；退出 ≤170ms，用向上的扫描裁切收束，不再做长时间模糊淡出。Combo 只显示 1.2s 就自动收束，不常驻棋盘；三条文本车道（Combo 12% / Skill 26% / Support 19% / Milestone 38%）只占棋盘上半区。Milestone 为主公告时，Skill 降为小号辅助文本，不删除效果；三者不叠在同一行。彩带只给 Tetris / Perfect Clear，颜色收进品牌色板；本地攻击流星与跨界面飞行共用 `--attack-color`。
 
 | 桌面端 · Combo / T-Spin | 移动端 · 里程碑 |
 | --- | --- |

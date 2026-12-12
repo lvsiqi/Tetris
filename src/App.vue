@@ -218,7 +218,12 @@
           </Transition>
 
           <!-- 技术特效文字 -->
-          <div v-if="showSkill && !isPaused" class="skill-display" :class="`level-${skillLevel}`" :key="skillText">
+          <div
+            v-if="showSkill && !isPaused"
+            class="skill-display"
+            :class="[`level-${skillLevel}`, { 'is-support': showMilestone }]"
+            :key="skillText"
+          >
             {{ skillText }}
           </div>
 

@@ -374,3 +374,55 @@
         flex-basis: 4px;
     }
 }
+
+
+/* ---------- 主公告存在时，Skill 退居辅助位 ---------- */
+.skill-display.is-support {
+    top: var(--fx-lane-support, 19%);
+    font-size: min(calc(var(--fx-size) * 0.46), 3.6vw);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    padding: 4px 10px;
+    text-shadow: 0 0 6px currentColor;
+    animation-name: fx-support-in;
+}
+
+.skill-display.is-support::before,
+.skill-display.is-support::after {
+    opacity: 0.2;
+}
+
+@keyframes fx-support-in {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -44%) scale(0.96);
+        filter: blur(4px);
+        clip-path: inset(0 0 0 0);
+    }
+    12% {
+        opacity: 0.72;
+        filter: blur(0);
+    }
+    22% {
+        transform: translate(-50%, -50%) scale(var(--fx-overshoot, 1.02));
+    }
+    32% {
+        transform: translate(-50%, -50%) scale(1);
+    }
+    88% {
+        opacity: 0.72;
+        transform: translate(-50%, -50%) scale(1);
+        clip-path: inset(0 0 0 0);
+    }
+    94% {
+        opacity: 0.72;
+        transform: translate(-50%, -50%) scale(1.004);
+        clip-path: inset(0 0 0 0);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.008);
+        filter: none;
+        clip-path: inset(0 0 100% 0);
+    }
+}
