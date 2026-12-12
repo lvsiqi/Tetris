@@ -496,12 +496,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     if (gameState.gameMode.value === 'SPRINT') {
       clearSprintCountdown()
       gameState.pauseCountdown.value = 3
+      engine.sound?.countdown?.(3)
       sprintCountdownTimer = setInterval(() => {
         gameState.pauseCountdown.value--
         if (gameState.pauseCountdown.value <= 0) {
           clearSprintCountdown()
           // 倒计时结束，启动游戏
           engine.start(startOptions)
+          engine.sound?.go?.()
           gameState.state.value = GAME_STATES.PLAYING
           document.activeElement.blur()
 
@@ -511,6 +513,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
           // 更新预览队列
           previewQueue.value = engine.getPreviewQueue()
           bagEndIndex.value = engine.getBagEndIndex()
+        } else {
+          engine.sound?.countdown?.(gameState.pauseCountdown.value)
         }
       }, 1000)
     } else {

@@ -753,7 +753,9 @@ export class TetrisEngine {
         // 🔧 FIX: 不再在这里检查 GAMEOVER 状态，改为先消行再判断
         // if (this.state === GAME_STATES.GAMEOVER) return
 
-        this.sound.drop()
+        const dropIntensity = this.lastDropIntensity || 0
+        this.lastDropIntensity = 0
+        this.sound.drop(dropIntensity)
         this.renderer.applyImpulse(8) // 增加基础冲量 (2 -> 8)
         const { rowCount, isWin } = this.arenaSweep(spinLabel, hasExploded)
 
@@ -837,6 +839,7 @@ export class TetrisEngine {
         const preClearCombo = this.scoring.combo
 
         // 先计算分数，更新 combo（由 ScoringSystem 统一管理）
+        const previousLevel = this.scoring.level
         const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
 
         // 再计算攻击伤害，使用消行前的 combo
@@ -900,7 +903,15 @@ export class TetrisEngine {
                     })
                 }
             } else if (rowCount > 0) {
-                this.sound.clear(rowCount, this.scoring.combo, spinLabel)
+                const isB2B = typeof result.event === 'string' && result.event.startsWith('b2b')
+                const isPerfect = typeof result.event === 'string' && result.event.includes('perfect')
+                this.sound.clear(rowCount, this.scoring.combo, spinLabel, {
+                    b2b: isB2B,
+                    perfect: isPerfect
+                })
+                if (result.level > previousLevel) {
+                    this.sound.levelUp?.()
+                }
                 if (this.haptics) this.haptics.medium()
             }
 
@@ -986,6 +997,7 @@ export class TetrisEngine {
 
             // 应用硬降冲量（下沉效果）- 增加最小冲量保证打击感
             this.renderer.applyImpulse(Math.max(10, Math.min(result.distance * 0.55, 12)))
+            this.lastDropIntensity = Math.min(1, result.distance / 12)
             this.sound.hardDrop?.(result.distance)
 
             this.lastMoveWasRotate = false
@@ -1132,7 +1144,7 @@ export class TetrisEngine {
         
         this.state = GAME_STATES.GAMEOVER
         if (isWin) {
-            this.sound.milestone() // 胜利音效
+            this.sound.victory?.() // 竞速完成 / 胜利
         } else {
             this.sound.gameOver()
         }
@@ -1294,7 +1306,7 @@ export class TetrisEngine {
             this.renderer.applyImpulse(-Math.min(garbageLines.length * 0.7, 8)) // 恢复向上弹起，并增加力度
 
             // 播放音效
-            this.sound.receive?.()
+            this.sound.receive?.(amount)
 
             // 触发垃圾行队列更新回调（双槽位）
             this.triggerGarbageUpdate()

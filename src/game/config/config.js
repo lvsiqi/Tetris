@@ -111,5 +111,9 @@ export const SOUND_VOLUMES = {
     EXPLODE: 0.4,       // 爆炸音效（最响）
     MILESTONE: 0.1,     // 里程碑音效
     RECEIVE_LOW: 0.12,  // 接收垃圾行音效（低频部分）
-    RECEIVE_HIGH: 0.08  // 接收垃圾行音效（高频部分）
+    RECEIVE_HIGH: 0.08, // 接收垃圾行音效（高频部分）
+    COUNTDOWN: 0.06,    // 倒计时提示
+    GO: 0.1,            // 倒计时结束
+    LEVEL_UP: 0.1,      // 升级
+    VICTORY: 0.2        // 竞速完成 / 胜利
 }

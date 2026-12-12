@@ -91,16 +91,41 @@ export class SoundManager {
         wet.connect(this.master)
 
         this.noiseBuffer = this.createNoiseBuffer(1)
+
+        // 切后台时挂起，回来再恢复，避免无意义的音频占用
+        if (typeof document !== 'undefined' && !this._visibilityHandler) {
+            this._visibilityHandler = () => {
+                if (!this.ctx) return
+                if (document.hidden) {
+                    this.ctx.suspend().catch(() => {})
+                } else if (this.enabled) {
+                    this.ctx.resume().catch(() => {})
+                }
+            }
+            document.addEventListener('visibilitychange', this._visibilityHandler)
+        }
     }
 
     setEnabled(value) {
         this.enabled = !!value
+        if (this.enabled) this.unlock()
     }
 
     setVolume(value) {
         this.volume = clamp(Number(value) || 0, 0, 1)
         if (this.master) {
             this.master.gain.value = AUDIO_MIX.master * this.volume
+        }
+    }
+
+    destroy() {
+        if (this._visibilityHandler && typeof document !== 'undefined') {
+            document.removeEventListener('visibilitychange', this._visibilityHandler)
+            this._visibilityHandler = null
+        }
+        if (this._ownsContext && this.ctx) {
+            this.ctx.close().catch(() => {})
+            this.ctx = null
         }
     }
 
@@ -250,6 +275,8 @@ export class SoundManager {
 
     ready(key, minInterval) {
         if (!this.enabled) return false
+        // 后台时不再排新声音，避免恢复瞬间集中爆发
+        if (typeof document !== 'undefined' && document.hidden) return false
         this.init()
         if (!this.ctx) return false
         return this.canPlay(key, minInterval === undefined ? this.throttle(key) : minInterval)
@@ -476,25 +503,26 @@ export class SoundManager {
         })
     }
 
-    drop() {
+    drop(intensity = 0) {
         // 默认锁定：干净的中频 tock，没有 sub 拖尾，也没有明显混响
         if (!this.ready('drop')) return
         const v = SOUND_VOLUMES.DROP * this.trim('drop')
-        const pitch = this.jitter(0.01)
+        const pitch = this.jitter(0.01) * (1 - clamp(intensity, 0, 1) * 0.035)
+        const punch = 1 + clamp(intensity, 0, 1) * 0.25
 
-        if (this.playSample(['lock', 'drop'], v * this.sampleVolume)) return
+        if (this.playSample(['lock', 'drop'], v * this.sampleVolume * punch, { rate: 1 / pitch })) return
 
         this.tone({
             type: 'triangle',
             freq: 220 * pitch,
             freqEnd: 145,
             duration: 0.042,
-            gain: v * 0.26,
+            gain: v * 0.26 * punch,
             attack: 0.001
         })
         this.noise({
             duration: 0.016,
-            gain: v * 0.045,
+            gain: v * 0.045 * (1 + clamp(intensity, 0, 1) * 0.25),
             filterType: 'bandpass',
             freq: 1500 * pitch,
             freqEnd: 1100,
@@ -576,7 +604,7 @@ export class SoundManager {
         })
     }
 
-    clear(lines, combo = 0, spinType = null) {
+    clear(lines, combo = 0, spinType = null, flags = {}) {
         if (!this.ready('clear')) return
         const count = clamp(lines, 1, 4)
         const v = SOUND_VOLUMES.CLEAR * this.trim('clear')
@@ -640,12 +668,104 @@ export class SoundManager {
                 pan: 0.15
             })
         }
+
+        // B2B：加一层五度，让连续高难度消行更“厚”
+        if (flags.b2b) {
+            this.tone({
+                type: 'triangle',
+                freq: (notes[0] * 1.5) * lift,
+                duration: 0.5,
+                gain: v * 0.1,
+                start: 0.02,
+                reverb: 0.3
+            })
+        }
+
+        // Perfect Clear：高音闪光 + 更长的尾音
+        if (flags.perfect) {
+            this.tone({
+                type: 'sine',
+                freq: 2093 * lift,
+                duration: 0.36,
+                gain: v * 0.09,
+                start: 0.08,
+                reverb: 0.45,
+                pan: -0.1
+            })
+            this.tone({
+                type: 'sine',
+                freq: 1046.5 * lift,
+                duration: 0.55,
+                gain: v * 0.08,
+                start: 0.02,
+                reverb: 0.4
+            })
+        }
     }
 
-    receive() {
+    countdown(step = 3) {
+        if (!this.ready('countdown')) return
+        const v = SOUND_VOLUMES.COUNTDOWN * this.trim('countdown')
+        const pitches = { 3: 520, 2: 620, 1: 740 }
+        const freq = pitches[step] || 520
+        this.tone({
+            type: 'sine',
+            freq,
+            freqEnd: freq * 1.06,
+            duration: 0.07,
+            gain: v,
+            attack: 0.002,
+            reverb: 0.1
+        })
+    }
+
+    go() {
+        if (!this.ready('go')) return
+        const v = SOUND_VOLUMES.GO * this.trim('go')
+        this.tone({ type: 'sine', freq: 880, duration: 0.1, gain: v * 0.6, reverb: 0.15 })
+        this.tone({ type: 'sine', freq: 1320, duration: 0.14, gain: v * 0.45, start: 0.05, reverb: 0.2 })
+    }
+
+    levelUp() {
+        if (!this.ready('levelUp')) return
+        const v = SOUND_VOLUMES.LEVEL_UP * this.trim('levelUp')
+        const notes = [523.25, 659.25, 783.99]
+        notes.forEach((freq, index) => {
+            this.tone({
+                type: 'triangle',
+                freq,
+                duration: 0.3,
+                gain: v * 0.3,
+                start: 0.06 + index * 0.06,
+                reverb: 0.25
+            })
+        })
+    }
+
+    victory() {
+        if (!this.ready('victory')) return
+        const v = SOUND_VOLUMES.VICTORY * this.trim('victory')
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51]
+        notes.forEach((freq, index) => {
+            this.tone({
+                type: 'triangle',
+                freq,
+                duration: 0.8,
+                gain: v * 0.3,
+                start: index * 0.09,
+                pan: (index / (notes.length - 1) - 0.5) * 0.45,
+                reverb: 0.4
+            })
+        })
+        this.thump(130.81, 130.81, 0.7, v * 0.3, 0, 0.3)
+    }
+
+    receive(amount = 1) {
         if (!this.ready('receive')) return
         const receiveTrim = this.trim('receive')
-        const low = SOUND_VOLUMES.RECEIVE_LOW * receiveTrim
+        const impact = clamp(Number(amount) || 1, 1, 8)
+        const strength = 1 + ((impact - 1) / 7) * 0.35
+        const low = SOUND_VOLUMES.RECEIVE_LOW * receiveTrim * strength
         const high = SOUND_VOLUMES.RECEIVE_HIGH * receiveTrim
 
         if (this.playSample('receive', low * this.sampleVolume)) return
@@ -673,6 +793,19 @@ export class SoundManager {
             filterType: 'lowpass',
             filterFreq: 1900
         })
+        // 大额攻击追加一次更低的警报脉冲
+        if (impact >= 6) {
+            this.tone({
+                type: 'sawtooth',
+                freq: 140,
+                freqEnd: 90,
+                duration: 0.14,
+                gain: low * 0.28,
+                start: 0.12,
+                filterType: 'lowpass',
+                filterFreq: 600
+            })
+        }
     }
 
     explode() {

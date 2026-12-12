@@ -89,6 +89,8 @@
       <button class="sound" data-sound="clear3"><b>Triple</b><span>CLEAR 3</span></button>
       <button class="sound" data-sound="clear4"><b>Tetris</b><span>CLEAR 4</span></button>
       <button class="sound" data-sound="clearSpin"><b>T-Spin 2</b><span>CLEAR + SPIN</span></button>
+      <button class="sound" data-sound="clearB2B"><b>B2B Tetris</b><span>CLEAR + B2B</span></button>
+      <button class="sound" data-sound="clearPerfect"><b>Perfect Clear</b><span>CLEAR + PC</span></button>
     </div>
   </section>
 
@@ -101,6 +103,10 @@
       <button class="sound" data-sound="gameOver"><b>结束</b><span>GAME OVER</span></button>
       <button class="sound" data-sound="pause"><b>暂停</b><span>PAUSE</span></button>
       <button class="sound" data-sound="resume"><b>继续</b><span>RESUME</span></button>
+      <button class="sound" data-sound="countdown"><b>倒计时</b><span>COUNTDOWN 3-2-1</span></button>
+      <button class="sound" data-sound="go"><b>开始</b><span>GO</span></button>
+      <button class="sound" data-sound="levelUp"><b>升级</b><span>LEVEL UP</span></button>
+      <button class="sound" data-sound="victory"><b>胜利</b><span>VICTORY</span></button>
     </div>
   </section>
 
@@ -185,6 +191,12 @@
         case 'clear3': sound.clear(3); break
         case 'clear4': sound.clear(4); break
         case 'clearSpin': sound.clear(2, 3, 't-spin'); break
+        case 'clearB2B': sound.clear(4, 2, null, { b2b: true }); break
+        case 'clearPerfect': sound.clear(4, 0, null, { perfect: true }); break
+        case 'countdown': sound.countdown(2); break
+        case 'go': sound.go(); break
+        case 'levelUp': sound.levelUp(); break
+        case 'victory': sound.victory(); break
         case 'receive': sound.receive(); break
         case 'explode': sound.explode(); break
         case 'milestone': sound.milestone(); break
@@ -218,7 +230,9 @@
       clear2: [0.08, 0.13],
       clear3: [0.08, 0.14],
       clear4: [0.14, 0.22],
-      clearSpin: [0.06, 0.16]
+      clearSpin: [0.06, 0.16],
+      clearB2B: [0.16, 0.26],
+      clearPerfect: [0.16, 0.28]
     }
 
     const meterSpecs = {
@@ -234,12 +248,18 @@
       clear3: (s) => s.clear(3),
       clear4: (s) => s.clear(4),
       clearSpin: (s) => s.clear(2, 3, 't-spin'),
+      clearB2B: (s) => s.clear(4, 2, null, { b2b: true }),
+      clearPerfect: (s) => s.clear(4, 0, null, { perfect: true }),
       receive: (s) => s.receive(),
       explode: (s) => s.explode(),
       milestone: (s) => s.milestone(),
       gameOver: (s) => s.gameOver(),
       pause: (s) => s.pause(),
-      resume: (s) => s.resume()
+      resume: (s) => s.resume(),
+      countdown: (s) => s.countdown(2),
+      go: (s) => s.go(),
+      levelUp: (s) => s.levelUp(),
+      victory: (s) => s.victory()
     }
 
     document.getElementById('measure').addEventListener('click', async () => {
@@ -254,9 +274,11 @@
       for (const [name, fn] of Object.entries(meterSpecs)) {
         const ctx = new OfflineAudioContext(2, Math.floor(44100 * 1.6), 44100)
         const probe = new SoundManager({ context: ctx })
+        probe.sampleLoadStarted = true
         probe.init()
         fn(probe)
         const buffer = await ctx.startRendering()
+        probe.destroy()
         const data = buffer.getChannelData(0)
         let peak = 0
         let last = 0

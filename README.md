@@ -166,10 +166,14 @@ vue-tetris-h5/
 - **分层设计**：移动/旋转是高频瞬态 click；锁定是短促的中频木质 tock（无 sub 拖尾）；消行是带混响的琶音。
 - **音量收敛**：触底与默认锁定控制在轻量级，避免抢过消行和音乐。
 - **连击 / T-Spin**：消行和弦随 Combo 整体升调；T-Spin 额外叠一层高音闪光。
+- **B2B / Perfect Clear**：B2B 叠五度，Perfect Clear 叠高音闪光与长尾音。
+- **动态强度**：硬降距离影响锁定音的力度与音高；接收攻击按垃圾行数量增加警报强度。
+- **事件补全**：竞速 3-2-1 / GO、升级、胜利均有独立音效。
 - **防机关枪**：每次触发的音高、声像、音量带轻微随机差异，并对同类音效做最小间隔防抖。
 - **混音链**：`voice -> bus -> master -> compressor -> destination`，另有短混响 send，防止叠音削波。
 - **游戏内设置**：菜单底部提供主音量滑块与静音开关，写入 `tetris.preferences.v1`。
-- **试听 / 测量**：开发模式打开 `http://localhost:5173/sound-lab.html`，可逐个试听，并点击「测量电平」对 18 个音效做 OfflineAudioContext 渲染，显示峰值、目标区间与时长。
+- **生命周期**：标签页切后台时挂起 AudioContext 并停止排新声音，回到前台恢复；静音时不会创建无意义的声音。
+- **试听 / 测量**：开发模式打开 `http://localhost:5173/sound-lab.html`，可逐个试听，并点击「测量电平」对 24 个音效做 OfflineAudioContext 渲染，显示峰值、目标区间与时长。
 - **锁定音 A/B**：`sound-lab` 提供「柔和 / 紧实」两个版本，游戏默认使用柔和版。
 - **本地采样包（可选）**：把有权使用的音频放进 `public/sounds/local/`，在 `manifest.json` 里映射 `move / rotate / land / lock / clear1-4` 等键；加载后优先使用采样，缺失时自动回退合成音。音频文件已被 gitignore，不会提交到仓库。
 

@@ -32,6 +32,10 @@ export const AUDIO_MIX = {
         milestone: { trim: 1, throttle: 0, target: [0.12, 0.18] },
         gameOver: { trim: 1, throttle: 0, target: [0.22, 0.35] },
         pause: { trim: 1, throttle: 80, target: [0.06, 0.09] },
-        resume: { trim: 1, throttle: 80, target: [0.06, 0.09] }
+        resume: { trim: 1, throttle: 80, target: [0.06, 0.09] },
+        countdown: { trim: 1.7, throttle: 0, target: [0.04, 0.07] },
+        go: { trim: 1.2, throttle: 0, target: [0.08, 0.13] },
+        levelUp: { trim: 0.8, throttle: 0, target: [0.06, 0.10] },
+        victory: { trim: 0.85, throttle: 0, target: [0.14, 0.24] }
     }
 }
