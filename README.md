@@ -297,7 +297,7 @@ vue-tetris-h5/
 ### 训练模式 (Training)
 - **目标**：全 Spin 练习，不进入排行榜、不影响主题解锁
 - **题目**：
-  - T-Spin 槽：三格宽竖井 + 屋檐；已验证可出 T-Mini-Spin
+  - T-Spin Double：已验证题面；右移 1、顺转 1、落底再顺转 1 可出 T-Spin Double
   - 自定义题面：自己摆墙/屋檐/起始方块，练习任意 T-Spin / All-Spin
   - 自由沙盒：空棋盘，观察每次锁定的 Spin 类型
 - **反馈**：每次锁定显示 Spin 类型 / 消行数；完成目标显示 ✓
@@ -560,7 +560,7 @@ survivalModeThreshold: 14
 | **Leaderboard** | 排行榜抽屉（桌面 / 移动共用） |
 | **GameOverModal** | 游戏结束弹窗（分数提交、重开） |
 | **PostGameStats** | 赛后面板：PPS、最大连击、T-Spin、方块数、消行分布条形图 |
-| **TrainingPanel** | 训练题库：T-Spin / 自定义题面 / 自由沙盒 |
+| **TrainingPanel** | 训练题库：T-Spin Double / 自定义题面 / 自由沙盒 |
 | **GarbageQueue** | 垃圾行双槽位显示（TETR.IO 风格） |
 | **OpponentBoard** | 对手棋盘实时显示（联机模式，定时快照同步） |
 

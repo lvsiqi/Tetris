@@ -24,16 +24,24 @@ function wellBoard(holeStart, holeEnd, roof = true, roofRow = ROWS - 2) {
     return board
 }
 
+function tsdBoard() {
+    const board = wellBoard(4, 6, false)
+    board[15][4] = BLOCK_TYPES.I
+    board[17][4] = BLOCK_TYPES.I
+    board[17][6] = BLOCK_TYPES.I
+    return board
+}
+
 export const TRAINING_DRILLS = [
     {
         id: 'tspin',
-        name: 'T-Spin 槽',
-        kicker: 'T-SPIN',
-        description: '三格宽竖井 + 屋檐。提示：右移两格、顺转三次、落底后再顺转一次。',
-        goalText: 'T-Spin（含 Mini）· 至少 1 行',
+        name: 'T-Spin Double',
+        kicker: 'T-SPIN DOUBLE',
+        description: '已验证题面。提示：右移 1 格 → 顺转 1 次 → 落底 → 再顺转 1 次。',
+        goalText: 'T-Spin Double · 2 行',
         piece: BLOCK_TYPES.T,
-        board: wellBoard(4, 6, true),
-        goal: { spin: 't-spin', lines: 1 }
+        board: tsdBoard(),
+        goal: { spin: 't-spin', lines: 2 }
     },
     {
         id: 'free',
