@@ -190,7 +190,7 @@ vue-tetris-h5/
 - **减少动效**：系统 `prefers-reduced-motion` 下粒子数量降低、关闭彩带/冲击波/攻击流星；Combo/Skill 文字改为静态显示而不是闪没。
 - **暂停/后台**：文字特效在暂停时隐藏，攻击层暂停时停用；季节背景在标签页隐藏时停止 RAF。
 - **季节背景**：按 DPR 渲染，30s → 15s 与文档对齐，并补上 reduced-motion / visibility 处理。
-- **FX Lab**：开发模式打开 `http://localhost:5173/fx-lab.html`，可单独触发消行、炸弹、硬降、锁定、Combo、Skill、Milestone 和攻击数据包，并实时查看粒子数/FPS。
+- **FX Lab**：开发模式打开 `http://localhost:5173/fx-lab.html`，可单独触发消行、炸弹、硬降、锁定、Combo、Skill、Milestone 和攻击数据包，并实时查看粒子数/FPS。Double / Triple / Tetris / Perfect Clear 按钮会同时触发粒子和对应文字（TETRIS! / PERFECT CLEAR!）。
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 
@@ -705,7 +705,7 @@ build: {
 - **减少动效**：系统 `prefers-reduced-motion` 下粒子数量降低、关闭彩带/冲击波/攻击流星；Combo/Skill 文字改为静态显示而不是闪没。
 - **暂停/后台**：文字特效在暂停时隐藏，攻击层暂停时停用；季节背景在标签页隐藏时停止 RAF。
 - **季节背景**：按 DPR 渲染，30s → 15s 与文档对齐，并补上 reduced-motion / visibility 处理。
-- **FX Lab**：开发模式打开 `http://localhost:5173/fx-lab.html`，可单独触发消行、炸弹、硬降、锁定、Combo、Skill、Milestone 和攻击数据包，并实时查看粒子数/FPS。
+- **FX Lab**：开发模式打开 `http://localhost:5173/fx-lab.html`，可单独触发消行、炸弹、硬降、锁定、Combo、Skill、Milestone 和攻击数据包，并实时查看粒子数/FPS。Double / Triple / Tetris / Perfect Clear 按钮会同时触发粒子和对应文字（TETRIS! / PERFECT CLEAR!）。
 
 > 当前不做自动性能档位；现代设备按完整预算运行。后续若需要，再在 `effectsConfig` 上追加质量档位即可。
 

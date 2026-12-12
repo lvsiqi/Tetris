@@ -168,3 +168,10 @@
 - 公告优先级改为按等级比较：Tetris/T-Spin/PC（level 3+）不会被同级或更低等级里程碑挤到辅助位。
 - 同级时 Skill 为主、Milestone 为辅助；更高级里程碑仍可占主位。
 - FX Lab 的 Hero + Support 预览改为 TETRIS 主位 + 里程碑辅助。
+
+
+### FX Lab clear text — 2026-12-13
+
+- FX Lab 的 Double / Triple / Tetris / Perfect Clear 按钮现在同时触发粒子与文字，和游戏内一致。
+- 新增独立的 TETRIS! / PERFECT CLEAR! 纯文字预览按钮。
+- 文字字号增加 8cqw 容器上限，Perfect Clear 等长文本不会溢出棋盘。
