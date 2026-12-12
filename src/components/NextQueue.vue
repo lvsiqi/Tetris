@@ -1,5 +1,5 @@
 <template>
-  <div class="next-queue-panel box" :class="{ 'mobile-visible': showOnMobile }">
+  <div ref="panelRef" class="next-queue-panel box" :class="{ 'mobile-visible': showOnMobile }">
     <h3>NEXT</h3>
     <div class="queue-list">
       <template v-for="(_, index) in 6" :key="index">
@@ -48,6 +48,7 @@ const props = defineProps({
   }
 })
 
+const panelRef = ref(null)
 const canvasRefs = ref([])
 const ctxRefs = ref([])
 // 记录上一次队列的方块类型，用于浅比较
@@ -58,6 +59,23 @@ let bombIndices = []
 let canvasInitialized = false
 // 是否为移动端（与样式断点保持一致）
 const isMobile = window.matchMedia('(max-width: 899px), (pointer: coarse)').matches
+
+// 硬核队列贴着左侧接收/攻击槽，而不是压住游戏区
+let boardObserver = null
+const updatePanelPosition = () => {
+  const panel = panelRef.value
+  if (!panel || !props.showOnMobile) return
+
+  const gauge = document.querySelector('.mine-side')
+  const board = document.querySelector('.area-board')
+  const anchor = gauge?.getBoundingClientRect()
+  const boardRect = board?.getBoundingClientRect()
+  const anchorLeft = anchor?.left ?? boardRect?.left
+  if (anchorLeft == null) return
+
+  const width = panel.offsetWidth || 48
+  panel.style.left = `${Math.max(2, Math.round(anchorLeft - width - 4))}px`
+}
 
 // 判断是否需要绘制（桌面端始终绘制，移动端仅硬核模式绘制）
 const shouldRender = () => {
@@ -242,14 +260,36 @@ onMounted(() => {
     initCanvases()
     drawQueue()
     updateQueueCache()
+    updatePanelPosition()
   })
   animateBombs()
+
+  window.addEventListener('resize', updatePanelPosition)
+  const board = document.querySelector('.area-board')
+  if (board && typeof ResizeObserver !== 'undefined') {
+    boardObserver = new ResizeObserver(updatePanelPosition)
+    boardObserver.observe(board)
+  }
 })
+
+watch(
+  () => props.showOnMobile,
+  (visible) => {
+    if (!visible) return
+    nextTick(() => {
+      updatePanelPosition()
+      setTimeout(updatePanelPosition, 60)
+    })
+  }
+)
 
 onUnmounted(() => {
   if (animationId) {
     cancelAnimationFrame(animationId)
   }
+  window.removeEventListener('resize', updatePanelPosition)
+  boardObserver?.disconnect()
+  boardObserver = null
   // 清理状态
   canvasInitialized = false
   lastQueueTypes = []
@@ -328,9 +368,9 @@ onUnmounted(() => {
     display: flex !important;
     flex-direction: column;
     position: fixed;
-    left: max(4px, calc(50% - var(--board-w, 60vw) / 2 - 58px));
+    left: 2px;
     top: calc(var(--shell-pad-y, 8px) + var(--hud-h, 62px) + var(--gap, 8px));
-    width: 54px;
+    width: 48px;
     height: auto;
     max-height: var(--board-h, 60dvh);
     z-index: 30;

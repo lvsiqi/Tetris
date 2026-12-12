@@ -231,3 +231,9 @@
 
 - 恢复 40 行竞速棋盘左侧的能量槽 / 进度条。
 - 移除 `redesign-layout.css` 中全局隐藏 `.sprint-progress` 的规则，右侧目标面板保留。
+
+### Hardcore queue alignment — 2026-12-13
+
+- 硬核模式右侧 NEXT 队列改为贴着左侧攻击/接收槽定位，不再用固定棋盘宽度公式。
+- 队列宽度 54px→48px，避免遮挡左侧能量槽。
+- 使用 ResizeObserver + resize 监听，在 HUD/棋盘尺寸变化时重新计算位置。
