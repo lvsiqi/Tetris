@@ -289,12 +289,12 @@
     }
 
     function showSkill(level = 3) {
-      const durations = { 1: 2200, 2: 2500, 3: 2700, 4: 3000, 5: 3300 }
+      const durations = { 1: 2000, 2: 2200, 3: 2400, 4: 2600, 5: 2800 }
       textEffect('T-SPIN DOUBLE', `skill-display level-${level}`, durations[level] || 2700)
     }
 
     function showMilestone(level = 3) {
-      const durations = { 1: 2200, 2: 2400, 3: 2700, 4: 3000, 5: 3400 }
+      const durations = { 1: 2000, 2: 2200, 3: 2400, 4: 2600, 5: 2800 }
       textEffect('1000 分达成', `milestone-display level-${level}`, durations[level] || 2700)
     }
 

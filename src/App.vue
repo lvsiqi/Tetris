@@ -204,7 +204,7 @@
           <!-- 连击 -->
           <Transition name="combo">
             <div
-              v-if="combo > 1 && !isPaused"
+              v-if="combo > 1 && comboVisible && !isPaused"
               class="combo-display"
               :class="{ 'shake-effect': combo >= 4, 'high-combo': combo >= 6 }"
               :style="{
@@ -548,6 +548,22 @@ setThemeBaseline(Math.max(records.value.classicBest, prefs.value.themeBest))
 setPreferredTheme(prefs.value.theme)
 setSoundVolume(prefs.value.soundVolume)
 setSoundMuted(prefs.value.soundMuted)
+
+// Combo 只做一次短反馈，不常驻棋盘
+const comboVisible = ref(false)
+let comboTimer = null
+watch(combo, (value) => {
+  if (value > 1) {
+    comboVisible.value = true
+    clearTimeout(comboTimer)
+    comboTimer = setTimeout(() => {
+      comboVisible.value = false
+    }, 1200)
+  } else {
+    comboVisible.value = false
+  }
+})
+onUnmounted(() => clearTimeout(comboTimer))
 
 const handleSoundVolume = (value) => {
   const volume = Math.min(1, Math.max(0, Number(value) || 0))

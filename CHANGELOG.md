@@ -145,3 +145,12 @@
 - Skill 改为按等级递增的 scale punch / glow / duration，保持精准不晃。
 - Milestone 恢复逐级增强：字号 1.05→1.7rem、辉光 12→40px、节点 4→8px、时长 2.2→3.4s，L5 增加强外发光。
 - FX Lab 增加 Skill / Milestone L1–L5 对比按钮。
+
+
+### Feedback exit contract — 2026-12-13
+
+- Combo 退出改为 0.14s 扫描裁切，去掉模糊淡出。
+- Skill / Milestone 退出统一为 ≤170ms 的向上 clip-path 收束，停留段完全静止。
+- 文本动画总时长收敛到 2.0–2.8s，避免被 3s 状态超时截断。
+- 三条文本车道 13% / 26% / 38%，只占棋盘上半区，不再互相遮挡。
+- Combo 改为 1.2s 自动收束，不再常驻棋盘；配合 0.14s 扫描退出。

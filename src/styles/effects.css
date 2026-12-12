@@ -42,7 +42,7 @@
 
 /* ---------- Combo ---------- */
 .combo-display {
-    top: 17%;
+    top: var(--fx-lane-combo, 15%);
     display: flex;
     align-items: baseline;
     gap: 10px;
@@ -55,6 +55,7 @@
     border-left: 2px solid var(--combo-color, var(--fx-cyan));
     box-shadow: -14px 0 30px -20px var(--combo-color, var(--fx-cyan));
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+    clip-path: inset(0 0 0 0);
     z-index: var(--z-board-fx, 100);
 }
 
@@ -85,12 +86,12 @@
 }
 
 .combo-leave-active {
-    animation: combo-out 0.22s ease-out both;
+    animation: combo-out 0.14s cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 /* ---------- Skill（T-Spin / Tetris 等） ---------- */
 .skill-display {
-    top: 31%;
+    top: var(--fx-lane-skill, 29%);
     display: flex;
     align-items: center;
     padding: 9px 24px;
@@ -133,7 +134,7 @@
 .skill-display.level-0 {
     --fx-color: var(--text-2);
     --fx-size: 1.05rem;
-    --fx-duration: 1.8s;
+    --fx-duration: 1.7s;
     --fx-glow: 10px;
     --fx-overshoot: 1.01;
 }
@@ -141,7 +142,7 @@
 .skill-display.level-1 {
     --fx-color: var(--fx-cyan);
     --fx-size: 1.25rem;
-    --fx-duration: 2.2s;
+    --fx-duration: 2.0s;
     --fx-glow: 16px;
     --fx-overshoot: 1.02;
 }
@@ -149,7 +150,7 @@
 .skill-display.level-2 {
     --fx-color: var(--fx-green);
     --fx-size: 1.5rem;
-    --fx-duration: 2.5s;
+    --fx-duration: 2.2s;
     --fx-glow: 22px;
     --fx-overshoot: 1.03;
 }
@@ -157,7 +158,7 @@
 .skill-display.level-3 {
     --fx-color: var(--fx-gold);
     --fx-size: 1.8rem;
-    --fx-duration: 2.7s;
+    --fx-duration: 2.4s;
     --fx-glow: 30px;
     --fx-overshoot: 1.04;
 }
@@ -165,7 +166,7 @@
 .skill-display.level-4 {
     --fx-color: var(--fx-violet);
     --fx-size: 2.05rem;
-    --fx-duration: 3s;
+    --fx-duration: 2.6s;
     --fx-glow: 36px;
     --fx-overshoot: 1.05;
 }
@@ -173,7 +174,7 @@
 .skill-display.level-5 {
     --fx-color: var(--fx-hot);
     --fx-size: 2.3rem;
-    --fx-duration: 3.3s;
+    --fx-duration: 2.8s;
     --fx-glow: 42px;
     --fx-overshoot: 1.06;
     text-shadow:
@@ -183,7 +184,7 @@
 
 /* ---------- Milestone ---------- */
 .milestone-display {
-    top: 38%;
+    top: var(--fx-lane-milestone, 43%);
     display: flex;
     align-items: center;
     gap: 14px;
@@ -221,7 +222,7 @@
 .milestone-display.level-1 {
     --fx-color: var(--fx-cyan);
     --fx-size: 1.05rem;
-    --fx-duration: 2.2s;
+    --fx-duration: 2.0s;
     --fx-glow: 12px;
     --fx-node: 4px;
     --fx-overshoot: 1.01;
@@ -230,7 +231,7 @@
 .milestone-display.level-2 {
     --fx-color: var(--fx-green);
     --fx-size: 1.15rem;
-    --fx-duration: 2.4s;
+    --fx-duration: 2.2s;
     --fx-glow: 16px;
     --fx-node: 4px;
     --fx-overshoot: 1.02;
@@ -239,7 +240,7 @@
 .milestone-display.level-3 {
     --fx-color: var(--fx-gold);
     --fx-size: 1.3rem;
-    --fx-duration: 2.7s;
+    --fx-duration: 2.4s;
     --fx-glow: 22px;
     --fx-node: 5px;
     --fx-overshoot: 1.03;
@@ -248,7 +249,7 @@
 .milestone-display.level-4 {
     --fx-color: var(--fx-violet);
     --fx-size: 1.45rem;
-    --fx-duration: 3s;
+    --fx-duration: 2.6s;
     --fx-glow: 30px;
     --fx-node: 6px;
     --fx-overshoot: 1.04;
@@ -257,7 +258,7 @@
 .milestone-display.level-5 {
     --fx-color: var(--fx-hot);
     --fx-size: 1.7rem;
-    --fx-duration: 3.4s;
+    --fx-duration: 2.8s;
     --fx-glow: 40px;
     --fx-node: 8px;
     --fx-overshoot: 1.06;
@@ -299,7 +300,8 @@
 @keyframes combo-out {
     to {
         opacity: 0;
-        transform: translate(-50%, -58%) scale(0.98);
+        transform: translate(-50%, -54%) scale(0.99);
+        clip-path: inset(0 0 100% 0);
     }
 }
 
@@ -308,6 +310,7 @@
         opacity: 0;
         transform: translate(-50%, -44%) scale(0.96);
         filter: blur(6px);
+        clip-path: inset(0 0 0 0);
     }
     12% {
         opacity: 1;
@@ -319,21 +322,28 @@
     32% {
         transform: translate(-50%, -50%) scale(1);
     }
-    82% {
+    88% {
         opacity: 1;
         transform: translate(-50%, -50%) scale(1);
+        clip-path: inset(0 0 0 0);
+    }
+    94% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.004);
+        clip-path: inset(0 0 0 0);
     }
     100% {
         opacity: 0;
-        transform: translate(-50%, -54%) scale(1.02);
-        filter: blur(4px);
+        transform: translate(-50%, -50%) scale(1.008);
+        filter: none;
+        clip-path: inset(0 0 100% 0);
     }
 }
 
 /* ---------- 移动端排版收敛 ---------- */
 @media (max-width: 899px), (pointer: coarse) {
     .combo-display {
-        top: 15%;
+        top: var(--fx-lane-combo, 15%);
         gap: 7px;
         padding: 6px 12px;
         font-size: 9px;

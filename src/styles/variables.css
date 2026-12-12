@@ -54,6 +54,11 @@
     --fx-danger: #ff5470;
     --fx-white: #f3f5fb;
 
+    /* 文字特效三条“车道”，互不遮挡 */
+    --fx-lane-combo: 13%;
+    --fx-lane-skill: 26%;
+    --fx-lane-milestone: 38%;
+
     /* 层级令牌 */
     --z-board-fx: 100;
     --z-hud: 130;
