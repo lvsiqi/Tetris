@@ -61,3 +61,11 @@
 - 硬核队列由“拉满棋盘高度 + space-evenly”改为内容高度紧凑排列。
 - 固定 42px 预览、3px 间距、1px Bag 分隔线，390 屏高度由 585px 收到约 322px。
 - 保留 6 块预览，不牺牲硬核模式的信息量。
+
+### Engineering cleanup — 2026-12-13
+
+- `redesign.css`（约 2300 行）拆分为 `redesign-layout / home / menu / drawer / responsive / overlays` 六个模块，按原顺序导入。
+- 删除完全失效的 `layout.css`，以及未引用的 `GameControls.vue` / `GameStats.vue`。
+- 清理 `components.css` 中旧开始按钮、多人/模式按钮、操作说明、竞速计时器等死代码。
+- 新增 `usePreferences`：持久化游戏模式、手动选择的主题名、主题解锁基线 `themeBest`。
+- 主题解锁基线改为 `max(本局分数, 历史最高分)`；偏好主题不会绕过解锁，手动选择不会被自动解锁覆盖。

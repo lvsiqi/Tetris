@@ -1,0 +1,89 @@
+/* =========================================================
+   排行榜抽屉
+   ========================================================= */
+
+/* ---------- 排行榜抽屉 ---------- */
+.drawer-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 850;
+    background: rgba(2, 3, 7, 0.5);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    animation: fade-in 0.2s var(--ease-out) both;
+}
+
+.leaderboard-panel {
+    position: fixed !important;
+    top: var(--shell-pad-y, 20px) !important;
+    right: var(--shell-pad-x, 20px) !important;
+    bottom: var(--shell-pad-y, 20px) !important;
+    left: auto !important;
+    width: min(400px, calc(100vw - 24px)) !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column;
+    z-index: 860;
+    padding: 18px 18px 14px !important;
+    border-radius: var(--radius-lg) !important;
+    border: 1px solid var(--line-2);
+    background: linear-gradient(180deg, rgba(20, 23, 37, 0.97), rgba(8, 10, 17, 0.98)) !important;
+    box-shadow: var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    transform: translateX(calc(100% + 60px));
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        transform 0.34s var(--ease-out),
+        opacity 0.24s var(--ease-out);
+}
+
+.leaderboard-panel.mobile-show {
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.leaderboard-panel .mobile-header {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--line-1);
+}
+
+.leaderboard-panel .mobile-header h3 {
+    margin: 0;
+    font-size: 15px;
+    border: none;
+    padding: 0;
+}
+
+.leaderboard-panel .desktop-header {
+    display: none !important;
+}
+
+.leaderboard-panel .close-rank {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--surface-1);
+    border: 1px solid var(--line-1);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--text-2);
+}
+
+.leaderboard-panel .leaderboard-tabs {
+    margin: 6px 0 10px;
+}
+
+.leaderboard-panel .leaderboard-item {
+    border-radius: 8px;
+}
+

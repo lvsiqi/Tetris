@@ -29,9 +29,7 @@ vue-tetris-h5/
 ├── src/
 │   ├── api/            # API 交互模块 (用户分数等)
 │   ├── components/     # UI 组件
-│   │   ├── GameControls.vue    # 旧版操作说明（新界面未引用）
 │   │   ├── GameOverModal.vue   # 游戏结束弹窗
-│   │   ├── GameStats.vue       # 旧版状态面板（新界面未引用）
 │   │   ├── GarbageQueue.vue    # 垃圾行双槽位显示 (TETR.IO风格)
 │   │   ├── GameMenu.vue        # 游戏内菜单（模式/主题/AI/联机/排行榜）
 │   │   ├── HomeScreen.vue      # 首页（模式选择 / 个人最佳 / 开始）
@@ -54,12 +52,20 @@ vue-tetris-h5/
 │   │   ├── input/      # 输入适配器 (Keyboard, Touch, Gamepad)
 │   │   ├── models/     # 数据模型 (Piece, Arena)
 │   │   ├── systems/    # 子系统 (Renderer, Sound, Particles, Scoring, Bomb, Haptic)
-│   │   ├── themes/     # 视觉主题策略 (24种主题)
+│   │   ├── themes/     # 视觉主题策略 (26种主题)
 │   │   └── utils/      # 工具函数 (Rules, Collision, Randomizer)
 │   ├── styles/         # CSS 样式
-│   │   ├── variables.css   # 设计令牌（颜色/字体/圆角/阴影/缓动）
-│   │   ├── redesign.css    # 自适应舞台、首页、HUD、抽屉与菜单
-│   │   ├── mobile-mech.css # 移动端机甲皮肤（分数 HUD / 主题滚轮 / 硬核队列）
+│   │   ├── variables.css            # 设计令牌（颜色/字体/圆角/阴影/缓动）
+│   │   ├── redesign-layout.css      # 应用外壳 / 舞台 / 棋盘 / 面板 / 按钮
+│   │   ├── redesign-home.css        # 首页
+│   │   ├── redesign-menu.css        # 游戏内菜单
+│   │   ├── redesign-drawer.css      # 排行榜抽屉
+│   │   ├── redesign-responsive.css  # 断点 / 横屏 / 减少动效
+│   │   ├── redesign-overlays.css    # 结算 / 多人大厅 / 排行榜覆盖
+│   │   ├── mobile-mech.css          # 移动端机甲皮肤
+│   │   ├── base.css / effects.css    # 基础与特效
+│   │   ├── components.css            # 通用组件基础样式
+│   │   └── desktop-macos.css / mobile.css # 旧版兼容样式（部分仍在用）
 │   ├── App.vue         # 主应用组件
 │   └── main.js         # 入口文件
 ├── index.html          # HTML 入口
@@ -88,7 +94,7 @@ vue-tetris-h5/
 
 ### 1.2 设计令牌
 
-所有新界面共用 `src/styles/variables.css` 中的令牌，`redesign.css` 负责布局与组件皮肤：
+所有新界面共用 `src/styles/variables.css` 中的令牌；`redesign-*` 模块按“布局 / 首页 / 菜单 / 抽屉 / 响应式 / 覆盖层”拆分，`mobile-mech.css` 负责移动端机甲皮肤：
 
 - **颜色**：`--ink-0/1/2` 底色、`--surface-1/2/3` 表面、`--line-1/2/3` 描边、`--brand` / `--brand-2` 品牌色、`--success / --danger / --warn` 状态色。
 - **字体**：`--font-ui` 系统字体栈；`--font-num` 等宽数字栈，分数、计时、统计统一使用 `tabular-nums`。
@@ -109,7 +115,16 @@ vue-tetris-h5/
   - 经典模式：最高分
   - 40 行竞速：最短完成时间（仅在成功消除 40 行后记录）
 
-### 1.5 四季动态背景
+### 1.5 偏好持久化
+
+- 游戏模式（`CLASSIC / SPRINT`）与手动选择的主题名保存在 `tetris.preferences.v1`，刷新后恢复。
+- 主题解锁基线 = `max(本局分数, 历史最高分)`；任意模式的历史最高分都会更新 `themeBest`。
+- 偏好主题仍遵守解锁进度，不会绕过解锁：
+  - 历史最高分已解锁该主题时，新一局直接以该主题开始。
+  - 尚未解锁时，达到对应分数后自动切到该主题并保持。
+- 自动解锁不会覆盖玩家手动选择的主题；手动切回 `classic` 后恢复自动解锁流程。
+
+### 1.6 四季动态背景
 
 桌面端每 15 秒自动切换季节主题：
 
@@ -456,7 +471,7 @@ survivalModeThreshold: 14
 | **GarbageQueue** | 垃圾行双槽位显示（TETR.IO 风格） |
 | **OpponentBoard** | 对手棋盘实时显示（联机模式，定时快照同步） |
 
-> 旧版的 `GameControls` / `GameStats` 组件保留在仓库中，但新界面已不再引用。
+
 
 ## 10. 开发运行
 
@@ -628,6 +643,8 @@ build: {
 - ✅ **DPR 自适应渲染**：窗口缩放与屏幕旋转后棋盘依旧清晰
 
 ### 代码质量
+- ✅ **样式分层**：`redesign.css` 已拆为布局 / 首页 / 菜单 / 抽屉 / 响应式 / 覆盖层六个模块
+- ✅ **偏好持久化**：模式与主题偏好写入 `localStorage`，主题解锁基线跨模式保留
 - ✅ **模块化设计**：系统职责清晰，易于测试和维护
 - ✅ **配置化管理**：所有参数集中配置，支持自定义
 - ✅ **错误处理**：完善的边界检查和异常处理

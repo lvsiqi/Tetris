@@ -32,7 +32,7 @@
       <aside class="area-theme">
         <ThemeSwitcher
           :current-theme-name="currentThemeName"
-          :score="score"
+          :score="themeUnlockScore"
           @change="cycleTheme"
           @swipe="cycleTheme"
         />
@@ -386,6 +386,7 @@ import GlobalAttackEffect from './components/GlobalAttackEffect.vue'
 import HomeScreen from './components/HomeScreen.vue'
 import GameMenu from './components/GameMenu.vue'
 import { useMultiplayer } from './composables/useMultiplayer'
+import { usePreferences } from './composables/usePreferences'
 import { MULTIPLAYER_CONFIG, THEME_THRESHOLDS } from './game/config/gameConfig'
 
 const gameCanvas = ref(null)
@@ -406,6 +407,8 @@ const showMenu = ref(false)
 // 本地最佳记录
 const RECORDS_KEY = 'tetris.records.v1'
 const records = ref({ classicBest: 0, sprintBest: 0 })
+
+const { prefs, setMode: saveMode, setTheme: saveTheme, setThemeBest: saveThemeBest } = usePreferences()
 
 const loadRecords = () => {
   try {
@@ -518,8 +521,30 @@ const {
   lastAttackAmount, attackTrigger,
   lastTankSendAmount, tankSendTrigger,
   gameMode, gameTimer, gameState,
+  themeUnlockScore, isThemeLocked, setThemeBaseline, setPreferredTheme,
   showSkillText
 } = useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayer)
+
+// 恢复用户偏好（模式 / 主题）；主题是否可用由解锁进度决定
+if (prefs.value.mode === 'SPRINT' || prefs.value.mode === 'CLASSIC') {
+  gameMode.value = prefs.value.mode
+}
+setThemeBaseline(Math.max(records.value.classicBest, prefs.value.themeBest))
+setPreferredTheme(prefs.value.theme)
+
+watch(gameMode, (mode) => saveMode(mode))
+// 只持久化玩家手动切换的主题（手动切换会自动锁定）；
+// 自动解锁时 isThemeLocked 为 false，不会覆盖偏好
+watch(currentThemeName, (theme) => {
+  if (isThemeLocked.value) {
+    setPreferredTheme(theme)
+    saveTheme(theme)
+  }
+})
+watch(
+  () => records.value.classicBest,
+  (best) => setThemeBaseline(Math.max(best, prefs.value.themeBest))
+)
 
 const modeLabel = computed(() => (gameMode.value === 'CLASSIC' ? '经典' : '竞速'))
 
@@ -653,6 +678,13 @@ watch(
 // 结算时记录本地最佳
 watch(showModal, (visible) => {
   if (!visible || multiplayer.isInRoom.value) return
+
+  // 任意模式的历史最高分都可以作为主题解锁依据
+  if (finalScore.value > prefs.value.themeBest) {
+    saveThemeBest(finalScore.value)
+    setThemeBaseline(Math.max(records.value.classicBest, finalScore.value))
+  }
+
   if (gameMode.value === 'SPRINT') {
     if (finalLines.value >= 40 && finalTimer.value > 0) {
       if (!records.value.sprintBest || finalTimer.value < records.value.sprintBest) {

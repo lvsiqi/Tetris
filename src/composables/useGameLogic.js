@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { TetrisEngine } from '../game/core/TetrisEngine'
 import { InputManager } from '../game/core/InputManager'
 import { initUser } from '../api/userScore'
@@ -46,6 +46,20 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
   // 1. 游戏状态管理
   const gameState = useGameState()
+
+  // 主题偏好持久化：themeBaseline 是历史最高分，用于判断已解锁主题
+  const themeBaseline = ref(0)
+  const preferredTheme = ref(null)
+  const themeUnlockScore = computed(() =>
+    Math.max(gameState.score.value, themeBaseline.value)
+  )
+  const themeThreshold = (name) => {
+    const entry = THEME_THRESHOLDS.find((t) => t.theme === name)
+    return entry ? entry.score : Infinity
+  }
+  const hasPreferredTheme = computed(
+    () => !!preferredTheme.value && preferredTheme.value !== 'classic'
+  )
   
   // 2. 排行榜与模态框管理
   const leaderboardState = useLeaderboard()
@@ -169,7 +183,11 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
         }
 
         // 主题自动更新逻辑（带防抖）
-        if (!isThemeLocked.value) {
+        // 玩家手动选中的主题优先保留，不再被自动解锁覆盖
+        const keepPreferredTheme =
+            hasPreferredTheme.value &&
+            gameState.currentThemeName.value === preferredTheme.value
+        if (!isThemeLocked.value && !keepPreferredTheme) {
             const now = Date.now()
             // 防抖：避免快速连续消行时频繁切换主题
             if (now - lastThemeChangeTime >= THEME_CHANGE_DEBOUNCE) {
@@ -459,8 +477,14 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     // 2. 同步引擎主题
     const defaultTheme = THEME_THRESHOLDS.find(t => t.score === 0)?.theme || 'classic'
-    engine.setTheme(defaultTheme)
-    gameState.currentThemeName.value = defaultTheme
+    const preferred = preferredTheme.value
+    const canUsePreferred =
+      preferred &&
+      preferred !== defaultTheme &&
+      themeThreshold(preferred) <= themeBaseline.value
+    const startTheme = canUsePreferred ? preferred : defaultTheme
+    engine.setTheme(startTheme)
+    gameState.currentThemeName.value = startTheme
 
     // 40行竞速模式：显示倒计时
     if (gameState.gameMode.value === 'SPRINT') {
@@ -550,7 +574,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     if (!isThemeLocked.value && engine) {
         const targetTheme = [...THEME_THRESHOLDS]
             .reverse()
-            .find(t => gameState.score.value >= t.score)
+            .find(t => themeUnlockScore.value >= t.score)
             ?.theme || 'classic'
         
         if (gameState.currentThemeName.value !== targetTheme) {
@@ -569,7 +593,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 1. 获取当前分数已解锁的所有主题 (确保有序)
     const unlockedThemes = [...THEME_THRESHOLDS]
         .sort((a, b) => a.score - b.score)
-        .filter(t => gameState.score.value >= t.score)
+        .filter(t => themeUnlockScore.value >= t.score)
         .map(t => t.theme)
     
     if (unlockedThemes.length <= 1) return 
@@ -714,6 +738,16 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     gameMode: gameState.gameMode,
     gameTimer: gameState.gameTimer,
     gameState: gameState,
+
+    // 主题偏好
+    themeUnlockScore,
+    isThemeLocked,
+    setThemeBaseline: (value) => {
+      themeBaseline.value = Number(value) || 0
+    },
+    setPreferredTheme: (name) => {
+      preferredTheme.value = name || null
+    },
 
     // 方法
     handleStartBtn,
