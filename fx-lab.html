@@ -139,6 +139,7 @@
           <button data-action="combo3">Combo 3</button>
           <button data-action="combo6">Combo 6</button>
           <button data-action="system">System</button>
+          <button data-action="hierarchy">Hero + Support</button>
         </div>
         <div class="row" style="margin-top:7px">
           <button data-action="skill1">Skill L1</button>
@@ -288,9 +289,10 @@
       el.style.setProperty('--combo-scale', String(Math.min(1 + (combo - 1) * 0.08, 1.6)))
     }
 
-    function showSkill(level = 3) {
+    function showSkill(level = 3, support = false) {
       const durations = { 1: 2000, 2: 2200, 3: 2400, 4: 2600, 5: 2800 }
-      textEffect('T-SPIN DOUBLE', `skill-display level-${level}`, durations[level] || 2700)
+      const cls = `skill-display level-${level}${support ? ' is-support' : ''}`
+      textEffect('T-SPIN DOUBLE', cls, durations[level] || 2700)
     }
 
     function showMilestone(level = 3) {
@@ -372,6 +374,11 @@
         case 'milestone3': showMilestone(3); break
         case 'milestone4': showMilestone(4); break
         case 'milestone5': showMilestone(5); break
+        case 'hierarchy':
+          showCombo(6)
+          showSkill(3, true)
+          showMilestone(3)
+          break
         case 'system':
           showSystem()
           break
