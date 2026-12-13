@@ -538,6 +538,9 @@ const toggleMultiplayerLobby = () => {
 // 设置游戏开始回调：关闭大厅
 multiplayer.setOnGameStarting(() => {
   showMultiplayerLobby.value = false
+  // 联机固定经典模式，先清掉上一局 Sprint / 训练 HUD
+  resetSprintPace()
+  prepareMultiplayerStart()
 })
 
 // 移动端硬核模式状态
@@ -615,7 +618,7 @@ const {
   playerName, playerMsg, isSubmitting, submitBtnText,
   skillText, showSkill, skillLevel,
   milestoneText, showMilestone, milestoneLevel,
-  handleStartBtn, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
+  handleStartBtn, prepareMultiplayerStart, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, selectTheme, currentThemeName,
   toggleAI, isAIEnabled,
@@ -709,7 +712,10 @@ const handleToggleSound = () => {
   setSoundMuted(muted)
 }
 
-watch(gameMode, (mode) => saveMode(mode))
+watch(gameMode, (mode) => {
+  saveMode(mode)
+  if (mode !== 'SPRINT') resetSprintPace()
+})
 // 只持久化玩家手动切换的主题（手动切换会自动锁定）；
 // 自动解锁时 isThemeLocked 为 false，不会覆盖偏好
 watch(currentThemeName, (theme) => {

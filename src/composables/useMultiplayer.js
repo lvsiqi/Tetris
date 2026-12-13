@@ -530,32 +530,36 @@ export function useMultiplayer() {
     // 游戏暂停/恢复
     wsClient.value.on('GamePause', (data) => {
       console.log('[Multiplayer] Game pause sync:', data)
-      if (gameEngine.value && gameEngine.value.isPlaying) {
-        if (data.isPaused) {
-          // 暂停时清理可能存在的恢复倒计时
-          timerManager.stop('resume')
+      const e = gameEngine.value
+      if (!e || e.isGameOver) return
 
-          // 立即暂停
-          gameEngine.value._remotePause = true
-          gameEngine.value.pause(true)
-          gameEngine.value._remotePause = false
-          if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(true)
-        } else {
-          // 恢复时增加 3 秒倒计时（主流竞技做法）
-          console.log('[Multiplayer] Resuming in 3 seconds...')
-          if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 3) // 通知 UI 显示倒计时
+      if (data.isPaused) {
+        // 暂停时清理可能存在的恢复倒计时
+        timerManager.stop('resume')
 
-          // 使用 timerManager 管理恢复倒计时
-          timerManager.start('resume', () => {
-            // 在倒计时结束时，检查连接状态和房间状态，防止意外恢复
-            if (isConnected.value && currentRoom.value && gameEngine.value && gameEngine.value.state === 'PAUSED') {
-              gameEngine.value._remotePause = true
-              gameEngine.value.pause(false)
-              gameEngine.value._remotePause = false
-              if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 0)
-            }
-          }, 3000, false)
+        // 立即暂停（即使本地已经是暂停态也同步 UI）
+        if (e.isPlaying) {
+          e._remotePause = true
+          e.pause(true)
+          e._remotePause = false
         }
+        if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(true)
+      } else {
+        // 恢复必须是“暂停中”才处理；双方都等待 3 秒
+        if (!e.isPaused) return
+        console.log('[Multiplayer] Resuming in 3 seconds...')
+        if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 3)
+
+        // 使用 timerManager 管理恢复倒计时
+        timerManager.start('resume', () => {
+          // 在倒计时结束时，检查连接状态和房间状态，防止意外恢复
+          if (isConnected.value && currentRoom.value && gameEngine.value && gameEngine.value.state === 'PAUSED') {
+            gameEngine.value._remotePause = true
+            gameEngine.value.pause(false)
+            gameEngine.value._remotePause = false
+            if (callbacks.onGamePauseSync) callbacks.onGamePauseSync(false, 0)
+          }
+        }, 3000, false)
       }
     })
 

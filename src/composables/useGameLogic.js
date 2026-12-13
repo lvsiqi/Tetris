@@ -15,6 +15,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
   let pendingSoundVolume = 0.8
   let pendingSoundMuted = false
   let sprintCountdownTimer = null
+  let pauseResumeTimer = null
   const trainingDrill = ref(null)
   const trainingResult = ref(null)
   const trainingSpinCount = ref(0)
@@ -51,6 +52,37 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
   // 1. 游戏状态管理
   const gameState = useGameState()
+
+  const clearPauseResumeTimer = () => {
+    if (pauseResumeTimer) {
+      clearInterval(pauseResumeTimer)
+      pauseResumeTimer = null
+    }
+  }
+
+  /**
+   * 多人暂停恢复 / 开局倒计时。倒计时期间引擎保持 PAUSED/READY，
+   * 结束后由调用方决定何时真正 resume。
+   */
+  const beginPauseCountdown = (seconds, onComplete = null) => {
+    clearPauseResumeTimer()
+    const total = Math.max(0, Math.floor(Number(seconds) || 0))
+    gameState.pauseCountdown.value = total
+    if (total <= 0) {
+      onComplete?.()
+      return
+    }
+
+    let remaining = total
+    pauseResumeTimer = setInterval(() => {
+      remaining--
+      gameState.pauseCountdown.value = Math.max(0, remaining)
+      if (remaining <= 0) {
+        clearPauseResumeTimer()
+        onComplete?.()
+      }
+    }, 1000)
+  }
 
   // 主题偏好持久化：themeBaseline 是历史最高分，用于判断已解锁主题
   const themeBaseline = ref(0)
@@ -369,21 +401,29 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
       })
 
       multiplayerInstance.setOnGamePauseSync((isPaused, countdown = 0) => {
+        clearPauseResumeTimer()
+
         // 同步暂停状态
         gameState.isPaused.value = isPaused
         gameState.startBtnText.value = isPaused ? '继续游戏' : '暂停游戏'
 
+        if (isPaused) {
+          gameState.pauseCountdown.value = 0
+          gameState.state.value = GAME_STATES.PAUSED
+          return
+        }
+
         if (countdown > 0) {
-          // 显示倒计时
-          gameState.pauseCountdown.value = countdown
-          const timer = setInterval(() => {
-            gameState.pauseCountdown.value--
-            if (gameState.pauseCountdown.value <= 0) {
-              clearInterval(timer)
-            }
-          }, 1000)
+          // 远端恢复 / 联机开局倒计时：引擎先保持暂停，倒计时结束由 timer 恢复
+          gameState.state.value = GAME_STATES.PAUSED
+          beginPauseCountdown(countdown)
         } else {
           gameState.pauseCountdown.value = 0
+          if (engine?.isPlaying) {
+            gameState.state.value = GAME_STATES.PLAYING
+          } else if (engine?.isPaused) {
+            gameState.state.value = GAME_STATES.PAUSED
+          }
         }
       })
     }
@@ -402,30 +442,8 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     // 初始化输入管理器
     inputManager.value = new InputManager(engine, {
       onPause: () => {
-        // 多人模式下禁止手动暂停/继续
-        if (multiplayerInstance && multiplayerInstance.isInRoom.value) {
-          gameState.showSkillText('多人模式下请在对战大厅操作', 2)
-          return
-        }
-        
-        if (engine.isGameOver) {
-            startGame()
-            return
-        }
-        
-        // 如果游戏未开始（READY状态），则开始游戏
-        if (!engine.animationId && !engine.isPaused) {
-            startGame()
-            return
-        }
-
-        gameState.isPaused.value = engine.pause()
-        gameState.startBtnText.value = gameState.isPaused.value ? '继续游戏' : '暂停游戏'
-        
-        // 多人对战同步暂停状态
-        if (multiplayerInstance && multiplayerInstance.isInRoom.value && !engine._remotePause) {
-          multiplayerInstance.sendPause(gameState.isPaused.value)
-        }
+        // 键盘 P / 手柄 Start 统一走暂停按钮逻辑，保留联机同步
+        handleStartBtn()
       },
       onThemeLock: toggleThemeLock,
       onThemeSwitch: cycleTheme,
@@ -441,6 +459,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
   onUnmounted(() => {
     clearSprintCountdown()
+    clearPauseResumeTimer()
     window.removeEventListener('blur', pauseForFocus)
     document.removeEventListener('visibilitychange', onVisibilityForPause)
     if (engine) {
@@ -479,9 +498,33 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     if (engine.isGameOver) {
       startGame()
-    } else if (!engine.animationId && !engine.isPaused) {
+      return
+    }
+
+    if (multiplayerInstance && multiplayerInstance.isInRoom.value && engine.isPaused) {
+      // 联机恢复：本地也等待 3 秒，并通知对手同步倒计时
+      multiplayerInstance.sendPause(false)
+      gameState.isPaused.value = false
+      gameState.state.value = GAME_STATES.PAUSED
+      gameState.startBtnText.value = '暂停游戏'
+      document.activeElement.blur()
+
+      beginPauseCountdown(3, () => {
+        if (!engine) return
+        if (engine.state === GAME_STATES.PAUSED) engine.pause(false)
+        gameState.isPaused.value = false
+        gameState.state.value = engine.isPlaying ? GAME_STATES.PLAYING : GAME_STATES.PAUSED
+        gameState.startBtnText.value = '暂停游戏'
+        startInputLoop()
+      })
+      return
+    }
+
+    if (!engine.animationId && !engine.isPaused) {
       startGame()
     } else {
+      clearPauseResumeTimer()
+      gameState.pauseCountdown.value = 0
       gameState.isPaused.value = engine.pause()
       gameState.state.value = gameState.isPaused.value ? GAME_STATES.PAUSED : GAME_STATES.PLAYING
       gameState.startBtnText.value = gameState.isPaused.value ? '继续游戏' : '暂停游戏'
@@ -494,13 +537,40 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
     }
   }
 
+  function prepareMultiplayerStart() {
+    clearSprintCountdown()
+    clearPauseResumeTimer()
+    gameState.pauseCountdown.value = 0
+
+    // 联机固定经典模式；立即清掉上一局 Sprint 的 HUD / 进度状态
+    gameState.gameMode.value = GAME_MODES.CLASSIC
+    gameState.resetGameState()
+    gameState.state.value = GAME_STATES.READY
+    outgoingQueue.value = []
+    incomingQueue.value = []
+
+    if (engine && engine.state === GAME_STATES.PLAYING) {
+      engine.pause(true)
+    }
+  }
+
   function startGame(options = {}) {
     if (engine.sound) engine.sound.init()
 
+    clearSprintCountdown()
+    clearPauseResumeTimer()
+    gameState.pauseCountdown.value = 0
+
+    const inMultiplayerRoom = !!multiplayerInstance?.isInRoom?.value
+    const resolvedMode = inMultiplayerRoom
+      ? GAME_MODES.CLASSIC
+      : (options.mode || gameState.gameMode.value)
+    gameState.gameMode.value = resolvedMode
+
     // 准备启动配置
     const startOptions = {
-      mode: gameState.gameMode.value,
-      ...options
+      ...options,
+      mode: resolvedMode
     }
 
     // 联机模式：如果没有传入配置，则尝试从房间预设获取
@@ -852,6 +922,7 @@ export function useGameLogic(gameCanvas, nextCanvas, holdCanvas, multiplayerInst
 
     // 方法
     handleStartBtn,
+    prepareMultiplayerStart,
     handleRestart,
     resetGame,
     toggleLeaderboard: leaderboardState.toggleLeaderboard,

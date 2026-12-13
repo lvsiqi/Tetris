@@ -262,3 +262,10 @@
 
 - 将 `AUTO_DISABLE_AI_IN_ROOM` 设为 `false`，允许联机房间使用 AI 托管，便于线上测试。
 - 该开关保留，改回 `true` 即恢复联机强制禁用 AI。
+
+### Multiplayer start / pause sync — 2026-12-13
+
+- 联机开局强制 CLASSIC，并清理上一局 Sprint 的 HUD、pace 和槽位状态。
+- 任意一方暂停都会同步双方；恢复统一走 3 秒倒计时后同时继续。
+- 修复远端恢复事件在 PAUSED 状态被 `isPlaying` 条件忽略的问题。
+- 键盘 P / 手柄 Start 与 HUD 暂停按钮统一走联机同步逻辑。
