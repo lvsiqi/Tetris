@@ -257,3 +257,8 @@
 - `Arena.insertGarbage` 对一次插入 >= 场地高度的情况直接判溢出，避免越界异常。
 - 修复 Classic Combo 伤害未被计入、`debugAttack` 负发送量、0 号洞口被误随机的问题。
 - 补全收到攻击的 `sent <= 0` 防护和结构补齐逻辑。
+
+### Multiplayer AI test switch — 2026-12-13
+
+- 将 `AUTO_DISABLE_AI_IN_ROOM` 设为 `false`，允许联机房间使用 AI 托管，便于线上测试。
+- 该开关保留，改回 `true` 即恢复联机强制禁用 AI。

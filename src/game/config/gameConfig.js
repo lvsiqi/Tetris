@@ -70,7 +70,7 @@ export const MULTIPLAYER_CONFIG = {
     // 是否在联机房间中自动禁用AI
     // true: 进入房间自动关闭AI（防止作弊）
     // false: 允许在房间中使用AI（方便测试）
-    AUTO_DISABLE_AI_IN_ROOM: true,
+    AUTO_DISABLE_AI_IN_ROOM: false,
 
     // 是否启用调试模式的垃圾行按键（G/H键）
     // true: 允许通过G/H键手动触发垃圾行发送/接收（调试用）
