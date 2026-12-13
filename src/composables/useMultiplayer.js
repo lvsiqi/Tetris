@@ -565,6 +565,8 @@ export function useMultiplayer() {
       if (gameEngine.value && gameEngine.value.isPlaying) {
         // 注意：WebSocketClient 发送的数据结构中，attack 是嵌套在 data 里的
         const attack = data.attack || data
+        const sent = Math.max(0, Math.floor(Number(attack.sent) || 0))
+        if (sent <= 0) return
 
         // 优先使用 structure (如果存在)，否则回退到 holeColumn
         // structure 包含了坦克释放时的多段攻击详情
@@ -572,14 +574,14 @@ export function useMultiplayer() {
 
         // NEW: 调用新的 receiveAttack 方法（支持双槽位）
         gameEngine.value.receiveGarbage(
-          attack.sent,
+          sent,
           targetHole,
           data.fromPlayerName || data.fromPlayer
         )
 
         // 触发接收攻击特效
-        lastIncomingAmount.value = attack.sent
-        lastIncomingColor.value = getIncomingColor(attack.sent)
+        lastIncomingAmount.value = sent
+        lastIncomingColor.value = getIncomingColor(sent)
         incomingAttackTrigger.value++
       }
     })

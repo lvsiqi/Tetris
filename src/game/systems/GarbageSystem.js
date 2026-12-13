@@ -106,6 +106,7 @@ export class GarbageSystem {
      */
     calculateAttack(clearData, combo) {
         const { rowCount, spinType, isPerfectClear, clearedGarbage, hasExploded } = clearData
+        const safeCombo = Math.max(0, Math.floor(Number(combo) || 0))
 
         // 0. 炸弹消行逻辑：炸弹带来的消行和全清不产生攻击，且会重置 B2B
         if (hasExploded) {
@@ -151,14 +152,17 @@ export class GarbageSystem {
 
         if (this.options.mode === 'multiplier') {
             // Multiplier 模式: damage = base × (1 + 0.25 × combo)
-            comboMultiplier = 1 + COMBO_CONFIG.MULTIPLIER * combo
+            comboMultiplier = 1 + COMBO_CONFIG.MULTIPLIER * safeCombo
             comboBonus = baseDamage * (comboMultiplier - 1)
         } else {
             // Classic 模式: damage = base + (0.5 × combo)
-            comboBonus = COMBO_CONFIG.CLASSIC * combo
+            comboBonus = COMBO_CONFIG.CLASSIC * safeCombo
         }
 
-        let totalDamage = baseDamage * comboMultiplier
+        const totalDamageBase = this.options.mode === 'multiplier'
+            ? baseDamage * comboMultiplier
+            : baseDamage + comboBonus
+        let totalDamage = totalDamageBase
 
         // 5. B2B 加成
         let b2bBonus = 0
@@ -196,19 +200,26 @@ export class GarbageSystem {
 
         // 10. 抵消接收槽中的垃圾行
         const cancelled = this.cancelGarbage(finalDamage)
-        const sent = finalDamage - cancelled
+        // 坦克抵消可能超过本次攻击，sent 不能为负数
+        const sent = Math.max(0, finalDamage - cancelled)
 
         // 10.5 坦克机制 (TETR.IO 风格)
         if (rowCount > 0) {
-            // 进攻性坦克：延迟发送攻击
-            this.tankTimer = this.options.tankDelay
-            this.isTanking = true
-
-            // 🔑 防御性坦克：消行时锁定，本次锁定不插入垃圾行
+            // 防御性坦克：消行时锁定，本次锁定不插入垃圾行
             this.garbageLocked = true
+
+            // 只有真的产生待发送攻击才重置坦克计时；
+            // 本次攻击被完全抵消时不能拖延已存在的坦克。
+            if (sent > 0) {
+                this.tankTimer = this.options.tankDelay
+                this.isTanking = true
+            } else {
+                this._syncTankState()
+            }
         } else {
             // 无消行时解锁，允许插入垃圾行
             this.garbageLocked = false
+            this._syncTankState()
         }
 
         // 11. 更新状态（B2B）
@@ -220,7 +231,7 @@ export class GarbageSystem {
         // 13. 更新统计
         this.stats.totalSent += sent
         this.stats.totalCancelled += cancelled
-        this.stats.maxCombo = Math.max(this.stats.maxCombo, combo)
+        this.stats.maxCombo = Math.max(this.stats.maxCombo, safeCombo)
         this.stats.maxB2B = Math.max(this.stats.maxB2B, this.b2bLevel)
 
         if (actionType === 'tetris') this.stats.tetrisCount++
@@ -235,7 +246,7 @@ export class GarbageSystem {
             holeColumn: holeColumn,
             breakdown: {
                 base: baseDamage,
-                combo: combo,
+                combo: safeCombo,
                 comboBonus: Math.floor(comboBonus),
                 b2bLevel: this.b2bLevel,
                 b2bBonus: b2bBonus,
@@ -244,7 +255,7 @@ export class GarbageSystem {
                 surgeBonus: surgeBonus
             },
             state: {
-                combo: combo,
+                combo: safeCombo,
                 b2bLevel: this.b2bLevel,
                 b2bCharge: this.b2bCharge,
                 isDifficult: isDifficult
@@ -260,7 +271,9 @@ export class GarbageSystem {
      * @returns {number} timestamp - 攻击的时间戳
      */
     addToOutgoing(attack) {
-        if (attack.sent <= 0) return null
+        if (!attack) return null
+        const amount = Math.max(0, Math.floor(Number(attack.sent) || 0))
+        if (amount <= 0) return null
 
         const now = Date.now()
 
@@ -270,7 +283,7 @@ export class GarbageSystem {
         
         // 新增攻击
         this.outgoingQueue.push({
-            amount: attack.sent,
+            amount,
             damage: attack.damage,
             holeColumn: attack.holeColumn,
             actionType: attack.actionType,
@@ -280,7 +293,7 @@ export class GarbageSystem {
         })
 
         // 更新缓存总量
-        this.outgoingTotal += attack.sent
+        this.outgoingTotal += amount
 
         // 限制发送槽容量
         while (this.outgoingTotal > this.options.maxOutgoing) {
@@ -340,18 +353,33 @@ export class GarbageSystem {
      * @returns {boolean} 是否成功接收
      */
     receiveAttack(amount, holeColumnOrHoles, fromPlayer = null) {
-        if (amount <= 0) return false
+        const total = Math.max(0, Math.floor(Number(amount) || 0))
+        if (total <= 0) return false
+
+        const minHole = this.options.minHoleColumn ?? 0
+        const maxHole = this.options.maxHoleColumn ?? 9
+        const normalizeHole = (value) => {
+            const n = Math.floor(Number(value))
+            if (Number.isFinite(n) && n >= minHole && n <= maxHole) return n
+            return Math.floor(Math.random() * (maxHole - minHole + 1)) + minHole
+        }
 
         // 🔑 兼容两种格式：单洞口（数字）或多洞口（数组）
         let holes
         if (Array.isArray(holeColumnOrHoles)) {
             holes = holeColumnOrHoles
+                .slice(0, total)
+                .map(normalizeHole)
+            // 洞口数组比行数短时补齐，避免 undefined 导致整行实心垃圾
+            while (holes.length < total) {
+                holes.push(normalizeHole(undefined))
+            }
         } else {
-            // 单洞口：扩展为数组
-            holes = Array(amount).fill(holeColumnOrHoles)
+            // 单洞口：扩展为数组；缺失/非法洞口统一随机
+            holes = Array(total).fill(normalizeHole(holeColumnOrHoles))
         }
 
-        let remainingIncoming = amount
+        let remainingIncoming = total
         let holeIndex = 0  // 当前处理到第几个洞口
 
         // 🔑 修复：TETR.IO 风格 - 接收攻击时，优先从自己的坦克槽 (Outgoing) 中抵消
@@ -379,6 +407,9 @@ export class GarbageSystem {
                 if (remainingIncoming <= 0) break
             }
         }
+
+        // 自己的发送槽可能被这次接收完全抵消，清理坦克状态
+        this._syncTankState()
 
         // 如果抵消后还有剩余垃圾，才进入接收槽
         if (remainingIncoming <= 0) {
@@ -548,6 +579,18 @@ export class GarbageSystem {
     }
 
     /**
+     * 发送槽清空时同步坦克/分批状态，避免残留计时器在下一次攻击时误触发。
+     * @private
+     */
+    _syncTankState() {
+        if (this.outgoingTotal > 0) return
+        this.tankTimer = 0
+        this.isTanking = false
+        this.isWindupActive = false
+        this.windupTimer = 0
+    }
+
+    /**
      * 全局更新逻辑（每帧调用）
      * 处理坦克计时器和接收槽状态
      * @param {number} deltaTime - 时间增量 (ms)
@@ -565,6 +608,9 @@ export class GarbageSystem {
                 // 坦克到期，发送累积的攻击
                 this._releaseTankAttacks(onAttackCallback)
             }
+        } else if (this.isTanking) {
+            // 发送槽被抵消/消费完，清掉残留坦克状态
+            this._syncTankState()
         }
 
         // 2. 处理 Windup 分批发送队列
@@ -936,6 +982,11 @@ export class GarbageSystem {
     importState(state) {
         this.outgoingQueue = state.outgoingQueue || []
         this.incomingQueue = state.incomingQueue || []
+        this.outgoingTotal = this.outgoingQueue.reduce((sum, a) => sum + (Number(a.amount) || 0), 0)
+        this.tankTimer = 0
+        this.isTanking = false
+        this.isWindupActive = false
+        this.windupTimer = 0
         this.b2bLevel = state.b2bLevel || 0
         this.b2bCharge = state.b2bCharge || 0
         this.lastHoleColumn = state.lastHoleColumn || null

@@ -469,7 +469,7 @@ export class TetrisEngine {
             // 坦克到期，触发攻击回调（用于联机模式发送攻击）
             this.callbacks.onAttack?.({
                 ...combinedAttack,
-                holeColumn: combinedAttack.holeColumn || Math.floor(Math.random() * COLS)
+                holeColumn: combinedAttack.holeColumn ?? Math.floor(Math.random() * COLS)
             })
 
             // 触发垃圾行队列更新回调（UI 更新）
@@ -907,7 +907,7 @@ export class TetrisEngine {
                 // 此时仅用于视觉反馈，不用于网络发送
                 isTankRelease: false, 
                 timestamp: attackTimestamp,
-                holeColumn: attack.holeColumn || Math.floor(Math.random() * COLS)
+                holeColumn: attack.holeColumn ?? Math.floor(Math.random() * COLS)
             })
         }
 
@@ -1237,28 +1237,49 @@ export class TetrisEngine {
      * @param {string} fromPlayer - 发送玩家ID
      */
     receiveGarbage(amount, holeColumn, fromPlayer = null) {
-        // 如果 holeColumn 是数组（结构化攻击），则需要拆分处理
-        if (Array.isArray(holeColumn)) {
-            const structure = holeColumn
+        const total = Math.max(0, Math.floor(Number(amount) || 0))
+        if (total <= 0) return false
+
+        // 只有对象结构才是坦克发送的 structure；纯数字数组仍按洞口数组处理
+        const isStructure = Array.isArray(holeColumn) &&
+            holeColumn.some(part => part && typeof part === 'object')
+
+        if (isStructure) {
+            let remaining = total
             let success = true
-            
-            // 🔑 修复：批量处理时暂时禁用状态变化回调，避免多次触发
+
+            // 批量处理时暂时禁用状态变化回调，避免多次触发
             const originalCallback = this.garbageSystem.onStateChange
             this.garbageSystem.onStateChange = null
-            
-            // 遍历结构数组，逐个添加
-            for (const part of structure) {
-                // 递归调用自身处理每一部分
-                const partSuccess = this.receiveGarbage(part.amount, part.holeColumn, fromPlayer)
-                if (!partSuccess) success = false
+
+            try {
+                for (const part of holeColumn) {
+                    if (!part || remaining <= 0) continue
+                    const partAmount = Math.max(0, Math.floor(Number(part.amount) || 0))
+                    const take = Math.min(remaining, partAmount)
+                    if (take <= 0) continue
+
+                    const partSuccess = this.receiveGarbage(
+                        take,
+                        part.holeColumn,
+                        fromPlayer
+                    )
+                    if (!partSuccess) success = false
+                    remaining -= take
+                }
+
+                // structure 比 attack.sent 短时，用随机洞口补齐，绝不丢行
+                if (remaining > 0) {
+                    const partSuccess = this.receiveGarbage(remaining, null, fromPlayer)
+                    if (!partSuccess) success = false
+                }
+            } finally {
+                // 恢复回调并统一触发一次更新
+                this.garbageSystem.onStateChange = originalCallback
             }
-            
-            // 🔑 修复：恢复回调并统一触发一次更新
-            this.garbageSystem.onStateChange = originalCallback
-            if (success) {
-                this.triggerGarbageUpdate()
-            }
-            
+
+            // 即使某一段因容量被截断，也要刷新一次 UI，避免状态看起来没变
+            this.triggerGarbageUpdate()
             return success
         }
 
@@ -1268,7 +1289,7 @@ export class TetrisEngine {
         }
 
         // 使用新的 receiveAttack 方法（双槽位机制）
-        const success = this.garbageSystem.receiveAttack(amount, holeColumn, fromPlayer)
+        const success = this.garbageSystem.receiveAttack(total, holeColumn, fromPlayer)
 
         if (success) {
             // 触发垃圾行队列更新回调（双槽位）
@@ -1290,7 +1311,7 @@ export class TetrisEngine {
 
         // 1. 先尝试抵消左侧垃圾 (TETR.IO 风格：攻击产生时先抵消)
         const cancelled = this.garbageSystem.cancelGarbage(amount)
-        const sent = amount - cancelled
+        const sent = Math.max(0, amount - cancelled)
 
         // 触发抵消回调（用于音效/特效）
         if (cancelled > 0) {

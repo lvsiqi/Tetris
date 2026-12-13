@@ -247,3 +247,13 @@
 
 - 修复 `flushGarbage()` 中 `this.sound.receive?.(amount)` 的 `amount` 未定义错误。
 - 改为按本次实际插入的垃圾行数播放接收音效，避免锁定流程在插入垃圾行后中断。
+
+### Garbage / tank audit — 2026-12-13
+
+- 修复坦克产生负 `sent`：坦克抵消超过本次攻击时钳制为 0。
+- 修复空发送槽残留 `isTanking`/`windup` 状态，避免下一次攻击误触发。
+- 接收攻击时按 `attack.sent` 截断 `structure`，防止服务端裁剪后客户端多收垃圾行。
+- 统一校验洞口列，缺失/非法洞口回退随机列，避免生成整行实心垃圾。
+- `Arena.insertGarbage` 对一次插入 >= 场地高度的情况直接判溢出，避免越界异常。
+- 修复 Classic Combo 伤害未被计入、`debugAttack` 负发送量、0 号洞口被误随机的问题。
+- 补全收到攻击的 `sent <= 0` 防护和结构补齐逻辑。
