@@ -1373,8 +1373,8 @@ export class TetrisEngine {
                 EFFECT_TUNING.impulse.garbageMax
             )) // 恢复向上弹起，并增加力度
 
-            // 播放音效
-            this.sound.receive?.(amount)
+            // 播放音效：按本次实际插入的垃圾行数增强
+            this.sound.receive?.(garbageLines.length)
 
             // 触发垃圾行队列更新回调（双槽位）
             this.triggerGarbageUpdate()
