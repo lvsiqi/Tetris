@@ -361,6 +361,8 @@
         display: flex;
         flex-direction: column;
         gap: 2px;
+        justify-content: center;
+        justify-content: safe center;
         grid-area: actions;
         align-self: stretch;
         justify-self: stretch;
@@ -391,9 +393,10 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        flex: 1 1 0;
+        flex: 0 0 18px;
         width: 100%;
-        min-height: 18px;
+        height: 18px;
+        min-height: 0;
         padding: 0;
         border: 1px solid var(--action-border);
         border-radius: 0;
