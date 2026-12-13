@@ -141,12 +141,26 @@
           </div>
 
           <div class="hint-panel only-desktop">
-            <span class="panel-label">Keys</span>
-            <ul class="hint-list">
+            <span class="panel-label">{{ inputType === 'gamepad' ? 'Gamepad' : 'Keys' }}</span>
+            <ul v-if="inputType === 'gamepad'" class="hint-list is-gamepad">
+              <li><span>移动</span><span class="keys">左摇杆 / 十字</span></li>
+              <li><span>顺旋</span><span class="keys"><kbd>B</kbd><kbd>RB</kbd></span></li>
+              <li><span>逆旋</span><span class="keys"><kbd>X</kbd><kbd>LB</kbd></span></li>
+              <li><span>硬降</span><span class="keys"><kbd>A</kbd><kbd>RT</kbd></span></li>
+              <li><span>暂存</span><span class="keys"><kbd>Y</kbd><kbd>LT</kbd></span></li>
+              <li><span>暂停</span><span class="keys"><kbd>Start</kbd></span></li>
+              <li><span>主题</span><span class="keys"><kbd>Select</kbd></span></li>
+            </ul>
+            <ul v-else class="hint-list is-keyboard">
               <li><span>移动</span><span class="keys"><kbd>←</kbd><kbd>→</kbd></span></li>
-              <li><span>旋转</span><span class="keys"><kbd>↑</kbd><kbd>Z</kbd></span></li>
+              <li><span>软降</span><span class="keys"><kbd>↓</kbd></span></li>
+              <li><span>顺旋</span><span class="keys"><kbd>↑</kbd><kbd>X</kbd></span></li>
+              <li><span>逆旋</span><span class="keys"><kbd>Z</kbd></span></li>
+              <li><span>180°</span><span class="keys"><kbd>A</kbd></span></li>
               <li><span>硬降</span><span class="keys"><kbd>Space</kbd></span></li>
-              <li><span>暂存</span><span class="keys"><kbd>C</kbd></span></li>
+              <li><span>暂存</span><span class="keys"><kbd>C</kbd><kbd>⇧</kbd></span></li>
+              <li><span>暂停</span><span class="keys"><kbd>P</kbd><kbd>Esc</kbd></span></li>
+              <li><span>主题</span><span class="keys"><kbd>T</kbd><kbd>L</kbd></span></li>
             </ul>
           </div>
 
@@ -628,7 +642,7 @@ const {
   handleStartBtn, prepareMultiplayerStart, handleRestart: logicRestart, handleCancelSave: logicCancelSave, handleSubmit, resetGame,
   startMobileAction, stopMobileAction,
   toggleThemeLock, cycleTheme, selectTheme, currentThemeName,
-  toggleAI, isAIEnabled,
+  toggleAI, isAIEnabled, inputType,
   previewQueue, bagEndIndex, getDrawStrategy,
   outgoingQueue, incomingQueue, outgoingColor,
   lastAttackAmount, attackTrigger,

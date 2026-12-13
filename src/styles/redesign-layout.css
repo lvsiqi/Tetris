@@ -710,3 +710,29 @@ button {
     color: var(--text-1);
     border-color: var(--line-2);
 }
+
+/* Keyboard hint panel: two compact columns so the added keys fit */
+.hint-list.is-keyboard {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+}
+
+.hint-list.is-keyboard li {
+    gap: 5px;
+    font-size: 10.5px;
+}
+
+.hint-list.is-keyboard li .keys {
+    gap: 2px;
+}
+
+.hint-list.is-keyboard kbd {
+    min-width: 16px;
+    padding: 2px 4px;
+    font-size: 9px;
+}
+
+.hint-list.is-gamepad li {
+    font-size: 10.5px;
+}
