@@ -593,10 +593,10 @@ const handleRestart = () => {
     return
   }
   if (multiplayer.isInRoom.value) {
+    // 联机重开回到房间等待，不启动本地单人局
     showModal.value = false
     showMultiplayerLobby.value = true
     multiplayer.errorMessage.value = ''
-    logicRestart()
     return
   }
   logicRestart()
@@ -870,6 +870,12 @@ const goHome = () => {
 const restartFromMenu = () => {
   showMenu.value = false
   showHome.value = false
+  if (multiplayer.isInRoom.value) {
+    // 联机对局中只能回大厅重新准备/开始
+    showMultiplayerLobby.value = true
+    multiplayer.errorMessage.value = ''
+    return
+  }
   if (gameMode.value === 'TRAINING' && trainingDrill.value) {
     restartTraining()
     return

@@ -132,6 +132,14 @@ export function useMultiplayer() {
   // 页面可见性变化处理（iOS Safari 后台问题修复）
   let lastHiddenTime = 0
   let currentServerUrl = null
+  let gameStartTimer = null
+
+  const clearGameStartTimer = () => {
+    if (gameStartTimer) {
+      clearTimeout(gameStartTimer)
+      gameStartTimer = null
+    }
+  }
 
   // 定时器统一管理器
   const timerManager = {
@@ -301,6 +309,20 @@ export function useMultiplayer() {
     wsClient.value.on('Close', () => {
       isConnected.value = false
       connecting.value = false
+      clearGameStartTimer()
+
+      // 非主动断开：清掉房间/对局状态，避免停在“仍在房间”的假状态
+      if (currentRoom.value) {
+        timerManager.stopAll()
+        isGamePlaying.value = false
+        gameResult.value = null
+        isReady.value = false
+        opponentReady.value = false
+        opponentBoardSnapshot.value = null
+        currentRoom.value = null
+        errorMessage.value = '连接已断开，请重新连接'
+        resetGameEngine(gameEngine.value)
+      }
       console.log('[Multiplayer] Disconnected from server')
     })
 
@@ -332,6 +354,8 @@ export function useMultiplayer() {
         maxScoreGap: roomMaxScoreGap.value,  // 存储房间分差阈值
         preset: data.preset || 'standard'     // 存储房间难度预设
       }
+      isReady.value = true // 房主默认准备
+      opponentReady.value = false
     })
 
     // 加入房间成功
@@ -395,13 +419,14 @@ export function useMultiplayer() {
         currentRoom.value.opponentName = null
         opponentReady.value = false
 
-        // 如果游戏正在进行，对手离开我方胜利
+        // 如果游戏正在进行/倒计时中，对手离开我方胜利
         if (isGamePlaying.value) {
           isGamePlaying.value = false
+          clearGameStartTimer()
           stopSnapshotTimer()
           stopScoreGapChecker()
 
-          if (gameEngine.value && gameEngine.value.state === 'PLAYING') {
+          if (gameEngine.value && !gameEngine.value.isGameOver) {
             gameResult.value = 'win'
             gameEngine.value._remoteGameOver = true
             gameEngine.value.gameOver()
@@ -454,7 +479,10 @@ export function useMultiplayer() {
         callbacks.onGamePauseSync(false, countdown) // 复用暂停同步的回调来显示倒计时
       }
 
-      setTimeout(() => {
+      clearGameStartTimer()
+      gameStartTimer = setTimeout(() => {
+        gameStartTimer = null
+        if (!isGamePlaying.value || !currentRoom.value || !isConnected.value || !gameEngine.value) return
         if (gameEngine.value) {
           console.log('[Multiplayer] Game starting, roomPreset:', roomPreset.value)
 
@@ -497,7 +525,11 @@ export function useMultiplayer() {
     // 游戏结束
     wsClient.value.on('GameEnd', (data) => {
       console.log('[Multiplayer] Game ended:', data)
+      // 已经离开房间 / 已处理过结算，忽略迟到的 GameEnd
+      if (!currentRoom.value || !isGamePlaying.value) return
+
       isGamePlaying.value = false // 标记游戏结束
+      clearGameStartTimer()
 
       // 🔧 停止快照定时器
       stopSnapshotTimer()
@@ -507,8 +539,8 @@ export function useMultiplayer() {
       const isWinner = data.winnerId === wsClient.value.playerId
       gameResult.value = isWinner ? 'win' : 'lose'
 
-      // 显示游戏结果
-      if (gameEngine.value) {
+      // 显示游戏结果（本地可能已经先 topout 进入 GAMEOVER）
+      if (gameEngine.value && !gameEngine.value.isGameOver) {
         // 标记为远程触发的结束，避免再次发送 game_end
         gameEngine.value._remoteGameOver = true
         gameEngine.value.gameOver()
@@ -622,6 +654,7 @@ export function useMultiplayer() {
    * 断开连接
    */
   const disconnect = () => {
+    clearGameStartTimer()
     // 停止所有定时器
     timerManager.stopAll()
 
@@ -630,9 +663,16 @@ export function useMultiplayer() {
       wsClient.value = null
     }
     isConnected.value = false
+    connecting.value = false
     assignedPlayerName.value = ''
     currentRoom.value = null
     roomList.value = []
+    isGamePlaying.value = false
+    gameResult.value = null
+    isReady.value = false
+    opponentReady.value = false
+    opponentBoardSnapshot.value = null
+    resetGameEngine(gameEngine.value)
   }
 
   /**
@@ -641,6 +681,10 @@ export function useMultiplayer() {
   const createRoom = ({ roomName, playerName, preset = 'standard', maxScoreGap = 0 }) => {
     if (!wsClient.value || !isConnected.value) {
       errorMessage.value = '未连接到服务器'
+      return
+    }
+    if (currentRoom.value) {
+      errorMessage.value = '请先离开当前房间'
       return
     }
 
@@ -660,6 +704,10 @@ export function useMultiplayer() {
       errorMessage.value = '未连接到服务器'
       return
     }
+    if (currentRoom.value) {
+      errorMessage.value = '请先离开当前房间'
+      return
+    }
 
     wsClient.value.joinRoom(roomId, playerName)
   }
@@ -668,28 +716,24 @@ export function useMultiplayer() {
    * 离开房间
    */
   const leaveRoom = () => {
-    if (!wsClient.value || !isConnected.value) {
-      return
-    }
-
-    // 停止所有定时器
+    clearGameStartTimer()
     timerManager.stopAll()
 
-    wsClient.value.leaveRoom()
-    currentRoom.value = null
+    // 即使已经断线，也要把本地房间状态清掉
+    if (wsClient.value && isConnected.value) {
+      wsClient.value.leaveRoom()
+    }
 
-    // 重置所有多人游戏状态
+    currentRoom.value = null
     isReady.value = false
     opponentReady.value = false
     isGamePlaying.value = false
     gameResult.value = null
+    opponentBoardSnapshot.value = null
     errorMessage.value = ''
-    // 重置分差阈值为默认值
     roomMaxScoreGap.value = MULTIPLAYER_CONFIG.MAX_SCORE_GAP
 
-    // 使用提取的重置函数
     resetGameEngine(gameEngine.value)
-
     console.log('[Multiplayer] Left room, game reset to initial state')
   }
 
