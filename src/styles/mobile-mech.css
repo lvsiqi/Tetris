@@ -370,10 +370,13 @@
         right: auto;
         width: auto;
         height: 100%;
-        padding: 4px 0;
+        padding: 4px 2px 4px 0;
+        overflow-x: hidden;
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-width: none;
+        border-top-right-radius: 16px;
+        border-bottom-right-radius: 16px;
         z-index: 130;
         border: none;
         background: transparent;
