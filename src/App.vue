@@ -286,12 +286,19 @@
       <!-- 移动端右侧竖向控制舱 -->
       <div class="mobile-side-actions">
         <button
-          class="ui-icon"
+          class="ui-icon ui-icon--pause"
           type="button"
           :aria-label="isPaused ? '继续游戏' : '暂停游戏'"
           @click="handleStartBtn"
         >{{ isPaused ? '继续' : '暂停' }}</button>
-        <button class="ui-icon" type="button" aria-label="打开菜单与设置" @click="openMenu">
+        <button
+          class="ui-icon ui-icon--ai"
+          :class="{ 'is-on': isAIEnabled }"
+          type="button"
+          :aria-label="isAIEnabled ? '关闭 AI 托管' : '开启 AI 托管'"
+          @click="handleAIClick"
+        >AI</button>
+        <button class="ui-icon ui-icon--settings" type="button" aria-label="打开菜单与设置" @click="openMenu">
           设置
         </button>
       </div>
