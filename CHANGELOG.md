@@ -298,3 +298,7 @@
 - 桌面键位提示补全：软降、180°、暂存 Shift、暂停 Esc、主题 T/L。
 - 接入 InputManager 的 `inputType`：连接手柄自动切换为 Gamepad 提示，按键盘自动切回 Keys。
 - 手柄支持插拔事件检测与已连接手柄的首帧识别。
+
+### Multiplayer AI lock — 2026-12-13
+
+- `AUTO_DISABLE_AI_IN_ROOM` 改回 `true`，联机房间强制禁用 AI 托管。
