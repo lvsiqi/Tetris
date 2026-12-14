@@ -1,4 +1,5 @@
-import { JLSTZ_KICKS, I_KICKS, KICKS_180, COLS, ROWS } from '../config/constants'
+import { JLSTZ_KICKS, I_KICKS, KICKS_180, SZI_180_KICKS, COLS, ROWS } from '../config/constants'
+import { CollisionDetector } from './CollisionDetector'
 
 export class Rules {
     static getKicks(type, oldRotation, newRotation) {
@@ -7,7 +8,13 @@ export class Rules {
         
         // 180 Rotate (diff is 2 or -2)
         if (Math.abs(newRotation - oldRotation) === 2) {
-             kicks = KICKS_180[key]
+            if (type === 4 || type === 8) { // O and Bomb
+                kicks = [[0,0]]
+            } else if (type === 1 || type === 5 || type === 7) { // I, S, Z
+                kicks = SZI_180_KICKS[key]
+            } else { // J, L, T
+                kicks = KICKS_180[key]
+            }
         } else if (type === 1) { // I
             kicks = I_KICKS[key]
         } else if (type === 4 || type === 8) { // O and Bomb
@@ -65,5 +72,24 @@ export class Rules {
         } else {
             return 't-spin-mini'
         }
+    }
+
+    /**
+     * 统一计算锁定时的 Spin 类型。
+     * - T：优先使用 3-corner 判定；不满足但 immobile 时按 All-Mini+ 记作 Mini
+     * - 其他方块：旋转后 immobile 记作对应方块的 all-spin
+     */
+    static getSpinLabel(board, piece, lastMoveWasRotate, lastMoveWasRotate180) {
+        if (!lastMoveWasRotate) return null
+
+        const tSpin = Rules.checkTSpin(board, piece, lastMoveWasRotate, lastMoveWasRotate180)
+        if (tSpin) return tSpin
+
+        if (!CollisionDetector.isImmobile(board, piece)) return null
+
+        if (piece.type === 6) return 't-spin-mini'
+
+        const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
+        return (typeNames[piece.type] || 'all') + '-spin'
     }
 }

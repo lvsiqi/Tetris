@@ -778,15 +778,12 @@ export class TetrisEngine {
         // 每锁定一个方块计入 PPS 统计（包含本块触发的消行）
         this.scoring.registerPiece()
 
-        let spinLabel = null
-        if (this.lastMoveWasRotate) {
-            spinLabel = Rules.checkTSpin(this.board, this.currentPiece, this.lastMoveWasRotate, this.lastMoveWasRotate180)
-
-            if (!spinLabel && CollisionDetector.isImmobile(this.board, this.currentPiece)) {
-                 const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
-                 spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
-            }
-        }
+        const spinLabel = Rules.getSpinLabel(
+            this.board,
+            this.currentPiece,
+            this.lastMoveWasRotate,
+            this.lastMoveWasRotate180
+        )
 
         const { hasExploded, isOffScreen } = this.merge(this.board, this.currentPiece) || {}
 
@@ -973,7 +970,7 @@ export class TetrisEngine {
             if (this.trainingGoal) {
                 const spinOk = this.trainingGoal.spin === 'any'
                     ? !!spinLabel
-                    : String(spinLabel || '').includes(this.trainingGoal.spin)
+                    : spinLabel === this.trainingGoal.spin
                 success = spinOk && rowCount >= (this.trainingGoal.lines || 1)
             }
             this.callbacks.onTrainingResult?.({

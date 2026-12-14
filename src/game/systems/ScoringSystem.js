@@ -66,8 +66,8 @@ export class ScoringSystem {
             specialEvent = `${spinType}-${rowCount}`
             if (rowCount > 0) {
                 roundScore = SCORING.ALL_SPIN_PER_LINE * rowCount * scoreMultiplier
-                isDifficult = true
             }
+            isDifficult = true
         } else {
             roundScore = SCORING.BASE[rowCount] * scoreMultiplier
             if (rowCount === 4) {

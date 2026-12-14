@@ -29,22 +29,32 @@ export const BASE_DAMAGE = {
     't-spin-2': 4,
     't-spin-3': 6,
 
-    // All-Spin (其他方块旋转) - 按照 tetr.io 标准 (2/4/6)
+    // All-Spin (其他方块旋转) - 完整 Spin 攻击表 (1/2/3/4 行 = 2/4/6/10)
+    'i-spin-0': 0,
     'i-spin-1': 2,
     'i-spin-2': 4,
     'i-spin-3': 6,
+    'i-spin-4': 10,
+    'j-spin-0': 0,
     'j-spin-1': 2,
     'j-spin-2': 4,
     'j-spin-3': 6,
+    'l-spin-0': 0,
     'l-spin-1': 2,
     'l-spin-2': 4,
     'l-spin-3': 6,
+    's-spin-0': 0,
     's-spin-1': 2,
     's-spin-2': 4,
+    's-spin-3': 6,
+    'z-spin-0': 0,
     'z-spin-1': 2,
     'z-spin-2': 4,
+    'z-spin-3': 6,
+    'o-spin-0': 0,
     'o-spin-1': 2,
-    'o-spin-2': 4
+    'o-spin-2': 4,
+    'o-spin-3': 6
 }
 
 // ==================== Combo 配置 ====================
@@ -160,21 +170,31 @@ export const DIFFICULT_CLEARS = [
     't-spin-mini-0',
     't-spin-mini-1',
     't-spin-mini-2',
+    'i-spin-0',
     'i-spin-1',
     'i-spin-2',
     'i-spin-3',
+    'i-spin-4',
+    'j-spin-0',
     'j-spin-1',
     'j-spin-2',
     'j-spin-3',
+    'l-spin-0',
     'l-spin-1',
     'l-spin-2',
     'l-spin-3',
+    's-spin-0',
     's-spin-1',
     's-spin-2',
+    's-spin-3',
+    'z-spin-0',
     'z-spin-1',
     'z-spin-2',
+    'z-spin-3',
+    'o-spin-0',
     'o-spin-1',
-    'o-spin-2'
+    'o-spin-2',
+    'o-spin-3'
 ]
 
 // ==================== 基础配置构建函数 ====================

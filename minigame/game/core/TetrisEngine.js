@@ -273,15 +273,12 @@ export class TetrisEngine {
     }
 
     lockPiece() {
-        let spinLabel = null
-        if (this.lastMoveWasRotate) {
-            spinLabel = Rules.checkTSpin(this.board, this.currentPiece, this.lastMoveWasRotate, this.lastMoveWasRotate180)
-
-            if (!spinLabel && CollisionDetector.isImmobile(this.board, this.currentPiece)) {
-                 const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
-                 spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
-            }
-        }
+        const spinLabel = Rules.getSpinLabel(
+            this.board,
+            this.currentPiece,
+            this.lastMoveWasRotate,
+            this.lastMoveWasRotate180
+        )
 
         const { hasExploded } = this.merge(this.board, this.currentPiece) || {}
 
@@ -481,7 +478,6 @@ export class TetrisEngine {
                 this.wasLanded = this.isLanded()
                 return
             }
-            kickIndex++
             kickIndex++
         }
     }
