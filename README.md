@@ -313,14 +313,20 @@ vue-tetris-h5/
 
 严格遵循现代俄罗斯方块标准 (Guideline) 实现。
 
-### 旋转系统 (SRS)
-- 超级旋转系统 (Super Rotation System)
-- 踢墙 (Wall Kicks)，含 I/T 型特殊踢墙表
+### 旋转系统 (SRS / SRS+)
+- 90° 旋转：J/L/S/T/Z 使用标准 SRS 踢墙；I 块使用 TETR.IO SRS+ 踢墙表
+- 180° 旋转：J/L/T 使用 TETR.IO 6 项踢墙表；S/Z/I 使用 2 项踢墙表；O/Bomb 180° 不踢墙
 - 支持 180° 旋转
+
+### Spin 判定
+- T-Spin：按 3-corner 规则判定 T-Spin / T-Spin Mini
+- T 块不满足 3-corner、但旋转后 immobile 时，按 All-Mini+ 规则判为 T-Spin Mini
+- 非 T 方块保留完整 All-Spin 规则：最后一次操作为旋转且 immobile 时，记为对应方块的完整 Spin
+- 非 T All-Spin 计分 400/行；攻击 1/2/3/4 行分别为 2/4/6/10 行（I 块可 4 行），并计入 Difficult / B2B
 
 ### 随机生成器
 - 7-Bag 随机算法，保证方块序列公平性
-- **炸弹方块**：按 Bag 生成，每个 Bag (7个方块) 有 15% 概率包含一个炸弹（`BOMB_BAG_PROBABILITY`）
+- **炸弹方块**：核心可选机制，当前默认关闭（`BOMB_BAG_PROBABILITY = 0`）；设为大于 0（例如 `0.15`）后，每个 Bag 按该概率额外插入一个炸弹
 - **规则限制**：炸弹爆炸产生的消行不计入攻击力，且会重置 Combo 和 B2B 状态。
 
 ### 评分系统
@@ -415,6 +421,7 @@ MAX_LOCK_RESETS = 15         // 锁定重置次数上限
 ```
 
 ### 炸弹方块
+- **开关**：核心可选机制，默认关闭（`BOMB_BAG_PROBABILITY = 0`）；在 `src/game/config/config.js` 中调大即可启用
 - **触发条件**：炸弹方块锁定时触发
 - **爆炸范围**：以炸弹为中心的 3×3 区域
 - **视觉效果**：动态闪烁 + 爆炸粒子 + 冲击波
@@ -625,7 +632,7 @@ AI_THINK_DELAY_BASE = 100         // AI 思考延迟基础值 (ms)
 AI_THINK_DELAY_DECREASE = 8       // 每级减少的思考时间 (ms)
 
 // 其他
-BOMB_BAG_PROBABILITY = 0.15   // 每个 Bag 出现炸弹的概率
+BOMB_BAG_PROBABILITY = 0      // 炸弹方块默认关闭；设为 >0（如 0.15）开启
 GHOST_ALPHA = 0.35            // 幽灵方块透明度
 DEFAULT_SERVER_URL = 'ws://...' // 默认 WebSocket 服务器地址
 BOARD_SNAPSHOT_THROTTLE = 1000  // 对手棋盘快照同步间隔（毫秒）

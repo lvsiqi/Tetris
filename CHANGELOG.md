@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-14 — Spin 规则对齐、All-Spin 补齐与仓库清理
+
+### Changed
+
+- S/Z/I 的 180° 旋转改为 TETR.IO 的 2 项踢墙表；J/L/T 保留 6 项 180° 表；O/Bomb 180° 不再踢墙。
+- I 块的 90° 旋转切换为 TETR.IO SRS+ 踢墙表。
+- T 块不满足 3-corner 但旋转后 immobile 时，改为判为 `t-spin-mini`（All-Mini+ 行为）。
+- 非 T 方块的 All-Spin 仍保留完整 Spin 规则；补齐 0/3/4 行攻击表（含 I 4 行 = 10）及 Difficult / B2B 判定。
+- 统一 Spin 判定入口 `Rules.getSpinLabel()`，AI 评估和训练目标同步；训练目标改为精确匹配。
+
+### Removed
+
+- 删除已废弃的 `minigame/` 微信小游戏目录。
+
+### Docs
+
+- README 更新旋转系统、Spin 判定、All-Spin 计分/攻击与 180° 踢墙说明。
+- 明确炸弹方块为保留的核心可选机制，当前默认关闭（`BOMB_BAG_PROBABILITY = 0`），可通过配置开启。
+- 更新 Copilot 指令中的旋转规则、主题注册方式和炸弹方块说明。
+
 ## 2026-12-13 — 界面重构 v2
 
 ### Added
