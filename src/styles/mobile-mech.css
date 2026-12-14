@@ -59,14 +59,14 @@
         position: relative;
 
         --hud-h: 62px;
-        --controls-h: clamp(150px, 19.5vh, 178px);
+        --controls-h: clamp(150px, calc(var(--stage-h, 100dvh) * 0.195), 178px);
         --hud-cell: clamp(40px, 11.5vw, 48px);
         --hud-theme: clamp(44px, 12vw, 52px);
         --hud-actions: 40px;
 
         /* 高度不够时由 stage 内部滚动，不压缩 HUD / 触控区 */
-        height: calc(var(--app-height, 100dvh) - 2 * var(--shell-pad-y, 8px));
-        max-height: calc(var(--app-height, 100dvh) - 2 * var(--shell-pad-y, 8px));
+        height: var(--stage-h, calc(var(--app-height, 100dvh) - 2 * var(--shell-pad-y, 8px)));
+        max-height: var(--stage-h, calc(var(--app-height, 100dvh) - 2 * var(--shell-pad-y, 8px)));
         overflow-x: hidden;
         overflow-y: auto;
         overscroll-behavior: contain;
@@ -74,7 +74,7 @@
         -webkit-overflow-scrolling: touch;
 
         grid-template-columns: var(--hud-cell) var(--hud-cell) minmax(0, 1fr) var(--hud-theme) var(--hud-actions);
-        grid-template-rows: var(--hud-h) minmax(400px, 1fr) var(--controls-h);
+        grid-template-rows: var(--hud-h) minmax(0, 1fr) var(--controls-h);
         grid-template-areas:
             "hold next stats theme actions"
             "board board board board board"
@@ -130,6 +130,11 @@
     .area-controls {
         position: relative;
         z-index: 130;
+    }
+
+    /* 安全区由 app-shell 统一预留，触控区内部不再把按钮向上挤 */
+    .area-controls .mobile-controls {
+        padding-bottom: 0;
     }
 
     .area-theme {
@@ -505,7 +510,7 @@
 
     /* ---------- 触控区：压低一点给棋盘让位 ---------- */
     .area-controls .mobile-controls .d-pad {
-        transform: scale(0.84);
+        transform: scale(0.8);
     }
 }
 

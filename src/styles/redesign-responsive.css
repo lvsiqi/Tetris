@@ -16,12 +16,23 @@
         --shell-pad-y: 8px;
         --shell-pad-x: 10px;
         --gap: 8px;
-        padding: var(--shell-pad-y) var(--shell-pad-x);
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+        --stage-h: calc(
+            var(--app-height, 100dvh) -
+            2 * var(--shell-pad-y) -
+            var(--safe-top) -
+            var(--safe-bottom)
+        );
+        padding:
+            calc(var(--shell-pad-y) + var(--safe-top))
+            var(--shell-pad-x)
+            calc(var(--shell-pad-y) + var(--safe-bottom));
     }
 
     .stage {
         --hud-h: 58px;
-        --controls-h: clamp(156px, 20.5vh, 184px);
+        --controls-h: clamp(156px, calc(var(--stage-h, 100dvh) * 0.205), 184px);
 
         grid-template-columns: 46px minmax(0, 1fr) 46px auto;
         grid-template-rows: var(--hud-h) minmax(0, 1fr) var(--controls-h);
@@ -35,7 +46,7 @@
         margin: 0 auto;
         --board-w: min(
             calc(
-                (100dvh - 2 * var(--shell-pad-y) - var(--hud-h) - var(--controls-h) - 2 * var(--gap)) *
+                (var(--stage-h, 100dvh) - var(--hud-h) - var(--controls-h) - 2 * var(--gap)) *
                     10 / 22
             ),
             calc(100vw - 2 * var(--shell-pad-x))
@@ -301,7 +312,7 @@
     }
 
     .stage {
-        --board-h: calc(100dvh - 12px);
+        --board-h: calc(var(--app-height, 100dvh) - 12px);
         --board-w: calc(var(--board-h) * 10 / 22);
         grid-template-columns: var(--board-w);
         grid-template-rows: 1fr;
@@ -593,4 +604,3 @@
 .modal {
     z-index: var(--z-modal, 1000) !important;
 }
-

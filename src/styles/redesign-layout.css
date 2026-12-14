@@ -47,7 +47,10 @@ button {
     --gap: clamp(10px, 1.5vw, 22px);
 
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: var(--app-height, 100dvh);
     z-index: 1;
     display: flex;
     align-items: center;
@@ -71,7 +74,7 @@ button {
 .stage {
     --rail-l: clamp(76px, 7.4vw, 108px);
     --rail-r: clamp(196px, 16vw, 244px);
-    --board-h: min(calc(100dvh - 2 * var(--shell-pad-y)), 940px);
+    --board-h: min(calc(var(--app-height, 100dvh) - 2 * var(--shell-pad-y)), 940px);
     --board-w: calc(var(--board-h) * 10 / 22);
 
     display: grid;
