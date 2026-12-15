@@ -26,3 +26,9 @@ dist-ssr
 
 # Build
 *.tar.gz
+
+
+# Local-only sound samples (do not commit copyrighted audio)
+public/sounds/local/*
+!public/sounds/local/README.md
+!public/sounds/local/manifest.json

@@ -7,77 +7,89 @@
     @mousedown="onPointerDown"
     @touchstart="onPointerDown"
   >
-    <!-- 最小化状态：小圆点 -->
-    <div v-if="isMinimized" class="minimized-dot">
-      <div class="dot-inner"></div>
-      <div class="dot-pulse"></div>
+    <!-- 最小化：紧凑状态条，仍然显示对手/分数 -->
+    <div v-if="isMinimized" class="minimized-card" title="展开对手小窗">
+      <span class="mini-presence"></span>
+      <span class="mini-avatar">{{ opponentInitial }}</span>
+      <span class="mini-score">{{ formatScore(opponentSnapshot.score) }}</span>
+      <span class="mini-expand">↗</span>
     </div>
 
     <!-- 完整视图 -->
-    <template v-if="!isMinimized">
-      <!-- 头部信息 -->
-      <div class="board-header">
-        <div class="opponent-info">
-          <span class="opponent-name">{{ opponentName || '对手' }}</span>
-          <span class="opponent-score">{{ formatScore(opponentSnapshot.score) }}</span>
-        </div>
-        <div class="opponent-stats">
-          <span class="stat-chip">LV.{{ opponentSnapshot.level }}</span>
-          <span class="stat-chip">{{ opponentSnapshot.lines }}</span>
-          <span v-if="opponentSnapshot.combo > 0" class="stat-chip combo">×{{ opponentSnapshot.combo }}</span>
-        </div>
+    <template v-else>
+      <div class="window-top">
+        <div class="drag-grip" aria-hidden="true"><i></i><i></i><i></i></div>
+        <button
+          class="collapse-btn"
+          type="button"
+          title="最小化"
+          aria-label="最小化对手小窗"
+          @mousedown.stop
+          @touchstart.stop
+          @click.stop="isMinimized = true"
+        >−</button>
       </div>
 
-    <!-- 棋盘区域（带槽位） -->
-    <div class="board-game-area">
-      <!-- 左侧：接收槽 (对手接收的攻击) - 分段显示 -->
-      <div ref="incomingQueueRef" class="mini-queue left-queue">
-        <div class="mini-tank">
-          <!-- 分段显示垃圾行状态 -->
-          <div class="mini-segments">
-            <div
-              v-for="(garbage, index) in sortedIncomingQueue"
-              :key="index"
-              class="mini-segment"
-              :class="garbage.status"
-              :style="getIncomingSegmentStyle(garbage)"
-            >
-              <div v-if="garbage.status === 'active'" class="mini-pulse"></div>
+      <div class="board-header">
+        <span class="status-dot"></span>
+        <span class="opponent-name">{{ opponentName || '对手' }}</span>
+        <span class="opponent-score">{{ formatScore(opponentSnapshot.score) }}</span>
+      </div>
+
+      <div class="opponent-meta">
+        <span>LV {{ opponentSnapshot.level }}</span>
+        <span>{{ opponentSnapshot.lines }} LINES</span>
+        <span v-if="opponentSnapshot.combo > 0" class="combo">×{{ opponentSnapshot.combo }}</span>
+      </div>
+
+      <!-- 棋盘区域（带槽位） -->
+      <div class="board-game-area">
+        <!-- 左侧：接收槽 -->
+        <div ref="incomingQueueRef" class="mini-queue left-queue">
+          <div class="mini-tank">
+            <div class="mini-segments">
+              <div
+                v-for="(garbage, index) in sortedIncomingQueue"
+                :key="index"
+                class="mini-segment"
+                :class="garbage.status"
+                :style="getIncomingSegmentStyle(garbage)"
+              >
+                <div v-if="garbage.status === 'active'" class="mini-pulse"></div>
+              </div>
+            </div>
+
+            <div v-if="incomingTotal > 0" class="mini-label-overlay">
+              <span class="mini-label-text">{{ incomingTotal }}</span>
             </div>
           </div>
+        </div>
 
-          <!-- 总数标签 -->
-          <div v-if="incomingTotal > 0" class="mini-label-overlay">
-            <span class="mini-label-text">{{ incomingTotal }}</span>
+        <!-- 中间：Canvas 棋盘 -->
+        <div class="board-canvas-wrapper">
+          <canvas
+            ref="boardCanvas"
+            :width="canvasWidth"
+            :height="canvasHeight"
+          ></canvas>
+        </div>
+
+        <!-- 右侧：发送槽 -->
+        <div class="mini-queue right-queue">
+          <div class="mini-tank">
+            <div
+              v-if="opponentSnapshot.outgoingGarbage > 0"
+              class="mini-fill outgoing"
+              :style="{
+                height: Math.min((opponentSnapshot.outgoingGarbage / 20) * 100, 100) + '%',
+                background: outgoingGradient
+              }"
+            >
+              <span class="mini-value">{{ opponentSnapshot.outgoingGarbage }}</span>
+            </div>
           </div>
         </div>
       </div>
-
-      <!-- 中间：Canvas 棋盘 -->
-      <div class="board-canvas-wrapper">
-        <canvas
-          ref="boardCanvas"
-          :width="canvasWidth"
-          :height="canvasHeight"
-        ></canvas>
-      </div>
-
-      <!-- 右侧：发送槽 (对手发送的攻击) -->
-      <div class="mini-queue right-queue">
-        <div class="mini-tank">
-          <div
-            v-if="opponentSnapshot.outgoingGarbage > 0"
-            class="mini-fill outgoing"
-            :style="{
-              height: Math.min((opponentSnapshot.outgoingGarbage / 20) * 100, 100) + '%',
-              background: outgoingGradient
-            }"
-          >
-            <span class="mini-value">{{ opponentSnapshot.outgoingGarbage }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
     </template>
   </div>
 </template>
@@ -117,23 +129,28 @@ export default {
     const canvasHeight = computed(() => ROWS * scaledBlockSize.value)
 
     // ========== 最小化功能 ==========
-    const isMinimized = ref(false)
+    // 横屏手机空间紧张，默认折叠成小圆点，避免压住触控区
+    const isMinimized = ref(
+      window.innerWidth > window.innerHeight && window.innerHeight <= 540
+    )
 
     // ========== 拖拽功能 ==========
     const isDragging = ref(false)
     const hasDragged = ref(false)  // 标记是否发生了实际拖拽（用于区分点击和拖拽）
+    let lastMinimizeToggle = 0
     // 使用 translate 偏移量而不是绝对位置，避免 transform scale 导致的坐标问题
     const dragTranslate = ref({ x: 0, y: 0 })
     const dragStartMouse = ref({ x: 0, y: 0 })
     const dragStartTranslate = ref({ x: 0, y: 0 })
     const initialRect = ref(null) // 元素的初始位置（无偏移时）
-    const isMobile = ref(window.innerWidth <= 768)
-
-    // 监听窗口大小变化，更新移动端状态
+    // 监听窗口大小变化，更新位置/折叠状态
     const updateIsMobile = () => {
-      isMobile.value = window.innerWidth <= 768
       // 窗口大小变化时重置初始位置记录
       initialRect.value = null
+      // 旋转到横屏时自动折叠，避免压住底部触控区
+      if (window.innerWidth > window.innerHeight && window.innerHeight <= 540) {
+        isMinimized.value = true
+      }
     }
 
     // 容器样式：合并 translate（拖拽）和 scale（移动端缩放）
@@ -145,15 +162,9 @@ export default {
         transforms.push(`translate(${dragTranslate.value.x}px, ${dragTranslate.value.y}px)`)
       }
 
-      // 移动端缩放（必须放在 translate 后面，这样 translate 的值不会被缩放影响）
-      if (isMobile.value) {
-        transforms.push('scale(0.6)')
-      }
-
       if (transforms.length > 0) {
         return {
-          transform: transforms.join(' '),
-          transformOrigin: isMobile.value ? 'top right' : undefined
+          transform: transforms.join(' ')
         }
       }
       return {}
@@ -214,8 +225,8 @@ export default {
       const deltaX = clientX - dragStartMouse.value.x
       const deltaY = clientY - dragStartMouse.value.y
 
-      // 如果移动距离超过阈值（8px），标记为已拖拽
-      if (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8) {
+      // 触摸时手指会有轻微抖动；阈值太小会把点击误判成拖拽
+      if (Math.abs(deltaX) > 14 || Math.abs(deltaY) > 14) {
         hasDragged.value = true
       }
 
@@ -241,12 +252,19 @@ export default {
     }
 
     // 指针松开事件
+    const toggleMinimized = () => {
+      // 触摸端可能同时收到 touchend 与合成 mouseup，做一次去重
+      const now = Date.now()
+      if (now - lastMinimizeToggle < 320) return
+      lastMinimizeToggle = now
+      isMinimized.value = !isMinimized.value
+      initialRect.value = null
+    }
+
     const onPointerUp = () => {
-      // 如果没有发生拖拽，说明是点击，切换最小化状态
+      // 点击任意位置切换折叠/展开；拖动超过阈值时不触发
       if (!hasDragged.value) {
-        isMinimized.value = !isMinimized.value
-        // 最小化/展开后重置 initialRect，因为尺寸会变化
-        initialRect.value = null
+        toggleMinimized()
       }
 
       isDragging.value = false
@@ -263,8 +281,14 @@ export default {
      */
     const formatScore = (score) => {
       if (!score) return '0'
-      return score.toString()
+      const value = Number(score)
+      return Number.isFinite(value) ? value.toLocaleString('en-US') : String(score)
     }
+
+    const opponentInitial = computed(() => {
+      const name = (props.opponentName || '对手').trim()
+      return name.charAt(0).toUpperCase()
+    })
 
     const MAX_CAPACITY = 20 // 最大容量
 
@@ -295,11 +319,11 @@ export default {
     const getIncomingSegmentStyle = (garbage) => {
       const height = (garbage.amount / MAX_CAPACITY) * 100
       // 两阶段状态机
-      let color = '#ffaa00' // 待激活 (Pending) - 橙黄色
-      let opacity = 0.8
+      let color = '#ffb547' // 待激活
+      let opacity = 0.75
 
       if (garbage.status === 'active') {
-        color = '#ff0044' // 已激活 (Active) - 红色
+        color = '#ff5470' // 已激活
         opacity = 1.0
       }
 
@@ -308,7 +332,7 @@ export default {
         '--segment-color': color,
         background: color,
         opacity: opacity,
-        boxShadow: `0 0 8px ${color}`
+        boxShadow: `0 0 6px ${color}`
       }
     }
 
@@ -320,10 +344,10 @@ export default {
         return 'linear-gradient(to top, #00f2ff88, #00f2ff)'
       }
       const amount = props.opponentSnapshot.outgoingGarbage
-      let color = '#00f2ff' // 青色 (0-3行)
-      if (amount >= 12) color = '#ff0033' // 红色 (12行以上)
-      else if (amount >= 8) color = '#ff6600' // 橙色 (8-11行)
-      else if (amount >= 4) color = '#ffcc00' // 黄色 (4-7行)
+      let color = '#35e2ff' // 0-3 行
+      if (amount >= 12) color = '#ff5470'
+      else if (amount >= 8) color = '#ff8a4c'
+      else if (amount >= 4) color = '#ffcf5c'
 
       return `linear-gradient(to top, ${color}88, ${color})`
     })
@@ -526,6 +550,7 @@ export default {
       canvasWidth,
       canvasHeight,
       formatScore,
+      opponentInitial,
       incomingTotal,
       sortedIncomingQueue,
       getIncomingSegmentStyle,
@@ -547,405 +572,324 @@ export default {
   top: 80px;
   right: 20px;
   width: auto;
-  background: linear-gradient(135deg, rgba(15, 25, 45, 0.98) 0%, rgba(25, 35, 55, 0.95) 100%);
-  border: 1px solid transparent;
-  border-radius: 12px;
-  padding: 12px;
-  box-shadow:
-    0 0 0 1px rgba(0, 242, 255, 0.3),
-    0 4px 20px rgba(0, 0, 0, 0.6),
-    0 8px 40px rgba(0, 242, 255, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(16px);
-  z-index: 100;
+  padding: 10px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(12, 14, 23, 0.95), rgba(7, 8, 15, 0.97));
+  box-shadow: var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  z-index: var(--z-opponent, 300);
   cursor: grab;
   user-select: none;
-  transition: box-shadow 0.3s ease, width 0.3s ease, height 0.3s ease;
+  touch-action: none;
+  overflow: hidden;
+  transition: border-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
 }
 
-/* 顶部装饰光条 */
 .opponent-board-container::before {
   content: '';
   position: absolute;
   top: 0;
-  left: 20px;
-  right: 20px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(0, 242, 255, 0.8), transparent);
-  border-radius: 2px;
+  left: 18px;
+  right: 18px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brand), transparent);
+  opacity: 0.5;
 }
 
-/* 角落装饰 */
-.opponent-board-container::after {
-  content: '';
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 6px;
-  height: 6px;
-  background: #00f2ff;
-  border-radius: 50%;
-  box-shadow: 0 0 8px rgba(0, 242, 255, 0.8);
-  animation: corner-pulse 2s ease-in-out infinite;
-}
-
-@keyframes corner-pulse {
-  0%, 100% { opacity: 0.6; }
-  50% { opacity: 1; }
-}
-
-/* 最小化状态 */
-.opponent-board-container.is-minimized {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  cursor: pointer;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle, rgba(0, 242, 255, 0.25) 0%, rgba(15, 25, 45, 0.95) 70%);
-  box-shadow:
-    0 0 0 2px rgba(0, 242, 255, 0.5),
-    0 0 20px rgba(0, 242, 255, 0.3),
-    inset 0 0 15px rgba(0, 242, 255, 0.2);
-}
-
-.opponent-board-container.is-minimized::before,
-.opponent-board-container.is-minimized::after {
-  display: none;
-}
-
-.opponent-board-container.is-minimized:hover {
-  background: radial-gradient(circle, rgba(0, 242, 255, 0.4) 0%, rgba(15, 25, 45, 0.95) 70%);
-  box-shadow:
-    0 0 0 2px rgba(0, 242, 255, 0.8),
-    0 0 30px rgba(0, 242, 255, 0.5);
-  transform: scale(1.1);
-}
-
-/* 小圆点 */
-.minimized-dot {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.dot-inner {
-  width: 14px;
-  height: 14px;
-  background: radial-gradient(circle, #fff 0%, #00f2ff 50%, #0088aa 100%);
-  border-radius: 50%;
-  box-shadow: 0 0 12px rgba(0, 242, 255, 0.9);
-  z-index: 2;
-  animation: dot-glow 2s ease-in-out infinite;
-}
-
-.dot-pulse {
-  position: absolute;
-  width: 24px;
-  height: 24px;
-  background: rgba(0, 242, 255, 0.3);
-  border-radius: 50%;
-  animation: pulse-expand 2s ease-in-out infinite;
-}
-
-@keyframes dot-glow {
-  0%, 100% {
-    box-shadow: 0 0 12px rgba(0, 242, 255, 0.9);
-  }
-  50% {
-    box-shadow: 0 0 20px rgba(0, 242, 255, 1), 0 0 30px rgba(0, 242, 255, 0.5);
-  }
-}
-
-@keyframes pulse-expand {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.4;
-  }
-  50% {
-    transform: scale(1.8);
-    opacity: 0;
-  }
+.opponent-board-container:hover {
+  border-color: var(--line-2);
+  box-shadow: var(--shadow-2), 0 0 0 1px rgba(53, 226, 255, 0.12);
 }
 
 .opponent-board-container:active {
   cursor: grabbing;
 }
 
-.opponent-board-container:hover {
-  box-shadow:
-    0 0 0 1px rgba(0, 242, 255, 0.5),
-    0 4px 20px rgba(0, 0, 0, 0.6),
-    0 12px 50px rgba(0, 242, 255, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+.opponent-board-container.is-dragging {
+  border-color: rgba(53, 226, 255, 0.45);
+  box-shadow: var(--shadow-2), 0 0 0 1px rgba(53, 226, 255, 0.3), 0 16px 50px rgba(0, 0, 0, 0.5);
+  transition: none;
 }
 
-/* ========== 头部信息 ========== */
+/* ---------- 最小化状态条 ---------- */
+.opponent-board-container.is-minimized {
+  padding: 0 10px;
+  min-width: 108px;
+  height: 36px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.minimized-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+}
+
+.mini-presence {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fx-green);
+  box-shadow: 0 0 8px var(--fx-green);
+  flex: 0 0 5px;
+}
+
+.mini-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: var(--brand-soft);
+  border: 1px solid rgba(53, 226, 255, 0.24);
+  color: var(--brand);
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 700;
+  flex: 0 0 20px;
+}
+
+.mini-score {
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.mini-expand {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* ---------- 顶部拖拽区 ---------- */
+.window-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 14px;
+  margin-bottom: 5px;
+}
+
+.drag-grip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 1px;
+  cursor: grab;
+}
+
+.drag-grip i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-3);
+  opacity: 0.55;
+}
+
+.collapse-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.collapse-btn:hover {
+  color: var(--text-1);
+  background: var(--surface-1);
+  border-color: var(--line-1);
+}
+
+/* ---------- 身份与数据 ---------- */
 .board-header {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(0, 242, 255, 0.2);
-  position: relative;
-}
-
-.board-header::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(0, 242, 255, 0.5), transparent);
-}
-
-/* 拖拽中状态 */
-.opponent-board-container.is-dragging {
-  opacity: 0.95;
-  box-shadow:
-    0 0 0 2px rgba(0, 242, 255, 0.6),
-    0 12px 50px rgba(0, 242, 255, 0.4);
-  transition: none !important;
-}
-
-.opponent-info {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 7px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line-1);
+}
+
+.status-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fx-green);
+  box-shadow: 0 0 7px rgba(60, 227, 143, 0.65);
+  flex: 0 0 5px;
 }
 
 .opponent-name {
-  font-size: 12px;
-  font-weight: 700;
-  color: #00f2ff;
-  text-shadow: 0 0 10px rgba(0, 242, 255, 0.6);
-  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 70px;
-  letter-spacing: 0.5px;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-1);
 }
 
 .opponent-score {
-  font-size: 14px;
-  font-weight: 700;
-  color: #ffcc00;
-  text-shadow: 0 0 10px rgba(255, 204, 0, 0.6);
-  white-space: nowrap;
-  font-family: 'Orbitron', 'Consolas', monospace;
-}
-
-/* 统计信息芯片 */
-.opponent-stats {
-  display: flex;
-  gap: 4px;
-  justify-content: flex-start;
-}
-
-.stat-chip {
-  font-size: 10px;
+  font-family: var(--font-num);
+  font-size: 12px;
   font-weight: 600;
-  padding: 3px 6px;
-  background: linear-gradient(135deg, rgba(0, 242, 255, 0.15) 0%, rgba(0, 180, 200, 0.1) 100%);
-  border: 1px solid rgba(0, 242, 255, 0.35);
-  border-radius: 4px;
-  color: #00f2ff;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
-.stat-chip.combo {
-  background: linear-gradient(135deg, rgba(255, 102, 0, 0.25) 0%, rgba(255, 60, 0, 0.15) 100%);
-  border-color: rgba(255, 102, 0, 0.6);
-  color: #ff6600;
-  box-shadow: 0 0 12px rgba(255, 102, 0, 0.3);
-  animation: combo-pulse 0.5s ease-in-out infinite alternate;
+.opponent-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0 8px;
+  font-family: var(--font-num);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
 }
 
-@keyframes combo-pulse {
-  from { transform: scale(1); box-shadow: 0 0 12px rgba(255, 102, 0, 0.3); }
-  to { transform: scale(1.08); box-shadow: 0 0 18px rgba(255, 102, 0, 0.5); }
+.opponent-meta .combo {
+  color: var(--fx-gold);
+  text-shadow: 0 0 8px rgba(255, 207, 92, 0.4);
 }
 
-/* ========== 游戏区域（棋盘+槽位） ========== */
+/* ---------- 棋盘 + 槽位 ---------- */
 .board-game-area {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: 6px;
 }
 
-/* 迷你槽位 */
 .mini-queue {
-  width: 8px;
-  flex-shrink: 0;
+  width: 10px;
+  flex: 0 0 10px;
 }
 
 .mini-tank {
   width: 100%;
   height: 240px;
-  background: linear-gradient(180deg, rgba(0, 20, 40, 0.6) 0%, rgba(0, 10, 25, 0.8) 100%);
-  border: 1px solid rgba(0, 242, 255, 0.25);
-  border-radius: 4px;
   position: relative;
   overflow: hidden;
-  box-shadow:
-    inset 0 0 10px rgba(0, 0, 0, 0.6),
-    0 2px 8px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--line-1);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.32);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.55);
 }
 
-/* 槽位刻度线装饰 */
 .mini-tank::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   background: repeating-linear-gradient(
     to bottom,
-    transparent 0px,
+    transparent 0,
     transparent 11px,
-    rgba(255, 255, 255, 0.05) 11px,
-    rgba(255, 255, 255, 0.05) 12px
+    rgba(255, 255, 255, 0.035) 11px,
+    rgba(255, 255, 255, 0.035) 12px
   );
   pointer-events: none;
 }
 
-/* 槽位填充 */
 .mini-fill {
   position: absolute;
   bottom: 0;
   left: 0;
   width: 100%;
-  transition: height 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding-top: 4px;
+  transition: height 0.35s var(--ease-out);
 }
 
-/* 接收槽分段容器 */
 .mini-segments {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   display: flex;
   flex-direction: column-reverse;
   justify-content: flex-start;
 }
 
-/* 接收槽单个分段 */
 .mini-segment {
   width: 100%;
   position: relative;
-  transition: height 0.3s ease, background 0.3s ease, opacity 0.3s ease, box-shadow 0.5s ease;
-  border-top: 1px solid rgba(0, 0, 0, 0.4);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
   box-sizing: border-box;
+  border-top: 1px solid rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  transition: height 0.25s var(--ease-out), background 0.25s var(--ease-out), opacity 0.25s var(--ease-out);
 }
 
-/* 不同状态的样式 */
 .mini-segment.active {
-  z-index: 3;
-  animation: mini-active-pulse 1.2s ease-in-out infinite;
+  z-index: 2;
+  animation: mini-active-pulse 1.4s ease-in-out infinite;
 }
 
-/* Active 状态呼吸动画 */
 .mini-pulse {
   position: absolute;
   inset: 0;
   background: var(--segment-color);
   opacity: 0;
-  animation: mini-pulse-opacity 1.2s ease-in-out infinite;
+  animation: mini-pulse-opacity 1.4s ease-in-out infinite;
   filter: blur(3px);
 }
 
-@keyframes mini-active-pulse {
-  0% { box-shadow: 0 0 6px var(--segment-color), inset 0 0 3px var(--segment-color); }
-  50% { box-shadow: 0 0 14px var(--segment-color), inset 0 0 6px var(--segment-color); }
-  100% { box-shadow: 0 0 6px var(--segment-color), inset 0 0 3px var(--segment-color); }
-}
-
-@keyframes mini-pulse-opacity {
-  0% { opacity: 0.15; }
-  50% { opacity: 0.5; }
-  100% { opacity: 0.15; }
-}
-
-/* 总数标签覆盖层 */
 .mini-label-overlay {
   position: absolute;
   top: 3px;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
-  z-index: 10;
+  z-index: 3;
 }
 
 .mini-label-text {
-  font-size: 8px;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 0 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(255, 100, 0, 0.5);
   display: block;
+  font-family: var(--font-num);
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--text-1);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
-/* 发送槽样式 */
-.mini-fill.outgoing {
-  box-shadow: 0 0 12px currentColor;
-}
-
-/* 槽位数值 */
 .mini-value {
+  font-family: var(--font-num);
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 600;
   color: #fff;
-  text-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   writing-mode: vertical-rl;
   text-orientation: upright;
   letter-spacing: -1px;
 }
 
-/* Canvas 容器 */
 .board-canvas-wrapper {
-  flex-shrink: 0;
-  border: 1px solid rgba(0, 242, 255, 0.2);
-  border-radius: 6px;
-  overflow: hidden;
-  background: linear-gradient(180deg, rgba(0, 10, 20, 0.8) 0%, rgba(0, 5, 15, 0.9) 100%);
-  box-shadow:
-    inset 0 0 20px rgba(0, 0, 0, 0.5),
-    0 4px 16px rgba(0, 0, 0, 0.4);
   position: relative;
-}
-
-/* 扫描线效果 */
-.board-canvas-wrapper::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 2px,
-    rgba(0, 0, 0, 0.03) 2px,
-    rgba(0, 0, 0, 0.03) 4px
-  );
-  pointer-events: none;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-1);
+  border-radius: 7px;
+  background: #04050a;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.6);
 }
 
 .board-canvas-wrapper canvas {
@@ -954,21 +898,86 @@ export default {
   height: 240px !important;
 }
 
-/* 移动端适配 */
-@media (max-width: 768px) {
+@keyframes mini-active-pulse {
+  0%, 100% { box-shadow: 0 0 6px var(--segment-color), inset 0 0 3px var(--segment-color); }
+  50% { box-shadow: 0 0 12px var(--segment-color), inset 0 0 5px var(--segment-color); }
+}
+
+@keyframes mini-pulse-opacity {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.4; }
+}
+
+/* ---------- 移动端 ---------- */
+@media (max-width: 899px), (pointer: coarse) {
   .opponent-board-container {
-    top: 65px;
-    right: 10px;
+    top: 182px;
+    right: 8px;
     padding: 8px;
+    border-radius: var(--radius-sm);
+  }
+
+  .opponent-board-container.is-minimized {
+    width: 40px;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+  }
+
+  .opponent-board-container.is-minimized .minimized-card {
+    justify-content: center;
+    gap: 0;
+  }
+
+  .opponent-board-container.is-minimized .mini-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+    flex-basis: 22px;
+  }
+
+  .opponent-board-container.is-minimized .mini-presence {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 4px;
+    height: 4px;
+    flex-basis: 4px;
+  }
+
+  .opponent-board-container.is-minimized .mini-score,
+  .opponent-board-container.is-minimized .mini-expand {
+    display: none;
   }
 
   .board-canvas-wrapper canvas {
-    width: 100px !important;
-    height: 200px !important;
+    width: 96px !important;
+    height: 192px !important;
   }
 
   .mini-tank {
-    height: 200px;
+    height: 192px;
+  }
+
+  .opponent-name {
+    font-size: 10px;
+  }
+
+  .opponent-score {
+    font-size: 11px;
+  }
+
+  .opponent-meta {
+    gap: 6px;
+    font-size: 7px;
+    margin: 4px 0 7px;
+  }
+
+  .board-game-area {
+    gap: 5px;
   }
 }
 </style>

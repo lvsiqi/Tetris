@@ -1,5 +1,5 @@
 <template>
-  <div class="next-queue-panel box" :class="{ 'mobile-visible': showOnMobile }">
+  <div ref="panelRef" class="next-queue-panel box" :class="{ 'mobile-visible': showOnMobile }">
     <h3>NEXT</h3>
     <div class="queue-list">
       <template v-for="(_, index) in 6" :key="index">
@@ -48,6 +48,7 @@ const props = defineProps({
   }
 })
 
+const panelRef = ref(null)
 const canvasRefs = ref([])
 const ctxRefs = ref([])
 // 记录上一次队列的方块类型，用于浅比较
@@ -56,8 +57,25 @@ let lastQueueTypes = []
 let bombIndices = []
 // Canvas 是否已初始化
 let canvasInitialized = false
-// 是否为移动端
-const isMobile = window.innerWidth <= 768
+// 是否为移动端（与样式断点保持一致）
+const isMobile = window.matchMedia('(max-width: 899px), (pointer: coarse)').matches
+
+// 硬核队列贴着左侧接收/攻击槽，而不是压住游戏区
+let boardObserver = null
+const updatePanelPosition = () => {
+  const panel = panelRef.value
+  if (!panel || !props.showOnMobile) return
+
+  const gauge = document.querySelector('.mine-side')
+  const board = document.querySelector('.area-board')
+  const anchor = gauge?.getBoundingClientRect()
+  const boardRect = board?.getBoundingClientRect()
+  const anchorLeft = anchor?.left ?? boardRect?.left
+  if (anchorLeft == null) return
+
+  const width = panel.offsetWidth || 48
+  panel.style.left = `${Math.max(2, Math.round(anchorLeft - width - 4))}px`
+}
 
 // 判断是否需要绘制（桌面端始终绘制，移动端仅硬核模式绘制）
 const shouldRender = () => {
@@ -242,14 +260,36 @@ onMounted(() => {
     initCanvases()
     drawQueue()
     updateQueueCache()
+    updatePanelPosition()
   })
   animateBombs()
+
+  window.addEventListener('resize', updatePanelPosition)
+  const board = document.querySelector('.area-board')
+  if (board && typeof ResizeObserver !== 'undefined') {
+    boardObserver = new ResizeObserver(updatePanelPosition)
+    boardObserver.observe(board)
+  }
 })
+
+watch(
+  () => props.showOnMobile,
+  (visible) => {
+    if (!visible) return
+    nextTick(() => {
+      updatePanelPosition()
+      setTimeout(updatePanelPosition, 60)
+    })
+  }
+)
 
 onUnmounted(() => {
   if (animationId) {
     cancelAnimationFrame(animationId)
   }
+  window.removeEventListener('resize', updatePanelPosition)
+  boardObserver?.disconnect()
+  boardObserver = null
   // 清理状态
   canvasInitialized = false
   lastQueueTypes = []
@@ -318,115 +358,103 @@ onUnmounted(() => {
 }
 
 /* ========== 移动端样式 (硬核模式下显示) ========== */
-@media (max-width: 768px) {
-  /* 默认隐藏 */
+@media (max-width: 899px), (pointer: coarse) {
   .next-queue-panel {
     display: none !important;
   }
-  
-  /* 移动端队列 - 只有 mobile-visible 才显示 */
+
+  /* 硬核模式：贴棋盘左侧的纵向队列，机甲风 */
   .next-queue-panel.mobile-visible {
     display: flex !important;
     flex-direction: column;
     position: fixed;
-    left: 6%;
-    top: 33%;
-    transform: translateY(-50%);
-    z-index: 50; /* 降低层级，避免遮挡 game-board 内的特效文字 */
-    
-    /* 星空科幻机甲风格 */
-    background: linear-gradient(135deg, 
-      rgba(10, 10, 20, 0.95) 0%, 
-      rgba(20, 25, 40, 0.9) 50%,
-      rgba(10, 15, 25, 0.95) 100%
-    );
-    border: 1px solid rgba(78, 204, 163, 0.4);
+    left: 2px;
+    top: calc(var(--shell-pad-y, 8px) + var(--hud-h, 62px) + var(--gap, 8px));
+    width: 48px;
+    height: auto;
+    max-height: var(--board-h, 60dvh);
+    z-index: 30;
+    padding: 7px 3px 8px;
+    background: linear-gradient(160deg, rgba(20, 26, 24, 0.96) 0%, rgba(8, 10, 9, 0.98) 100%);
+    border: 1px solid rgba(78, 204, 163, 0.38);
     border-left: 2px solid #4ecca3;
-    border-radius: 0 8px 8px 0;
-    padding: 6px 4px;
-    
-    /* 机甲切角效果 */
+    border-radius: 6px;
     clip-path: polygon(
-      0 0,
+      5px 0,
       100% 0,
-      100% calc(100% - 8px),
-      calc(100% - 8px) 100%,
-      0 100%
+      100% calc(100% - 5px),
+      calc(100% - 5px) 100%,
+      0 100%,
+      0 5px
     );
-    
-    /* 发光效果 */
-    box-shadow: 
-      0 0 10px rgba(78, 204, 163, 0.3),
-      inset 0 0 20px rgba(0, 0, 0, 0.5),
-      0 0 1px rgba(78, 204, 163, 0.8);
-      
-    /* 入场动画 */
-    animation: slideInLeft 0.3s ease-out;
+    box-shadow:
+      0 0 14px rgba(78, 204, 163, 0.16),
+      inset 0 0 18px rgba(0, 0, 0, 0.7);
+    animation: slideInLeft 0.25s ease-out;
   }
-  
+
   @keyframes slideInLeft {
     from {
       opacity: 0;
-      transform: translateY(-50%) translateX(-20px);
+      transform: translateX(-12px);
     }
     to {
       opacity: 1;
-      transform: translateY(-50%) translateX(0);
+      transform: none;
     }
   }
-  
+
   .next-queue-panel.mobile-visible h3 {
     display: block;
-    font-size: 0.5rem;
-    margin: 0 0 4px 0;
-    text-align: center;
+    flex: 0 0 auto;
+    margin: 0 0 5px;
+    font-family: var(--font-num);
+    font-size: 7px;
     color: #4ecca3;
     font-weight: bold;
+    text-align: center;
     text-transform: uppercase;
-    letter-spacing: 1px;
+    letter-spacing: 0.14em;
     text-shadow: 0 0 4px rgba(78, 204, 163, 0.6);
   }
-  
+
   .next-queue-panel.mobile-visible .queue-list {
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    justify-content: flex-start;
     align-items: center;
+    gap: 3px;
+    min-height: 0;
   }
-  
+
   .next-queue-panel.mobile-visible .queue-item-canvas {
-    width: 36px;
-    height: 36px;
+    /* 覆盖桌面左栏的自适应尺寸，移动端队列固定 42px */
+    width: 42px !important;
+    height: 42px !important;
     border-radius: 3px;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(78, 204, 163, 0.2);
-    
-    /* 全息投影效果 */
-    filter: drop-shadow(0 0 2px rgba(78, 204, 163, 0.3));
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid rgba(78, 204, 163, 0.18);
+    filter: drop-shadow(0 0 2px rgba(78, 204, 163, 0.25));
+    flex: 0 0 auto;
   }
-  
-  /* 移动端 Bag 分隔线：紧凑风格，默认隐藏 */
+
   .next-queue-panel.mobile-visible .bag-separator {
-    width: 28px;
-    height: 2px;
-    background: linear-gradient(90deg,
-      transparent 0%,
-      #4ecca3 30%,
-      #4ecca3 70%,
-      transparent 100%
-    );
-    margin: 3px auto;
+    width: 24px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(78, 204, 163, 0.55) 30%, rgba(78, 204, 163, 0.55) 70%, transparent 100%);
+    margin: 0 auto;
     border-radius: 1px;
-    box-shadow: 0 0 4px rgba(78, 204, 163, 0.5);
+    box-shadow: none;
     opacity: 0;
     transition: opacity 0.2s ease;
+    flex: 0 0 auto;
   }
-  
+
   .next-queue-panel.mobile-visible .bag-separator.visible {
     opacity: 1;
   }
-  
-  /* 装饰：左侧发光条 */
+
   .next-queue-panel.mobile-visible::before {
     content: '';
     position: absolute;
@@ -434,17 +462,10 @@ onUnmounted(() => {
     left: 0;
     width: 2px;
     height: 100%;
-    background: linear-gradient(
-      to bottom,
-      transparent 0%,
-      #4ecca3 20%,
-      #4ecca3 80%,
-      transparent 100%
-    );
+    background: linear-gradient(to bottom, transparent 0%, #4ecca3 20%, #4ecca3 80%, transparent 100%);
     box-shadow: 0 0 6px #4ecca3;
   }
-  
-  /* 装饰：底部角标 */
+
   .next-queue-panel.mobile-visible::after {
     content: '';
     position: absolute;
@@ -454,6 +475,14 @@ onUnmounted(() => {
     height: 8px;
     border-right: 2px solid rgba(78, 204, 163, 0.6);
     border-bottom: 2px solid rgba(78, 204, 163, 0.6);
+  }
+}
+
+/* 横屏时队列占满左侧高度 */
+@media (orientation: landscape) and (max-height: 540px) {
+  .next-queue-panel.mobile-visible {
+    top: 6px;
+    max-height: calc(100dvh - 12px);
   }
 }
 </style>

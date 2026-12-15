@@ -10,7 +10,7 @@
 #rank-btn { display: none; }  /* 桌面端也隐藏排行榜按钮，通过其他方式访问 */
 #ai-btn { display: block; }
 
-@media (max-width: 768px) {
+@media (max-width: 899px), (pointer: coarse) {
     #rank-btn { display: none; }
     #ai-btn { display: none; }
     
@@ -1203,31 +1203,7 @@
     .btn-control.right { top: 60px; left: 120px; }
     .btn-control.down { top: 120px; left: 60px; }
     
-    /* Mobile Combo & Encouragement Fixes */
-    /* 特效文字现在在 game-area 内，需要相对于 game-area 定位 */
-    .combo-display {
-        position: absolute;
-        top: 20%;
-        font-size: calc(1.8rem * var(--combo-scale, 1));
-        width: auto; /* 恢复自动宽度，防止文字被裁剪 */
-        min-width: 200px; /* 给一个最小宽度确保渲染区域足够 */
-        text-align: center;
-        left: 50%;
-        transform: translate(-50%, -50%) rotate(-5deg);
-        pointer-events: none;
-        white-space: nowrap;
-        z-index: 200; /* 高于 NextQueue(z-index:50) */
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        overflow: visible; /* 确保不裁剪 */
-        padding-right: 10px; /* 给右侧一点余量，防止斜体感叹号被切 */
-    }
-
-    .skill-display,
-    .milestone-display {
-        z-index: 200; /* 高于 NextQueue(z-index:50) */
-    }
+    /* 特效文字的移动端尺寸由 effects.css 的响应式规则统一处理 */
 
     .encouragement-display {
         position: absolute;
@@ -1692,30 +1668,6 @@
         line-height: 1; /* 关键：消除行高差异导致的垂直重心偏移 */
     }
 
-    /* ==================== 移动端特效文字缩放（减少遮挡） ==================== */
-
-    /* 技术特效 - 缩小 15% */
-    .skill-display.level-0 { font-size: 1.53rem; } /* 1.8 * 0.85 */
-    .skill-display.level-1 { font-size: 1.87rem; } /* 2.2 * 0.85 */
-    .skill-display.level-2 { font-size: 2.21rem; } /* 2.6 * 0.85 */
-    .skill-display.level-3 { font-size: 2.72rem; } /* 3.2 * 0.85 */
-    .skill-display.level-4 { font-size: 3.23rem; } /* 3.8 * 0.85 */
-    .skill-display.level-5 { font-size: 3.57rem; } /* 4.2 * 0.85 */
-
-    /* 成就特效 - 缩小 15% */
-    .milestone-display.level-1 { font-size: 1.36rem; } /* 1.6 * 0.85 */
-    .milestone-display.level-2 { font-size: 1.70rem; } /* 2.0 * 0.85 */
-    .milestone-display.level-3 { font-size: 2.13rem; } /* 2.5 * 0.85 */
-    .milestone-display.level-4 { font-size: 2.55rem; } /* 3.0 * 0.85 */
-    .milestone-display.level-5 { font-size: 3.06rem; } /* 3.6 * 0.85 */
-
-    /* Combo 特效 - 缩小 12% (稍微保留冲击力) */
-    .combo-display {
-        font-size: calc(1.67rem * var(--combo-scale, 1)); /* 1.9 * 0.88 */
-    }
-    .combo-count {
-        font-size: calc(2.29rem * var(--combo-scale, 1)); /* 2.6 * 0.88 */
-    }
 
 }
 

@@ -1,7 +1,6 @@
 # GitHub Copilot Instructions for Vue Tetris H5
 
 This workspace contains a high-performance Tetris game built with Vue 3 and a custom Game Engine.
-**Note**: The `minigame/` directory is deprecated/ignored. Focus exclusively on the Web App in `src/`.
 
 ## 1. Project Architecture
 
@@ -39,18 +38,18 @@ This workspace contains a high-performance Tetris game built with Vue 3 and a cu
   - **Dirty Flag**: The static layer is only redrawn when `isDirty` is true (e.g., after a piece locks or lines clear).
 
 ### Game Logic
-- **Rules**: Super Rotation System (SRS), 7-Bag Randomizer, Wall Kicks.
+- **Rules**: SRS / SRS+ rotation (I 90° uses SRS+, S/Z/I 180° use TETR.IO 2-test kicks), 7-Bag Randomizer, T-Spin 3-corner + All-Mini+ Mini fallback, full All-Spin for non-T pieces.
 - **AI System**: `TetrisAI.js` implements a heuristic-based bot for auto-play/demo mode.
 - **Systems**:
   - `ParticleSystem`: Visual effects (confetti, explosions).
   - `SoundManager`: Audio feedback.
-  - `BombSystem`: Special mechanic for bomb blocks.
+  - `BombSystem`: Special mechanic for bomb blocks (core optional mechanic, disabled by default via `BOMB_BAG_PROBABILITY = 0`).
 
 ## 3. Critical Workflows
 
 - **Adding a New Theme**:
   1. Create `src/game/themes/myTheme.js` implementing `draw` and `lock`.
-  2. Register in `src/game/systems/TetrisRenderer.js` (`initThemeStrategies`).
+  2. Register in `src/game/themes/registry.js` (`THEME_LOADERS`).
   3. Add to `THEME_THRESHOLDS` in `src/game/config/gameConfig.js`.
 - **Modifying Game Rules**:
   - Rotation/Kick tables: `src/game/utils/Rules.js`.

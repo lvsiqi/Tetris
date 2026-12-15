@@ -1,0 +1,606 @@
+/* =========================================================
+   响应式断点 / 横屏 / 减少动效 / 弹窗层级
+   ========================================================= */
+
+/* ---------- 移动端布局 ---------- */
+@media (max-width: 899px), (pointer: coarse) {
+    .only-desktop {
+        display: none !important;
+    }
+
+    .only-mobile {
+        display: inline-flex !important;
+    }
+
+    .app-shell {
+        --shell-pad-y: 8px;
+        --shell-pad-x: 10px;
+        --gap: 8px;
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+        --stage-h: calc(
+            var(--app-height, 100dvh) -
+            2 * var(--shell-pad-y) -
+            var(--safe-top) -
+            var(--safe-bottom)
+        );
+        padding:
+            calc(var(--shell-pad-y) + var(--safe-top))
+            var(--shell-pad-x)
+            calc(var(--shell-pad-y) + var(--safe-bottom));
+    }
+
+    .stage {
+        --hud-h: 58px;
+        --controls-h: clamp(156px, calc(var(--stage-h, 100dvh) * 0.205), 184px);
+
+        grid-template-columns: 46px minmax(0, 1fr) 46px auto;
+        grid-template-rows: var(--hud-h) minmax(0, 1fr) var(--controls-h);
+        grid-template-areas:
+            "hold stats next actions"
+            "board board board board"
+            "controls controls controls controls";
+        height: 100%;
+        width: min(100%, max(480px, var(--board-w, 100%)));
+        max-width: 100%;
+        margin: 0 auto;
+        --board-w: min(
+            calc(
+                (var(--stage-h, 100dvh) - var(--hud-h) - var(--controls-h) - 2 * var(--gap)) *
+                    10 / 22
+            ),
+            calc(100vw - 2 * var(--shell-pad-x))
+        );
+        --board-h: calc(var(--board-w) * 22 / 10);
+    }
+
+    .area-board {
+        width: var(--board-w);
+        height: var(--board-h);
+        justify-self: center;
+        align-self: center;
+    }
+
+    .area-hold,
+    .area-next {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+    }
+
+    .area-hold {
+        grid-area: hold;
+    }
+
+    .area-next {
+        grid-area: next;
+    }
+
+    /* HUD 紧凑化 */
+    .hold-panel {
+        padding: 3px;
+        border-radius: var(--radius-sm);
+        height: 100%;
+        justify-content: center;
+        gap: 0;
+        background: var(--surface-1);
+    }
+
+    .hold-panel .panel-label {
+        display: block;
+        font-size: 7px;
+        letter-spacing: 0.14em;
+    }
+
+    .hold-panel canvas {
+        width: min(100%, 38px);
+        height: auto;
+    }
+
+    .hold-panel {
+        gap: 2px;
+    }
+
+    .area-next .next-queue-panel,
+    .next-queue-panel.mobile-visible {
+        display: none !important;
+    }
+
+    .mini-next {
+        display: flex;
+    }
+
+    .area-stats {
+        align-items: stretch;
+    }
+
+    .stats-panel {
+        padding: 6px 10px;
+        gap: 1px;
+        justify-content: center;
+        border-radius: var(--radius-sm);
+        background: var(--surface-1);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .stats-label {
+        display: none;
+    }
+
+    .stats-top {
+        gap: 1px;
+    }
+
+    .stats-score {
+        font-size: clamp(18px, 5.6vw, 24px);
+        letter-spacing: -0.02em;
+    }
+
+    .stats-sub {
+        display: block;
+        font-size: 9.5px;
+        letter-spacing: 0.04em;
+        color: var(--text-3);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .stats-rows {
+        display: none;
+    }
+
+    .area-actions {
+        align-items: center;
+        justify-content: flex-end;
+    }
+
+    .actions-panel {
+        flex: none;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        justify-content: flex-end;
+    }
+
+    .actions-panel .ui-btn,
+    .actions-panel .ui-row,
+    .actions-panel .actions-foot,
+    .actions-panel .goal-panel,
+    .actions-panel .actions-main {
+        display: none !important;
+    }
+
+    .ui-icon {
+        display: inline-flex;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        font-size: 13px;
+    }
+
+    /* 触控区 */
+    .area-controls {
+        grid-area: controls;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        min-height: 0;
+    }
+
+    .area-controls .mobile-controls {
+        display: flex;
+        height: 100%;
+        width: 100%;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .area-controls .mobile-controls .d-pad {
+        transform: scale(0.86);
+        transform-origin: center;
+    }
+
+    /* 首页 / 菜单移动端 */
+    .home-inner {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        width: min(440px, 100%);
+    }
+
+    .home-brand {
+        align-items: center;
+        text-align: center;
+        gap: 6px;
+    }
+
+    .brand-title {
+        font-size: clamp(56px, 17vw, 88px);
+    }
+
+    .brand-cn {
+        letter-spacing: 0.22em;
+        font-size: 13px;
+    }
+
+    .brand-desc,
+    .brand-blocks {
+        display: none;
+    }
+
+    .brand-eyebrow {
+        font-size: 9px;
+    }
+
+    .home-panel {
+        padding: 16px;
+        border-radius: var(--radius-lg);
+    }
+
+    .mode-card {
+        padding: 13px 14px;
+    }
+
+    .home-start {
+        height: 54px;
+        font-size: 15px;
+    }
+
+    .home-start kbd {
+        display: none;
+    }
+
+    .home-keys {
+        display: none;
+    }
+
+    .home-version {
+        bottom: 10px;
+    }
+
+    .menu-layer {
+        place-items: end center;
+        padding: 0;
+    }
+
+    .menu-foot {
+        display: none;
+    }
+
+    .menu-sheet {
+        width: 100%;
+        max-height: 88dvh;
+        border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+        padding: 20px 16px calc(22px + env(safe-area-inset-bottom));
+        animation-name: sheet-up;
+    }
+
+    @keyframes sheet-up {
+        from {
+            opacity: 0;
+            transform: translateY(40px);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    .leaderboard-panel {
+        top: auto !important;
+        right: 10px !important;
+        bottom: 10px !important;
+        left: 10px !important;
+        width: auto !important;
+        max-height: 78dvh !important;
+        transform: translateY(calc(100% + 40px));
+    }
+
+    .leaderboard-panel.mobile-show {
+        transform: none;
+    }
+}
+
+/* ---------- 手机横屏 ---------- */
+@media (orientation: landscape) and (max-height: 540px) {
+    .app-shell {
+        --shell-pad-y: 6px;
+        --shell-pad-x: 8px;
+        padding: var(--shell-pad-y) var(--shell-pad-x);
+    }
+
+    .stage {
+        --board-h: calc(var(--app-height, 100dvh) - 12px);
+        --board-w: calc(var(--board-h) * 10 / 22);
+        grid-template-columns: var(--board-w);
+        grid-template-rows: 1fr;
+        grid-template-areas: "board";
+        height: var(--board-h);
+        width: var(--board-w);
+        gap: 0;
+    }
+
+    .area-board {
+        width: var(--board-w);
+        height: var(--board-h);
+    }
+
+    .area-hold,
+    .area-stats,
+    .area-next,
+    .area-actions {
+        position: fixed;
+        z-index: var(--z-hud, 130);
+        display: flex;
+        min-height: 0;
+        width: auto;
+    }
+
+    .area-stats {
+        left: max(10px, env(safe-area-inset-left));
+        top: 10px;
+        width: 150px;
+        height: 62px;
+    }
+
+    .area-stats .stats-panel {
+        padding: 7px 11px;
+        border: 1px solid var(--line-1);
+        background: rgba(8, 10, 17, 0.65);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+
+    .area-hold {
+        top: 10px;
+        right: 84px;
+        width: 56px;
+        height: 56px;
+    }
+
+    .area-hold .hold-panel {
+        width: 100%;
+        height: 100%;
+        padding: 4px;
+        border: 1px solid var(--line-1);
+        background: rgba(8, 10, 17, 0.65);
+    }
+
+    .area-hold .hold-panel canvas {
+        width: 40px;
+    }
+
+    .area-next {
+        top: 10px;
+        right: 10px;
+        width: 64px;
+        height: 56px;
+    }
+
+    .area-next .next-queue-panel {
+        display: none !important;
+    }
+
+    .area-next .mini-next {
+        display: flex;
+        border: 1px solid var(--line-1);
+        background: rgba(8, 10, 17, 0.65);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+
+    .area-next .mini-next canvas {
+        width: 34px;
+    }
+
+    .area-next .mini-next .panel-label {
+        display: none;
+    }
+
+    .area-actions {
+        top: 74px;
+        right: 10px;
+        width: 58px;
+        flex-direction: column;
+    }
+
+    .area-actions .actions-panel {
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    .area-actions .ui-icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .area-controls {
+        position: static;
+        display: contents;
+    }
+
+    .area-controls .mobile-controls {
+        position: fixed;
+        inset: 0;
+        display: block;
+        background: none;
+        padding: 0;
+        border: none;
+        pointer-events: none;
+        z-index: var(--z-hud, 130);
+    }
+
+    .area-controls .mobile-controls::before,
+    .area-controls .mobile-controls::after {
+        display: none;
+    }
+
+    .area-controls .mobile-controls .d-pad {
+        position: fixed;
+        left: max(8px, env(safe-area-inset-left));
+        bottom: 10px;
+        transform: scale(0.66);
+        transform-origin: bottom left;
+        pointer-events: auto;
+    }
+
+    .area-controls .mobile-controls .bracket-btn {
+        position: fixed;
+        pointer-events: auto;
+        height: 62px;
+        width: 58px;
+        border-radius: 12px;
+        margin: 0;
+    }
+
+    .area-controls .mobile-controls .bracket-btn.left-bracket {
+        left: 130px;
+        bottom: 12px;
+    }
+
+    .area-controls .mobile-controls .bracket-btn.right-bracket {
+        right: max(12px, env(safe-area-inset-right));
+        bottom: 12px;
+        height: 76px;
+        width: 76px;
+    }
+
+    .season-title {
+        display: none !important;
+    }
+
+    .home {
+        padding: 12px;
+    }
+
+    .home-inner {
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        width: min(900px, 100%);
+    }
+
+    .home-brand {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .brand-title {
+        font-size: clamp(48px, 9vw, 76px);
+    }
+
+    .brand-desc,
+    .brand-blocks,
+    .home-keys {
+        display: none;
+    }
+
+    .brand-desc {
+        margin: 0;
+    }
+
+    .home-panel {
+        padding: 12px;
+        gap: 8px;
+    }
+
+    .mode-card {
+        padding: 9px 12px;
+    }
+
+    .mode-desc {
+        display: none;
+    }
+
+    .best-value {
+        font-size: 12px;
+    }
+
+    .home-start {
+        height: 46px;
+        font-size: 14px;
+    }
+
+    .home-secondary button {
+        height: 36px;
+        font-size: 12px;
+    }
+
+    .home-version {
+        display: none;
+    }
+
+    .menu-sheet {
+        max-height: 92dvh;
+        padding: 16px;
+    }
+
+    .menu-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    .menu-item {
+        min-height: 44px;
+        padding: 8px 10px;
+    }
+
+    .menu-item em {
+        display: none;
+    }
+
+    .menu-item.is-primary {
+        grid-column: 1 / -1;
+        min-height: 40px;
+    }
+
+    .leaderboard-panel {
+        top: 8px !important;
+        bottom: 8px !important;
+        right: 8px !important;
+        left: 8px !important;
+        width: calc(100vw - 16px) !important;
+        max-height: none !important;
+    }
+}
+
+/* ---------- 矮屏微调 ---------- */
+@media (max-width: 899px) and (max-height: 660px) {
+    .stage {
+        --hud-h: 52px;
+        --controls-h: 148px;
+    }
+
+    .area-controls .mobile-controls .d-pad {
+        transform: scale(0.76);
+    }
+
+    .brand-title {
+        font-size: clamp(46px, 14vw, 64px);
+    }
+}
+
+/* ---------- 减少动效 ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    /* 文字特效不要被全局规则“闪没”，改成静态显示 */
+    .combo-display,
+    .skill-display,
+    .milestone-display {
+        animation: none !important;
+        opacity: 1 !important;
+    }
+}
+
+/* ---------- 保证弹窗在最上层 ---------- */
+.modal {
+    z-index: var(--z-modal, 1000) !important;
+}

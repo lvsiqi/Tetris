@@ -1,8 +1,10 @@
 import { COLS, ROWS, BLOCK_SIZE, NEXT_BLOCK_SIZE, COLORS, BLOCK_TYPES } from '../config/constants'
 import { GHOST_ALPHA, GHOST_HIDE_HEIGHT } from '../config/config'
+import { EFFECT_TUNING } from '../config/effectsConfig'
 import { THEME_THRESHOLDS } from '../config/gameConfig'
 import { isDynamic, getRenderColor } from '../utils/BlockBehavior'
 import { drawClassicStyle, drawClassicLock } from '../themes/classic'
+import { THEME_LOADERS } from '../themes/registry'
 
 export class TetrisRenderer {
     constructor(canvas, nextCanvas, holdCanvas) {
@@ -17,7 +19,10 @@ export class TetrisRenderer {
         this.staticCanvas = document.createElement('canvas')
         this.staticCtx = this.staticCanvas.getContext('2d')
 
+        this.renderScale = 1
+        this.lastDpr = window.devicePixelRatio || 1
         this.initCanvas()
+        this.setupAutoResize()
         this.isDirty = true // 标记静态层是否需要重绘
         this.hasBombs = false // 标记是否有炸弹需要动画
         this.currentTheme = 'classic' // 默认主题
@@ -26,9 +31,9 @@ export class TetrisRenderer {
         // 抖动/下沉效果
         this.yOffset = 0
         this.yVelocity = 0
-        this.springK = 0.8  // 进一步提高刚性，回弹速度极快
-        this.friction = 0.3 // 显著增大阻尼，能量消耗极快，几乎没有回弹晃动
-        this.maxOffset = 15 // 增加最大位移限制，允许更大的视觉反馈
+        this.springK = EFFECT_TUNING.impulse.springK
+        this.friction = EFFECT_TUNING.impulse.friction
+        this.maxOffset = EFFECT_TUNING.impulse.maxOffset
 
         // Optimization: Reusable 3x3 matrix for bomb rendering with context
         this._temp3x3Matrix = [
@@ -53,34 +58,7 @@ export class TetrisRenderer {
             }
         }
         
-        this.themeLoaders = {
-            'classic': () => Promise.resolve({ drawClassicStyle, drawClassicLock }),
-            'jelly': () => import('../themes/jelly'),
-            'neon': () => import('../themes/neon'),
-            'origami': () => import('../themes/origami'),
-            'pixel': () => import('../themes/pixel'),
-            'blueprint': () => import('../themes/blueprint'),
-            'bubble': () => import('../themes/bubble'),
-            'steampunk': () => import('../themes/steampunk'),
-            'runes': () => import('../themes/runes'),
-            'chalk': () => import('../themes/chalk'),
-            'ascii': () => import('../themes/ascii'),
-            'constellation': () => import('../themes/constellation'),
-            'universe': () => import('../themes/universe'),
-            'glitch': () => import('../themes/glitch'),
-            'go': () => import('../themes/go'),
-            'crystal': () => import('../themes/crystal'),
-            'lego': () => import('../themes/lego'),
-            'hologram': () => import('../themes/hologram'),
-            'circuit': () => import('../themes/circuit'),
-            'comic': () => import('../themes/comic'),
-            'alchemy': () => import('../themes/alchemy'),
-            'porcelain': () => import('../themes/porcelain'),
-            'stainedglass': () => import('../themes/stainedglass'),
-            'chineseChess': () => import('../themes/chineseChess'),
-            'cosmicGlow': () => import('../themes/cosmicGlow'),
-            'abyss': () => import('../themes/abyss')
-        }
+        this.themeLoaders = THEME_LOADERS
     }
 
     setParticleSystem(particleSystem) {
@@ -195,9 +173,14 @@ export class TetrisRenderer {
         neighbors.forEach(theme => this._preloadTheme(theme))
     }
 
-    initCanvas() {
-        const dpr = window.devicePixelRatio || 1
-        
+    initCanvas(scale = this.renderScale) {
+        // 渲染缩放：CSS 尺寸可能大于/小于 300x660 的逻辑尺寸，
+        // 按实际显示宽度提升/降低像素密度，避免棋盘被拉伸后发虚。
+        const ratio = window.devicePixelRatio || 1
+        const dpr = Math.min(4, Math.max(0.5, ratio * scale))
+        this.renderScale = scale
+        this.lastDpr = ratio
+
         // 1. 计算逻辑尺寸
         // 增加 2 格高度作为“缓冲区”（Vanishing Zone），模拟主流游戏的 22 格高度
         this.bufferRows = 2
@@ -225,6 +208,33 @@ export class TetrisRenderer {
         this.holdCanvas.width = previewSize * dpr
         this.holdCanvas.height = previewSize * dpr
         this.holdCtx.scale(dpr, dpr)
+    }
+
+    setupAutoResize() {
+        if (typeof ResizeObserver === 'undefined') return
+        this._resizeObserver = new ResizeObserver(() => this.syncDisplayScale())
+        this._resizeObserver.observe(this.canvas.parentElement || this.canvas)
+        this._onWindowResize = () => this.syncDisplayScale()
+        window.addEventListener('resize', this._onWindowResize)
+    }
+
+    syncDisplayScale() {
+        const rect = this.canvas.getBoundingClientRect()
+        if (!rect.width) return
+        const logicalWidth = COLS * BLOCK_SIZE
+        const scale = Math.max(0.4, Math.min(2.5, rect.width / logicalWidth))
+        const dpr = window.devicePixelRatio || 1
+        if (Math.abs(scale - this.renderScale) < 0.02 && dpr === this.lastDpr) return
+        this.initCanvas(scale)
+        this.isDirty = true
+        this.forceRedrawNext = true
+    }
+
+    destroy() {
+        this._resizeObserver?.disconnect()
+        if (this._onWindowResize) {
+            window.removeEventListener('resize', this._onWindowResize)
+        }
     }
 
     markDirty() {
@@ -268,8 +278,7 @@ export class TetrisRenderer {
         const logicalWidth = COLS * BLOCK_SIZE
         const logicalHeight = (ROWS + this.bufferRows) * BLOCK_SIZE
 
-        // 更新物理偏移
-        this.updateOffset()
+        // 物理偏移由引擎固定步长调用 updateOffset()，避免 120Hz 下变快
 
         // 1. 仅当静态层脏了才重绘
         if (this.isDirty) {

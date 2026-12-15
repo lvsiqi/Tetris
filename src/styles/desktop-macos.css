@@ -3,7 +3,7 @@
    仅在 min-width: 769px 时生效
    ========================================== */
 
-@media (min-width: 769px) {
+@media (min-width: 900px) {
     /* ========== 变量覆盖 ========== */
     :root {
         --macos-bg: rgba(30, 30, 30, 0.45);
@@ -788,7 +788,7 @@
 
     /* ========== Combo 显示 ========== */
     .combo-display {
-        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-family: var(--font-num), var(--font-ui);
         font-weight: 700;
     }
 

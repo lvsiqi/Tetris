@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="global-attack-layer">
+    <div v-show="!paused" class="global-attack-layer">
       <div 
         v-for="effect in effects" 
         :key="effect.id" 
@@ -19,6 +19,8 @@
 
 <script setup>
 import { ref } from 'vue'
+import { EFFECT_TUNING } from '../game/config/effectsConfig'
+import { prefersReducedMotion } from '../game/utils/motion'
 
 const props = defineProps({
   garbageQueueRef: {
@@ -32,6 +34,10 @@ const props = defineProps({
   defaultColor: {
     type: String,
     default: '#00f2ff'
+  },
+  paused: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -83,6 +89,8 @@ const triggerIncoming = (amount, colorOverride) => {
 const createEffect = (startRect, endRect, amount, color) => {
   // 如果元素不可见（宽高为0），则不触发
   if (startRect.width === 0 || endRect.width === 0) return
+  // 减少动效 / 后台时不做横跨界面的飞行
+  if (props.paused || document.hidden || prefersReducedMotion()) return
 
   // 计算中心点
   const startX = startRect.left + startRect.width / 2
@@ -104,7 +112,10 @@ const createEffect = (startRect, endRect, amount, color) => {
       '--start-y': `${startY}px`,
       '--end-x': `${endX}px`,
       '--end-y': `${endY}px`,
-      '--angle': `${angle}deg`
+      '--angle': `${angle}deg`,
+      '--attack-duration': `${EFFECT_TUNING.attack.durationMs}ms`,
+      '--fx-color': color,
+      color: color
     }
   }
 
@@ -113,7 +124,7 @@ const createEffect = (startRect, endRect, amount, color) => {
   // 动画结束后移除
   setTimeout(() => {
     effects.value = effects.value.filter(e => e.id !== id)
-  }, 1000)
+  }, EFFECT_TUNING.attack.cleanupMs)
 }
 
 defineExpose({
@@ -130,7 +141,7 @@ defineExpose({
   width: 100vw;
   height: 100vh;
   pointer-events: none;
-  z-index: 9999;
+  z-index: var(--z-attack, 320);
   overflow: hidden;
 }
 
@@ -141,7 +152,7 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: tank-fly 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: tank-fly var(--attack-duration, 800ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .particle-visual {
@@ -155,8 +166,10 @@ defineExpose({
 .particle-core {
   width: 16px;
   height: 16px;
-  border-radius: 50%;
-  box-shadow: 0 0 18px currentColor, 0 0 35px currentColor, 0 0 50px currentColor;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  transform: rotate(45deg);
+  box-shadow: 0 0 18px currentColor, 0 0 35px currentColor;
   z-index: 2;
 }
 
@@ -173,11 +186,11 @@ defineExpose({
   position: absolute;
   top: -30px;
   color: #fff;
-  font-family: 'Orbitron', sans-serif;
-  font-weight: 900;
-  font-size: 23px;
-  text-shadow: 0 0 13px rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.5);
-  font-style: italic;
+  font-family: var(--font-num), var(--font-ui);
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 14px var(--fx-color, var(--fx-cyan)), 0 2px 5px rgba(0, 0, 0, 0.75);
   z-index: 3;
 }
 

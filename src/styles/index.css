@@ -1,7 +1,13 @@
 @import './variables.css';
 @import './base.css';
-@import './layout.css';
 @import './components.css';
 @import './effects.css';
 @import './desktop-macos.css';
 @import './mobile.css';
+@import './redesign-layout.css';
+@import './redesign-home.css';
+@import './redesign-menu.css';
+@import './redesign-drawer.css';
+@import './redesign-responsive.css';
+@import './redesign-overlays.css';
+@import './mobile-mech.css';

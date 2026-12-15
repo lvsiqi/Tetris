@@ -34,6 +34,7 @@ export class GamepadInput {
         
         this.stickThreshold = 0.5
         this.prevStickUp = false
+        this.hasConnectedPad = false
 
         // State for Theme Button (Long Press)
         this.themeButtonState = {
@@ -44,15 +45,34 @@ export class GamepadInput {
     }
 
     attach() {
-        window.addEventListener('gamepadconnected', (e) => {
+        this.boundGamepadConnected = (e) => {
             console.log("Gamepad connected at index %d: %s. %d buttons, %d axes.",
                 e.gamepad.index, e.gamepad.id,
                 e.gamepad.buttons.length, e.gamepad.axes.length)
-        })
+            this.hasConnectedPad = true
+            this.inputManager.reportInputType('gamepad')
+        }
+        this.boundGamepadDisconnected = (e) => {
+            console.log("Gamepad disconnected at index %d", e.gamepad.index)
+            const pads = navigator.getGamepads ? navigator.getGamepads() : []
+            this.hasConnectedPad = Array.from(pads).some(Boolean)
+            if (!this.hasConnectedPad) {
+                this.inputManager.reportInputType('keyboard')
+            }
+        }
+        window.addEventListener('gamepadconnected', this.boundGamepadConnected)
+        window.addEventListener('gamepaddisconnected', this.boundGamepadDisconnected)
     }
 
     detach() {
-        // Nothing to clean up really
+        if (this.boundGamepadConnected) {
+            window.removeEventListener('gamepadconnected', this.boundGamepadConnected)
+            this.boundGamepadConnected = null
+        }
+        if (this.boundGamepadDisconnected) {
+            window.removeEventListener('gamepaddisconnected', this.boundGamepadDisconnected)
+            this.boundGamepadDisconnected = null
+        }
     }
 
     update() {
@@ -67,6 +87,12 @@ export class GamepadInput {
         }
 
         if (!gp) return
+
+        // 插上/已连接手柄即切换提示，不必等到按键
+        if (!this.hasConnectedPad) {
+            this.hasConnectedPad = true
+            this.inputManager.reportInputType('gamepad')
+        }
 
         // Check for any input to report type
         const hasInput = gp.buttons.some(b => b.pressed) || 

@@ -14,6 +14,7 @@ import {
     LOCK_DELAY_SCALING
 } from '../config/config'
 import { DEFAULT_AI_WEIGHTS, AI_ACTION_DELAY } from '../config/aiConfig'
+import { EFFECT_TUNING } from '../config/effectsConfig'
 import { getRenderColor } from '../utils/BlockBehavior'
 import { ScoringSystem } from '../systems/ScoringSystem'
 import { CollisionDetector } from '../utils/CollisionDetector'
@@ -190,6 +191,16 @@ export class TetrisEngine {
         if (this.animationId) cancelAnimationFrame(this.animationId)
         this.resetBoard()
         this.particleSystem.clear()
+
+        // 训练模式：注入预设棋盘与指定方块；普通模式清空训练状态
+        this.training = startOptions.training || null
+        this.trainingGoal = this.training?.goal || null
+        this.trainingPieces = this.training?.piece != null
+            ? [this.training.piece]
+            : null
+        if (this.training?.board) {
+            this.applyTrainingBoard(this.training.board)
+        }
         this.scoring.reset()
         this.resetGarbageSystem() // 确保垃圾行系统重置
 
@@ -291,15 +302,42 @@ export class TetrisEngine {
         return this.state === GAME_STATES.GAMEOVER
     }
 
+    makePiece(type) {
+        const shape = SHAPES[type]
+        if (!shape) return this.randomizer.nextPiece()
+        const matrix = shape.map(row => [...row])
+        return new Piece(
+            type,
+            matrix,
+            Math.floor((COLS - matrix[0].length) / 2),
+            0
+        )
+    }
+
     createPiece() {
+        if (this.trainingPieces?.length) {
+            return this.makePiece(this.trainingPieces.shift())
+        }
         return this.randomizer.nextPiece()
+    }
+
+    applyTrainingBoard(board) {
+        if (!Array.isArray(board)) return
+        this.arena.matrix = Array.from({ length: ROWS }, (_, y) =>
+            Array.from({ length: COLS }, (_, x) => board[y]?.[x] ?? 0)
+        )
+        this.renderer.markDirty()
     }
 
     /**
      * 更新预览队列（从 Randomizer 获取最新的预览方块）
      */
     updatePreviewQueue() {
-        this.previewQueue = this.randomizer.peekQueue(6)
+        if (this.trainingPieces?.length) {
+            this.previewQueue = this.trainingPieces.slice(0, 6).map(type => this.makePiece(type))
+        } else {
+            this.previewQueue = this.randomizer.peekQueue(6)
+        }
         this.queueDirty = true
     }
 
@@ -316,6 +354,7 @@ export class TetrisEngine {
      * @returns {number} 当前 Bag 最后一个方块的索引，-1 表示无边界在预览范围内
      */
     getBagEndIndex() {
+        if (this.training) return -1
         return this.randomizer.getCurrentBagEndIndex(6)
     }
 
@@ -332,6 +371,7 @@ export class TetrisEngine {
                 this.updateLogic(this.timeStep)
             }
             this.particleSystem.update()
+            this.renderer.updateOffset?.()
             this.accumulator -= this.timeStep
         }
 
@@ -429,7 +469,7 @@ export class TetrisEngine {
             // 坦克到期，触发攻击回调（用于联机模式发送攻击）
             this.callbacks.onAttack?.({
                 ...combinedAttack,
-                holeColumn: combinedAttack.holeColumn || Math.floor(Math.random() * COLS)
+                holeColumn: combinedAttack.holeColumn ?? Math.floor(Math.random() * COLS)
             })
 
             // 触发垃圾行队列更新回调（UI 更新）
@@ -735,23 +775,25 @@ export class TetrisEngine {
     }
 
     lockPiece() {
-        let spinLabel = null
-        if (this.lastMoveWasRotate) {
-            spinLabel = Rules.checkTSpin(this.board, this.currentPiece, this.lastMoveWasRotate, this.lastMoveWasRotate180)
+        // 每锁定一个方块计入 PPS 统计（包含本块触发的消行）
+        this.scoring.registerPiece()
 
-            if (!spinLabel && CollisionDetector.isImmobile(this.board, this.currentPiece)) {
-                 const typeNames = [null, 'i', 'j', 'l', 'o', 's', 't', 'z', 'bomb']
-                 spinLabel = (typeNames[this.currentPiece.type] || 'all') + '-spin'
-            }
-        }
+        const spinLabel = Rules.getSpinLabel(
+            this.board,
+            this.currentPiece,
+            this.lastMoveWasRotate,
+            this.lastMoveWasRotate180
+        )
 
         const { hasExploded, isOffScreen } = this.merge(this.board, this.currentPiece) || {}
 
         // 🔧 FIX: 不再在这里检查 GAMEOVER 状态，改为先消行再判断
         // if (this.state === GAME_STATES.GAMEOVER) return
 
-        this.sound.drop()
-        this.renderer.applyImpulse(8) // 增加基础冲量 (2 -> 8)
+        const dropIntensity = this.lastDropIntensity || 0
+        this.lastDropIntensity = 0
+        this.sound.drop(dropIntensity)
+        this.renderer.applyImpulse(EFFECT_TUNING.impulse.lock)
         const { rowCount, isWin } = this.arenaSweep(spinLabel, hasExploded)
 
         // 🔧 FIX: 优先检测40行胜利，再检测溢出失败
@@ -834,6 +876,7 @@ export class TetrisEngine {
         const preClearCombo = this.scoring.combo
 
         // 先计算分数，更新 combo（由 ScoringSystem 统一管理）
+        const previousLevel = this.scoring.level
         const result = this.scoring.calculate(rowCount, spinLabel, this.arena, hasExploded)
 
         // 再计算攻击伤害，使用消行前的 combo
@@ -861,7 +904,7 @@ export class TetrisEngine {
                 // 此时仅用于视觉反馈，不用于网络发送
                 isTankRelease: false, 
                 timestamp: attackTimestamp,
-                holeColumn: attack.holeColumn || Math.floor(Math.random() * COLS)
+                holeColumn: attack.holeColumn ?? Math.floor(Math.random() * COLS)
             })
         }
 
@@ -875,8 +918,13 @@ export class TetrisEngine {
         result.timer = this.timer
 
         if (result.roundScore > 0 || result.event) {
-             if (result.event) {
+             const eventText = String(result.event || '')
+             // 彩带只给真正的大事件，避免每次 T-Spin / B2B 都撒
+             if (rowCount >= 4 || eventText.includes('perfect')) {
                 this.particleSystem.createConfetti()
+             }
+
+             if (result.event) {
                 if (this.sound) this.sound.milestone()
                 if (this.haptics) this.haptics.heavy()
 
@@ -884,7 +932,7 @@ export class TetrisEngine {
                     pieceMatrix.forEach((row, py) => {
                         row.forEach((val, px) => {
                             if (val !== 0) {
-                                const color = COLORS[val]
+                                const color = getRenderColor(val)
                                 if (color) {
                                     this.particleSystem.createBlockExplosion(
                                         pieceX + px,
@@ -897,7 +945,15 @@ export class TetrisEngine {
                     })
                 }
             } else if (rowCount > 0) {
-                this.sound.clear(rowCount)
+                const isB2B = typeof result.event === 'string' && result.event.startsWith('b2b')
+                const isPerfect = typeof result.event === 'string' && result.event.includes('perfect')
+                this.sound.clear(rowCount, this.scoring.combo, spinLabel, {
+                    b2b: isB2B,
+                    perfect: isPerfect
+                })
+                if (result.level > previousLevel) {
+                    this.sound.levelUp?.()
+                }
                 if (this.haptics) this.haptics.medium()
             }
 
@@ -906,6 +962,23 @@ export class TetrisEngine {
              if (result.combo === 0) {
                  this.callbacks.onScore(result)
              }
+        }
+
+        // 训练模式：每次锁定都反馈，包括没有消行/没有 Spin 的情况
+        if (this.mode === GAME_MODES.TRAINING) {
+            let success = null
+            if (this.trainingGoal) {
+                const spinOk = this.trainingGoal.spin === 'any'
+                    ? !!spinLabel
+                    : spinLabel === this.trainingGoal.spin
+                success = spinOk && rowCount >= (this.trainingGoal.lines || 1)
+            }
+            this.callbacks.onTrainingResult?.({
+                spinLabel,
+                rowCount,
+                event: result.event,
+                success
+            })
         }
 
         // 检查 40 行竞速模式是否完成
@@ -920,7 +993,7 @@ export class TetrisEngine {
     hold() {
         if (!this.canHold || this.state !== GAME_STATES.PLAYING || !this.currentPiece) return
 
-        this.sound.move()
+        this.sound.hold?.()
 
         // 清空 AI 状态（对两个分支都适用）
         this.aiTimer = 0
@@ -982,7 +1055,12 @@ export class TetrisEngine {
             this.currentPiece.floatY = this.gravitySystem.getFloatY()
 
             // 应用硬降冲量（下沉效果）- 增加最小冲量保证打击感
-            this.renderer.applyImpulse(Math.max(10, Math.min(result.distance * 0.55, 12)))
+            this.renderer.applyImpulse(Math.max(
+                EFFECT_TUNING.impulse.hardDropMin,
+                Math.min(result.distance * EFFECT_TUNING.impulse.hardDropScale, EFFECT_TUNING.impulse.hardDropMax)
+            ))
+            this.lastDropIntensity = Math.min(1, result.distance / 12)
+            this.sound.hardDrop?.(result.distance)
 
             this.lastMoveWasRotate = false
             this.lastMoveWasRotate180 = false
@@ -1128,7 +1206,7 @@ export class TetrisEngine {
         
         this.state = GAME_STATES.GAMEOVER
         if (isWin) {
-            this.sound.milestone() // 胜利音效
+            this.sound.victory?.() // 竞速完成 / 胜利
         } else {
             this.sound.gameOver()
         }
@@ -1142,7 +1220,8 @@ export class TetrisEngine {
             score: this.scoring.score,
             lines: this.scoring.lines,
             timer: this.timer,
-            isWin: isWin
+            isWin: isWin,
+            stats: this.scoring.getStats()
         })
     }
 
@@ -1155,28 +1234,49 @@ export class TetrisEngine {
      * @param {string} fromPlayer - 发送玩家ID
      */
     receiveGarbage(amount, holeColumn, fromPlayer = null) {
-        // 如果 holeColumn 是数组（结构化攻击），则需要拆分处理
-        if (Array.isArray(holeColumn)) {
-            const structure = holeColumn
+        const total = Math.max(0, Math.floor(Number(amount) || 0))
+        if (total <= 0) return false
+
+        // 只有对象结构才是坦克发送的 structure；纯数字数组仍按洞口数组处理
+        const isStructure = Array.isArray(holeColumn) &&
+            holeColumn.some(part => part && typeof part === 'object')
+
+        if (isStructure) {
+            let remaining = total
             let success = true
-            
-            // 🔑 修复：批量处理时暂时禁用状态变化回调，避免多次触发
+
+            // 批量处理时暂时禁用状态变化回调，避免多次触发
             const originalCallback = this.garbageSystem.onStateChange
             this.garbageSystem.onStateChange = null
-            
-            // 遍历结构数组，逐个添加
-            for (const part of structure) {
-                // 递归调用自身处理每一部分
-                const partSuccess = this.receiveGarbage(part.amount, part.holeColumn, fromPlayer)
-                if (!partSuccess) success = false
+
+            try {
+                for (const part of holeColumn) {
+                    if (!part || remaining <= 0) continue
+                    const partAmount = Math.max(0, Math.floor(Number(part.amount) || 0))
+                    const take = Math.min(remaining, partAmount)
+                    if (take <= 0) continue
+
+                    const partSuccess = this.receiveGarbage(
+                        take,
+                        part.holeColumn,
+                        fromPlayer
+                    )
+                    if (!partSuccess) success = false
+                    remaining -= take
+                }
+
+                // structure 比 attack.sent 短时，用随机洞口补齐，绝不丢行
+                if (remaining > 0) {
+                    const partSuccess = this.receiveGarbage(remaining, null, fromPlayer)
+                    if (!partSuccess) success = false
+                }
+            } finally {
+                // 恢复回调并统一触发一次更新
+                this.garbageSystem.onStateChange = originalCallback
             }
-            
-            // 🔑 修复：恢复回调并统一触发一次更新
-            this.garbageSystem.onStateChange = originalCallback
-            if (success) {
-                this.triggerGarbageUpdate()
-            }
-            
+
+            // 即使某一段因容量被截断，也要刷新一次 UI，避免状态看起来没变
+            this.triggerGarbageUpdate()
             return success
         }
 
@@ -1186,7 +1286,7 @@ export class TetrisEngine {
         }
 
         // 使用新的 receiveAttack 方法（双槽位机制）
-        const success = this.garbageSystem.receiveAttack(amount, holeColumn, fromPlayer)
+        const success = this.garbageSystem.receiveAttack(total, holeColumn, fromPlayer)
 
         if (success) {
             // 触发垃圾行队列更新回调（双槽位）
@@ -1208,7 +1308,7 @@ export class TetrisEngine {
 
         // 1. 先尝试抵消左侧垃圾 (TETR.IO 风格：攻击产生时先抵消)
         const cancelled = this.garbageSystem.cancelGarbage(amount)
-        const sent = amount - cancelled
+        const sent = Math.max(0, amount - cancelled)
 
         // 触发抵消回调（用于音效/特效）
         if (cancelled > 0) {
@@ -1286,10 +1386,13 @@ export class TetrisEngine {
 
             // 标记需要重绘
             this.renderer.markDirty()
-            this.renderer.applyImpulse(-Math.min(garbageLines.length * 0.7, 8)) // 恢复向上弹起，并增加力度
+            this.renderer.applyImpulse(-Math.min(
+                garbageLines.length * EFFECT_TUNING.impulse.garbagePerLine,
+                EFFECT_TUNING.impulse.garbageMax
+            )) // 恢复向上弹起，并增加力度
 
-            // 播放音效
-            this.sound.receive?.()
+            // 播放音效：按本次实际插入的垃圾行数增强
+            this.sound.receive?.(garbageLines.length)
 
             // 触发垃圾行队列更新回调（双槽位）
             this.triggerGarbageUpdate()
@@ -1352,6 +1455,7 @@ export class TetrisEngine {
         if (this.aiWorker) {
             this.aiWorker.terminate()
         }
+        this.renderer?.destroy?.()
     }
 
     executeAIAction(action) {

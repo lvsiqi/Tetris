@@ -1,268 +1,913 @@
 import { SOUND_VOLUMES } from '../config/config.js'
+import { AUDIO_MIX } from '../config/audioConfig.js'
 
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+
+/**
+ * 现代方块音效引擎
+ *
+ * 设计目标：
+ * - 不使用外部采样，全部用 Web Audio 合成，避免版权问题
+ * - 点击/落地/锁定由「噪声瞬态 + 低频 body」叠层，接近现代方块游戏的 thock 手感
+ * - 消行/里程碑用带混响的琶音，而不是裸方波
+ * - 每次触发带轻微随机音高/声像，避免机关枪式重复
+ * - 所有声音走 master -> compressor -> destination，防止叠音削波
+ */
 export class SoundManager {
-    constructor() {
-        this.ctx = null
+    constructor(options = {}) {
+        this.ctx = options.context || null
+        this.master = null
+        this.bus = null
+        this.reverbIn = null
+        this.noiseBuffer = null
         this.enabled = true
-        this.lastPlayTime = {} // 用于防抖
+        this.volume = 1
+        this.lastPlayTime = {}
+        this._ownsContext = !options.context
+
+        // 本地采样包（public/sounds/local/manifest.json）
+        this.samples = {}
+        this.sampleGains = {}
+        this.sampleLoadStarted = false
+        this.samplesLoaded = false
+        this.onSamplesLoaded = null
+        this.sampleVolume = AUDIO_MIX.sampleVolume
+    }
+
+    unlock() {
+        if (!this.ctx) return
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {})
+        }
     }
 
     init() {
         if (!this.ctx) {
-            this.ctx = new (window.AudioContext || window.webkitAudioContext)()
+            const AudioCtx = window.AudioContext || window.webkitAudioContext
+            if (!AudioCtx) {
+                this.enabled = false
+                return
+            }
+            this.ctx = new AudioCtx()
+        }
+
+        this.unlock()
+        if (!this.master) {
+            this.buildGraph()
+        }
+        this.loadLocalSamples()
+    }
+
+    buildGraph() {
+        const ctx = this.ctx
+
+        // 动态压缩：叠音时保持干净，不削波
+        const compressor = ctx.createDynamicsCompressor()
+        compressor.threshold.value = AUDIO_MIX.compressor.threshold
+        compressor.knee.value = AUDIO_MIX.compressor.knee
+        compressor.ratio.value = AUDIO_MIX.compressor.ratio
+        compressor.attack.value = AUDIO_MIX.compressor.attack
+        compressor.release.value = AUDIO_MIX.compressor.release
+
+        this.master = ctx.createGain()
+        this.master.gain.value = AUDIO_MIX.master * this.volume
+        this.master.connect(compressor)
+        compressor.connect(ctx.destination)
+
+        // 干声总线
+        this.bus = ctx.createGain()
+        this.bus.gain.value = AUDIO_MIX.bus
+        this.bus.connect(this.master)
+
+        // 短混响：给消行/锁定一点空间感
+        const convolver = ctx.createConvolver()
+        convolver.buffer = this.createImpulseResponse(0.55, 2.6)
+        const wet = ctx.createGain()
+        wet.gain.value = 0.16
+        this.reverbIn = ctx.createGain()
+        this.reverbIn.gain.value = AUDIO_MIX.bus
+        this.reverbIn.connect(convolver)
+        convolver.connect(wet)
+        wet.connect(this.master)
+
+        this.noiseBuffer = this.createNoiseBuffer(1)
+
+        // 切后台时挂起，回来再恢复，避免无意义的音频占用
+        if (typeof document !== 'undefined' && !this._visibilityHandler) {
+            this._visibilityHandler = () => {
+                if (!this.ctx) return
+                if (document.hidden) {
+                    this.ctx.suspend().catch(() => {})
+                } else if (this.enabled) {
+                    this.ctx.resume().catch(() => {})
+                }
+            }
+            document.addEventListener('visibilitychange', this._visibilityHandler)
         }
     }
-    
-    // 简单的防抖检查
-    canPlay(key, minInterval = 50) {
+
+    setEnabled(value) {
+        this.enabled = !!value
+        if (this.enabled) this.unlock()
+    }
+
+    setVolume(value) {
+        this.volume = clamp(Number(value) || 0, 0, 1)
+        if (this.master) {
+            this.master.gain.value = AUDIO_MIX.master * this.volume
+        }
+    }
+
+    destroy() {
+        if (this._visibilityHandler && typeof document !== 'undefined') {
+            document.removeEventListener('visibilitychange', this._visibilityHandler)
+            this._visibilityHandler = null
+        }
+        if (this._ownsContext && this.ctx) {
+            this.ctx.close().catch(() => {})
+            this.ctx = null
+        }
+    }
+
+    trim(key) {
+        return AUDIO_MIX.events[key]?.trim ?? 1
+    }
+
+    throttle(key) {
+        return AUDIO_MIX.events[key]?.throttle ?? 20
+    }
+
+    createNoiseBuffer(seconds) {
+        const ctx = this.ctx
+        const length = Math.max(1, Math.floor(ctx.sampleRate * seconds))
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+        const data = buffer.getChannelData(0)
+        for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1
+        }
+        return buffer
+    }
+
+    createImpulseResponse(seconds, decay) {
+        const ctx = this.ctx
+        const length = Math.max(1, Math.floor(ctx.sampleRate * seconds))
+        const buffer = ctx.createBuffer(2, length, ctx.sampleRate)
+        for (let channel = 0; channel < 2; channel++) {
+            const data = buffer.getChannelData(channel)
+            for (let i = 0; i < length; i++) {
+                const t = i / length
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay)
+            }
+        }
+        return buffer
+    }
+
+    resolveUrl(path) {
+        try {
+            return new URL(path, document.baseURI || window.location.href).href
+        } catch (e) {
+            return path
+        }
+    }
+
+    normalizeBuffer(buffer) {
+        let peak = 0
+        for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+            const data = buffer.getChannelData(channel)
+            for (let i = 0; i < data.length; i++) {
+                const value = Math.abs(data[i])
+                if (value > peak) peak = value
+            }
+        }
+        if (!peak || peak <= 0.9) return buffer
+
+        const scale = 0.9 / peak
+        const normalized = this.ctx.createBuffer(
+            buffer.numberOfChannels,
+            buffer.length,
+            buffer.sampleRate
+        )
+        for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+            const source = buffer.getChannelData(channel)
+            const target = normalized.getChannelData(channel)
+            for (let i = 0; i < source.length; i++) {
+                target[i] = source[i] * scale
+            }
+        }
+        return normalized
+    }
+
+    /**
+     * 可选的本地采样包。只读取用户自己放在 public/sounds/local/ 的文件，
+     * 仓库不会提交这些音频；缺失时全部回退到合成音。
+     */
+    loadLocalSamples() {
+        if (this.sampleLoadStarted) return
+        this.sampleLoadStarted = true
+        if (typeof fetch !== 'function' || typeof document === 'undefined') return
+
+        fetch(this.resolveUrl('sounds/local/manifest.json'), { cache: 'no-store' })
+            .then((response) => (response.ok ? response.json() : null))
+            .then(async (manifest) => {
+                if (!manifest || typeof manifest !== 'object') return
+
+                const entries = Object.entries(manifest)
+                await Promise.all(
+                    entries.map(async ([key, value]) => {
+                        const file = typeof value === 'string' ? value : value?.file
+                        if (!file) return
+                        const gain = typeof value === 'object' ? Number(value.gain) : 1
+                        try {
+                            const response = await fetch(this.resolveUrl(file))
+                            if (!response.ok) return
+                            const data = await response.arrayBuffer()
+                            const buffer = await this.ctx.decodeAudioData(data)
+                            this.samples[key] = this.normalizeBuffer(buffer)
+                            this.sampleGains[key] = Number.isFinite(gain) ? gain : 1
+                        } catch (e) {
+                            // 单个文件损坏/缺失不影响其他音效
+                        }
+                    })
+                )
+
+                this.samplesLoaded = Object.keys(this.samples).length > 0
+                this.onSamplesLoaded?.(Object.keys(this.samples))
+            })
+            .catch(() => {})
+    }
+
+    getSample(keys) {
+        const list = Array.isArray(keys) ? keys : [keys]
+        for (const key of list) {
+            if (this.samples[key]) return { key, buffer: this.samples[key] }
+        }
+        return null
+    }
+
+    playSample(keys, volume, options = {}) {
+        if (!this.ctx || volume <= 0) return false
+        const found = this.getSample(keys)
+        if (!found) return false
+
+        const source = this.ctx.createBufferSource()
+        source.buffer = found.buffer
+        if (options.rate) {
+            source.playbackRate.value = clamp(options.rate, 0.75, 1.35)
+        }
+
+        const gain = this.ctx.createGain()
+        gain.gain.value = volume * (this.sampleGains[found.key] ?? 1)
+        source.connect(gain)
+        this.connectVoice(gain, options.pan || 0, options.reverb || 0)
+        source.start()
+        return true
+    }
+
+    /** 防抖：同一类音效的最小间隔（毫秒） */
+    canPlay(key, minInterval = 20) {
         const now = Date.now()
-        if (this.lastPlayTime[key] && (now - this.lastPlayTime[key] < minInterval)) {
+        if (this.lastPlayTime[key] && now - this.lastPlayTime[key] < minInterval) {
             return false
         }
         this.lastPlayTime[key] = now
         return true
     }
 
-    playTone(freq, type, duration, vol = 0.1) {
-        if (!this.enabled) return
-        // 旋转音效防抖
-        if (type === 'sine' && duration === 0.05 && !this.canPlay('rotate', 50)) return
-
+    ready(key, minInterval) {
+        if (!this.enabled) return false
+        // 后台时不再排新声音，避免恢复瞬间集中爆发
+        if (typeof document !== 'undefined' && document.hidden) return false
         this.init()
-        if (this.ctx.state === 'suspended') this.ctx.resume()
-        
-        const osc = this.ctx.createOscillator()
-        const gain = this.ctx.createGain()
-        
-        osc.type = type
-        osc.frequency.setValueAtTime(freq, this.ctx.currentTime)
-        
-        gain.gain.setValueAtTime(vol, this.ctx.currentTime)
-        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration)
-        
-        osc.connect(gain)
-        gain.connect(this.ctx.destination)
-        
-        osc.start()
-        osc.stop(this.ctx.currentTime + duration)
+        if (!this.ctx) return false
+        return this.canPlay(key, minInterval === undefined ? this.throttle(key) : minInterval)
     }
 
-    playPercussion(startFreq, endFreq, type, duration, vol) {
-        if (!this.enabled) return
-        this.init()
-        if (this.ctx.state === 'suspended') this.ctx.resume()
-        
-        const osc = this.ctx.createOscillator()
-        const gain = this.ctx.createGain()
-        
-        osc.type = type
-        osc.frequency.setValueAtTime(startFreq, this.ctx.currentTime)
-        osc.frequency.exponentialRampToValueAtTime(endFreq, this.ctx.currentTime + duration)
-        
-        // 快速起音和衰减，模拟硬物撞击
-        gain.gain.setValueAtTime(0, this.ctx.currentTime)
-        gain.gain.linearRampToValueAtTime(vol, this.ctx.currentTime + 0.002)
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration)
-        
-        osc.connect(gain)
-        gain.connect(this.ctx.destination)
-        
-        osc.start()
-        osc.stop(this.ctx.currentTime + duration)
+    jitter(amount = 0.02) {
+        return 1 + (Math.random() * 2 - 1) * amount
     }
 
-    move() {
-        // 移动音效：清脆的机械"咔"声 (Tetris.io 风格)
-        if (!this.canPlay('move', 50)) return
-        // 使用方波 (square) 产生机械感，快速扫频 (600Hz -> 100Hz) 产生打击感
-        this.playPercussion(600, 100, 'square', 0.03, SOUND_VOLUMES.MOVE)
-    }
+    connectVoice(node, pan = 0, reverb = 0) {
+        const ctx = this.ctx
+        let output = node
 
-    rotate() {
-        this.playTone(500, 'sine', 0.05, SOUND_VOLUMES.ROTATE)
-    }
-
-    land() {
-        // 触底音效：沉闷的"笃"声 (Tetris.io 风格)
-        // 低频正弦波快速下潜，音量较小，不喧宾夺主
-        this.playPercussion(350, 50, 'sine', 0.03, SOUND_VOLUMES.LAND)
-    }
-
-    drop() {
-        // 锁定音效：干脆的撞击声 (Tetris.io 风格)
-        // 降低起始频率避免"啾"声，使用锯齿波 (sawtooth) 增加粗糙感和冲击力
-        // 频率快速下潜 (220Hz -> 20Hz)，模拟重物落地的短促低音
-        this.playPercussion(220, 20, 'sawtooth', 0.04, SOUND_VOLUMES.DROP)
-    }
-    
-    clear(lines) {
-        if (!this.enabled) return
-        this.init()
-        if (this.ctx.state === 'suspended') this.ctx.resume()
-
-        const now = this.ctx.currentTime
-        const types = ['sine', 'square', 'triangle', 'sawtooth']
-        const type = types[Math.min(lines - 1, 3)]
-        
-        // 简单的琶音效果
-        for(let i = 0; i < lines + 2; i++) {
-            const osc = this.ctx.createOscillator()
-            const gain = this.ctx.createGain()
-            
-            osc.type = type
-            // 频率随消除行数增加
-            osc.frequency.setValueAtTime(440 + (i * 100) + (lines * 100), now + i * 0.08)
-            
-            gain.gain.setValueAtTime(SOUND_VOLUMES.CLEAR, now + i * 0.08)
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3)
-            
-            osc.connect(gain)
-            gain.connect(this.ctx.destination)
-            
-            osc.start(now + i * 0.08)
-            osc.stop(now + i * 0.08 + 0.3)
-        }
-    }
-    
-    gameOver() {
-        if (!this.enabled) return
-        this.init()
-        if (this.ctx.state === 'suspended') this.ctx.resume()
-
-        const now = this.ctx.currentTime
-        
-        // 熄火声：低沉的三角波下潜，模拟能量耗尽
-        const bassOsc = this.ctx.createOscillator()
-        const bassGain = this.ctx.createGain()
-        bassOsc.type = 'triangle'
-        bassOsc.frequency.setValueAtTime(150, now) 
-        bassOsc.frequency.exponentialRampToValueAtTime(40, now + 0.8) // 快速下潜
-        
-        bassGain.gain.setValueAtTime(0, now)
-        bassGain.gain.linearRampToValueAtTime(SOUND_VOLUMES.GAME_OVER, now + 0.1)
-        bassGain.gain.linearRampToValueAtTime(0, now + 0.8)
-        
-        bassOsc.connect(bassGain)
-        bassGain.connect(this.ctx.destination)
-        bassOsc.start(now)
-        bassOsc.stop(now + 0.8)
-    }
-
-    pause() {
-        this.playTone(400, 'sine', 0.1, SOUND_VOLUMES.PAUSE)
-        setTimeout(() => this.playTone(300, 'sine', 0.1, SOUND_VOLUMES.PAUSE), 100)
-    }
-
-    resume() {
-        this.playTone(300, 'sine', 0.1, SOUND_VOLUMES.RESUME)
-        setTimeout(() => this.playTone(400, 'sine', 0.1, SOUND_VOLUMES.RESUME), 100)
-    }
-
-    explode() {
-        if (!this.enabled) return
-        this.init()
-        if (this.ctx.state === 'suspended') this.ctx.resume()
-        
-        const bufferSize = this.ctx.sampleRate * 0.5
-        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate)
-        const data = buffer.getChannelData(0)
-        for (let i = 0; i < bufferSize; i++) {
-            data[i] = Math.random() * 2 - 1
+        if (ctx.createStereoPanner) {
+            const panner = ctx.createStereoPanner()
+            panner.pan.value = clamp(pan, -1, 1)
+            output.connect(panner)
+            output = panner
         }
 
-        const noise = this.ctx.createBufferSource()
-        noise.buffer = buffer
+        output.connect(this.bus)
 
-        const noiseFilter = this.ctx.createBiquadFilter()
-        noiseFilter.type = 'lowpass'
-        noiseFilter.frequency.value = 1000
-        noiseFilter.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.5)
-
-        const noiseGain = this.ctx.createGain()
-        noiseGain.gain.setValueAtTime(SOUND_VOLUMES.EXPLODE, this.ctx.currentTime)
-        noiseGain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5)
-
-        noise.connect(noiseFilter)
-        noiseFilter.connect(noiseGain)
-        noiseGain.connect(this.ctx.destination)
-        noise.start()
-    }
-
-    milestone() {
-        if (!this.enabled) return
-        this.init()
-        if (this.ctx.state === 'suspended') this.ctx.resume()
-
-        const now = this.ctx.currentTime
-        // 播放一个大调三和弦 (C Major: C4, E4, G4, C5)
-        const notes = [523.25, 659.25, 783.99, 1046.50]
-
-        notes.forEach((freq, i) => {
-            const osc = this.ctx.createOscillator()
-            const gain = this.ctx.createGain()
-
-            osc.type = 'sine'
-            osc.frequency.value = freq
-
-            // 依次播放，形成琶音
-            const startTime = now + i * 0.1
-
-            gain.gain.setValueAtTime(0, startTime)
-            gain.gain.linearRampToValueAtTime(SOUND_VOLUMES.MILESTONE, startTime + 0.05)
-            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.8)
-
-            osc.connect(gain)
-            gain.connect(this.ctx.destination)
-
-            osc.start(startTime)
-            osc.stop(startTime + 0.8)
-        })
+        if (reverb > 0 && this.reverbIn) {
+            const send = ctx.createGain()
+            send.gain.value = clamp(reverb, 0, 1)
+            output.connect(send)
+            send.connect(this.reverbIn)
+        }
     }
 
     /**
-     * 垃圾行突出音效（TETR.IO 风格）
-     * 播放威胁性的"警报"音效，提醒玩家垃圾行已插入
+     * 单个音调声部
+     * @param {object} options
      */
-    receive() {
-        if (!this.enabled) return
-        // 防止高频触发时音效堆叠
-        if (!this.canPlay('receive', 100)) return
+    tone(options = {}) {
+        if (!this.ctx) return
+        const {
+            type = 'sine',
+            freq = 440,
+            freqEnd = null,
+            duration = 0.1,
+            gain = 0.08,
+            attack = 0.002,
+            pan = 0,
+            reverb = 0,
+            start = 0,
+            filterType = null,
+            filterFreq = null,
+            filterEnd = null,
+            q = 0.8
+        } = options
 
-        this.init()
-        if (this.ctx.state === 'suspended') this.ctx.resume()
+        if (gain <= 0) return
+        const ctx = this.ctx
+        const t = ctx.currentTime + start
 
-        const now = this.ctx.currentTime
+        const osc = ctx.createOscillator()
+        osc.type = type
+        osc.frequency.setValueAtTime(Math.max(1, freq), t)
+        if (freqEnd) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), t + duration)
+        }
 
-        // 第一段：低频警报音（模拟威胁来袭）
-        const osc1 = this.ctx.createOscillator()
-        const gain1 = this.ctx.createGain()
-        osc1.type = 'sawtooth' // 锯齿波产生刺耳的警告感
-        osc1.frequency.setValueAtTime(180, now)
-        osc1.frequency.exponentialRampToValueAtTime(120, now + 0.15)
+        let node = osc
+        if (filterType) {
+            const filter = ctx.createBiquadFilter()
+            filter.type = filterType
+            filter.frequency.setValueAtTime(filterFreq || 1200, t)
+            if (filterEnd) {
+                filter.frequency.exponentialRampToValueAtTime(Math.max(20, filterEnd), t + duration)
+            }
+            filter.Q.value = q
+            node.connect(filter)
+            node = filter
+        }
 
-        gain1.gain.setValueAtTime(0, now)
-        gain1.gain.linearRampToValueAtTime(SOUND_VOLUMES.RECEIVE_LOW, now + 0.02)
-        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.15)
+        const envelope = ctx.createGain()
+        envelope.gain.setValueAtTime(0.0001, t)
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, gain), t + Math.min(attack, duration * 0.5))
+        envelope.gain.exponentialRampToValueAtTime(0.0001, t + duration)
 
-        osc1.connect(gain1)
-        gain1.connect(this.ctx.destination)
-        osc1.start(now)
-        osc1.stop(now + 0.15)
+        node.connect(envelope)
+        this.connectVoice(envelope, pan, reverb)
 
-        // 第二段：高频刺耳音（强调危险）
-        const osc2 = this.ctx.createOscillator()
-        const gain2 = this.ctx.createGain()
-        osc2.type = 'square' // 方波增加紧张感
-        osc2.frequency.setValueAtTime(800, now + 0.08)
-        osc2.frequency.exponentialRampToValueAtTime(400, now + 0.2)
+        osc.start(t)
+        osc.stop(t + duration + 0.03)
+    }
 
-        gain2.gain.setValueAtTime(0, now + 0.08)
-        gain2.gain.linearRampToValueAtTime(SOUND_VOLUMES.RECEIVE_HIGH, now + 0.1)
-        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.2)
+    /** 噪声瞬态：点击、thock、爆炸的核心 */
+    noise(options = {}) {
+        if (!this.ctx || !this.noiseBuffer) return
+        const {
+            duration = 0.05,
+            gain = 0.05,
+            filterType = 'bandpass',
+            freq = 2000,
+            freqEnd = null,
+            q = 1,
+            attack = 0.001,
+            pan = 0,
+            reverb = 0,
+            start = 0
+        } = options
 
-        osc2.connect(gain2)
-        gain2.connect(this.ctx.destination)
-        osc2.start(now + 0.08)
-        osc2.stop(now + 0.2)
+        if (gain <= 0) return
+        const ctx = this.ctx
+        const t = ctx.currentTime + start
+
+        const source = ctx.createBufferSource()
+        source.buffer = this.noiseBuffer
+
+        const filter = ctx.createBiquadFilter()
+        filter.type = filterType
+        filter.frequency.setValueAtTime(Math.max(20, freq), t)
+        if (freqEnd) {
+            filter.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t + duration)
+        }
+        filter.Q.value = q
+
+        const envelope = ctx.createGain()
+        envelope.gain.setValueAtTime(0.0001, t)
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, gain), t + Math.min(attack, duration * 0.5))
+        envelope.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+
+        source.connect(filter)
+        filter.connect(envelope)
+        this.connectVoice(envelope, pan, reverb)
+
+        source.start(t)
+        source.stop(t + duration + 0.02)
+    }
+
+    /** 低频 thump：落地、锁定、撞击的 body */
+    thump(freq, freqEnd, duration, gain, pan = 0, reverb = 0) {
+        this.tone({
+            type: 'sine',
+            freq,
+            freqEnd,
+            duration,
+            gain,
+            attack: 0.001,
+            pan,
+            reverb
+        })
+    }
+
+    // ============================================================
+    // 游戏音效
+    // ============================================================
+
+    move(direction = 0) {
+        if (!this.ready('move')) return
+        const v = SOUND_VOLUMES.MOVE * this.trim('move')
+        const pan = clamp(direction * 0.16, -0.3, 0.3) + (Math.random() - 0.5) * 0.06
+        const pitch = this.jitter(0.03)
+
+        if (this.playSample('move', v * this.sampleVolume, { rate: pitch, pan })) return
+
+        this.noise({
+            duration: 0.012,
+            gain: v * 0.5,
+            filterType: 'bandpass',
+            freq: 3400 * pitch,
+            q: 1.2,
+            pan
+        })
+        this.tone({
+            type: 'triangle',
+            freq: 1500 * pitch,
+            freqEnd: 980,
+            duration: 0.02,
+            gain: v * 0.32,
+            pan
+        })
+    }
+
+    rotate(direction = 0) {
+        if (!this.ready('rotate')) return
+        const v = SOUND_VOLUMES.ROTATE * this.trim('rotate')
+        const pan = clamp(direction * 0.1, -0.2, 0.2)
+        const pitch = this.jitter(0.025)
+
+        if (this.playSample('rotate', v * this.sampleVolume, { rate: pitch, pan })) return
+
+        this.noise({
+            duration: 0.018,
+            gain: v * 0.55,
+            filterType: 'bandpass',
+            freq: 2300 * pitch,
+            q: 1.6,
+            pan
+        })
+        this.tone({
+            type: 'sine',
+            freq: 560 * pitch,
+            freqEnd: 420,
+            duration: 0.05,
+            gain: v * 0.8,
+            pan,
+            reverb: 0.06
+        })
+    }
+
+    land() {
+        // 触底只留一个很轻的木质轻点，不做低频轰鸣
+        if (!this.ready('land')) return
+        const v = SOUND_VOLUMES.LAND * this.trim('land')
+        if (this.playSample('land', v * this.sampleVolume)) return
+        this.tone({
+            type: 'sine',
+            freq: 170,
+            freqEnd: 120,
+            duration: 0.028,
+            gain: v * 0.28,
+            attack: 0.001
+        })
+        this.noise({
+            duration: 0.014,
+            gain: v * 0.07,
+            filterType: 'lowpass',
+            freq: 520,
+            freqEnd: 260,
+            q: 0.6
+        })
+    }
+
+    drop(intensity = 0) {
+        // 默认锁定：干净的中频 tock，没有 sub 拖尾，也没有明显混响
+        if (!this.ready('drop')) return
+        const v = SOUND_VOLUMES.DROP * this.trim('drop')
+        const pitch = this.jitter(0.01) * (1 - clamp(intensity, 0, 1) * 0.035)
+        const punch = 1 + clamp(intensity, 0, 1) * 0.25
+
+        if (this.playSample(['lock', 'drop'], v * this.sampleVolume * punch, { rate: 1 / pitch })) return
+
+        this.tone({
+            type: 'triangle',
+            freq: 220 * pitch,
+            freqEnd: 145,
+            duration: 0.042,
+            gain: v * 0.26 * punch,
+            attack: 0.001
+        })
+        this.noise({
+            duration: 0.016,
+            gain: v * 0.045 * (1 + clamp(intensity, 0, 1) * 0.25),
+            filterType: 'bandpass',
+            freq: 1500 * pitch,
+            freqEnd: 1100,
+            q: 1.8
+        })
+        this.noise({
+            duration: 0.01,
+            gain: v * 0.03,
+            filterType: 'lowpass',
+            freq: 480,
+            freqEnd: 300,
+            q: 0.6
+        })
+    }
+
+    dropTight() {
+        // 备选锁定：更短更亮的中频 click，无 sub、无长混响
+        if (!this.ready('dropTight')) return
+        const v = SOUND_VOLUMES.DROP * this.trim('dropTight')
+        const pitch = this.jitter(0.012)
+
+        if (this.playSample(['lock', 'drop'], v * this.sampleVolume)) return
+
+        this.tone({
+            type: 'triangle',
+            freq: 300 * pitch,
+            freqEnd: 190,
+            duration: 0.026,
+            gain: v * 0.22,
+            attack: 0.001
+        })
+        this.noise({
+            duration: 0.012,
+            gain: v * 0.05,
+            filterType: 'bandpass',
+            freq: 2100,
+            freqEnd: 1500,
+            q: 1.6
+        })
+    }
+
+    hardDrop(distance = 4) {
+        // 硬降 whoosh；真正的落点由随后的 drop() 锁定音完成
+        if (!this.ready('hardDrop')) return
+        const v = SOUND_VOLUMES.DROP * this.trim('hardDrop')
+        const strength = clamp(distance / 12, 0.4, 1)
+
+        if (this.playSample(['hardDrop', 'harddrop'], v * this.sampleVolume * strength)) return
+
+        this.noise({
+            duration: 0.08,
+            gain: v * 0.14 * strength,
+            filterType: 'bandpass',
+            freq: 400,
+            freqEnd: 2600,
+            q: 1.1
+        })
+        this.thump(95, 55, 0.1, v * 0.12 * strength)
+    }
+
+    hold() {
+        if (!this.ready('hold')) return
+        const v = SOUND_VOLUMES.ROTATE * this.trim('hold')
+        if (this.playSample('hold', v * this.sampleVolume)) return
+        this.tone({
+            type: 'sine',
+            freq: 780,
+            freqEnd: 620,
+            duration: 0.055,
+            gain: v * 0.7
+        })
+        this.tone({
+            type: 'sine',
+            freq: 520,
+            freqEnd: 440,
+            duration: 0.05,
+            gain: v * 0.4,
+            start: 0.05
+        })
+    }
+
+    clear(lines, combo = 0, spinType = null, flags = {}) {
+        if (!this.ready('clear')) return
+        const count = clamp(lines, 1, 4)
+        const v = SOUND_VOLUMES.CLEAR * this.trim('clear')
+        // 连击越高，和弦整体上扬；第一次消行保持基准音高
+        const lift = Math.pow(2, Math.min(Math.max(combo - 1, 0), 6) / 12)
+
+        const chords = {
+            1: [659.25, 987.77],
+            2: [587.33, 880.0, 1174.66],
+            3: [523.25, 783.99, 1046.5, 1318.51],
+            4: [523.25, 659.25, 783.99, 1046.5, 1318.51]
+        }
+        const notes = chords[count] || chords[1]
+
+        if (this.playSample([`clear${count}`, 'clear'], v * this.sampleVolume, { rate: lift })) return
+
+        notes.forEach((freq, index) => {
+            this.tone({
+                type: index % 2 === 0 ? 'sine' : 'triangle',
+                freq: freq * lift,
+                duration: count === 4 ? 0.6 : 0.42,
+                gain: v * (count === 4 ? 0.32 : 0.3),
+                attack: 0.004,
+                start: index * 0.045,
+                pan: (index / Math.max(1, notes.length - 1) - 0.5) * 0.35,
+                reverb: 0.28
+            })
+        })
+
+        if (count === 4) {
+            this.thump(130.81, 130.81, 0.5, v * 0.35, 0, 0.2)
+            this.noise({
+                duration: 0.32,
+                gain: v * 0.12,
+                filterType: 'highpass',
+                freq: 6000,
+                q: 0.7,
+                reverb: 0.25
+            })
+        } else if (count >= 2) {
+            this.noise({
+                duration: 0.18,
+                gain: v * 0.06,
+                filterType: 'highpass',
+                freq: 5000,
+                q: 0.8,
+                start: 0.03,
+                reverb: 0.2
+            })
+        }
+
+        // T-Spin / All-Spin 额外加一层高音闪光，不和普通消行混淆
+        if (spinType) {
+            this.tone({
+                type: 'sine',
+                freq: 1568 * lift,
+                duration: 0.22,
+                gain: v * 0.055,
+                start: 0.04,
+                reverb: 0.35,
+                pan: 0.15
+            })
+        }
+
+        // B2B：加一层五度，让连续高难度消行更“厚”
+        if (flags.b2b) {
+            this.tone({
+                type: 'triangle',
+                freq: (notes[0] * 1.5) * lift,
+                duration: 0.5,
+                gain: v * 0.1,
+                start: 0.02,
+                reverb: 0.3
+            })
+        }
+
+        // Perfect Clear：高音闪光 + 更长的尾音
+        if (flags.perfect) {
+            this.tone({
+                type: 'sine',
+                freq: 2093 * lift,
+                duration: 0.36,
+                gain: v * 0.09,
+                start: 0.08,
+                reverb: 0.45,
+                pan: -0.1
+            })
+            this.tone({
+                type: 'sine',
+                freq: 1046.5 * lift,
+                duration: 0.55,
+                gain: v * 0.08,
+                start: 0.02,
+                reverb: 0.4
+            })
+        }
+    }
+
+    countdown(step = 3) {
+        if (!this.ready('countdown')) return
+        const v = SOUND_VOLUMES.COUNTDOWN * this.trim('countdown')
+        const pitches = { 3: 520, 2: 620, 1: 740 }
+        const freq = pitches[step] || 520
+        this.tone({
+            type: 'sine',
+            freq,
+            freqEnd: freq * 1.06,
+            duration: 0.07,
+            gain: v,
+            attack: 0.002,
+            reverb: 0.1
+        })
+    }
+
+    go() {
+        if (!this.ready('go')) return
+        const v = SOUND_VOLUMES.GO * this.trim('go')
+        this.tone({ type: 'sine', freq: 880, duration: 0.1, gain: v * 0.6, reverb: 0.15 })
+        this.tone({ type: 'sine', freq: 1320, duration: 0.14, gain: v * 0.45, start: 0.05, reverb: 0.2 })
+    }
+
+    levelUp() {
+        if (!this.ready('levelUp')) return
+        const v = SOUND_VOLUMES.LEVEL_UP * this.trim('levelUp')
+        const notes = [523.25, 659.25, 783.99]
+        notes.forEach((freq, index) => {
+            this.tone({
+                type: 'triangle',
+                freq,
+                duration: 0.3,
+                gain: v * 0.3,
+                start: 0.06 + index * 0.06,
+                reverb: 0.25
+            })
+        })
+    }
+
+    victory() {
+        if (!this.ready('victory')) return
+        const v = SOUND_VOLUMES.VICTORY * this.trim('victory')
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51]
+        notes.forEach((freq, index) => {
+            this.tone({
+                type: 'triangle',
+                freq,
+                duration: 0.8,
+                gain: v * 0.3,
+                start: index * 0.09,
+                pan: (index / (notes.length - 1) - 0.5) * 0.45,
+                reverb: 0.4
+            })
+        })
+        this.thump(130.81, 130.81, 0.7, v * 0.3, 0, 0.3)
+    }
+
+    receive(amount = 1) {
+        if (!this.ready('receive')) return
+        const receiveTrim = this.trim('receive')
+        const impact = clamp(Number(amount) || 1, 1, 8)
+        const strength = 1 + ((impact - 1) / 7) * 0.35
+        const low = SOUND_VOLUMES.RECEIVE_LOW * receiveTrim * strength
+        const high = SOUND_VOLUMES.RECEIVE_HIGH * receiveTrim
+
+        if (this.playSample('receive', low * this.sampleVolume)) return
+
+        // 低频警报
+        this.tone({
+            type: 'sawtooth',
+            freq: 170,
+            freqEnd: 105,
+            duration: 0.18,
+            gain: low * 0.5,
+            filterType: 'lowpass',
+            filterFreq: 760,
+            reverb: 0.12
+        })
+        this.thump(95, 55, 0.2, low * 0.45, 0, 0.1)
+        // 高频提示，不刺耳
+        this.tone({
+            type: 'square',
+            freq: 520,
+            freqEnd: 390,
+            duration: 0.07,
+            gain: high * 0.45,
+            start: 0.06,
+            filterType: 'lowpass',
+            filterFreq: 1900
+        })
+        // 大额攻击追加一次更低的警报脉冲
+        if (impact >= 6) {
+            this.tone({
+                type: 'sawtooth',
+                freq: 140,
+                freqEnd: 90,
+                duration: 0.14,
+                gain: low * 0.28,
+                start: 0.12,
+                filterType: 'lowpass',
+                filterFreq: 600
+            })
+        }
+    }
+
+    explode() {
+        if (!this.ready('explode')) return
+        const v = SOUND_VOLUMES.EXPLODE * this.trim('explode')
+
+        if (this.playSample('explode', v * this.sampleVolume)) return
+
+        this.noise({
+            duration: 0.55,
+            gain: v * 0.62,
+            filterType: 'lowpass',
+            freq: 1900,
+            freqEnd: 80,
+            q: 0.9,
+            reverb: 0.25
+        })
+        this.thump(85, 28, 0.5, v * 0.5, 0, 0.3)
+        this.noise({
+            duration: 0.05,
+            gain: v * 0.18,
+            filterType: 'highpass',
+            freq: 2200
+        })
+    }
+
+    milestone() {
+        if (!this.ready('milestone')) return
+        const v = SOUND_VOLUMES.MILESTONE * this.trim('milestone')
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51]
+
+        if (this.playSample('milestone', v * this.sampleVolume)) return
+
+        notes.forEach((freq, index) => {
+            this.tone({
+                type: 'triangle',
+                freq,
+                duration: 0.7,
+                gain: v * 0.32,
+                attack: 0.006,
+                start: index * 0.07,
+                pan: (index / (notes.length - 1) - 0.5) * 0.4,
+                reverb: 0.4
+            })
+        })
+        this.thump(130.81, 130.81, 0.6, v * 0.3, 0, 0.3)
+    }
+
+    gameOver() {
+        if (!this.ready('gameOver')) return
+        const v = SOUND_VOLUMES.GAME_OVER * this.trim('gameOver')
+
+        if (this.playSample('gameOver', v * this.sampleVolume)) return
+
+        this.tone({
+            type: 'triangle',
+            freq: 220,
+            freqEnd: 55,
+            duration: 0.9,
+            gain: v * 0.5,
+            attack: 0.01,
+            reverb: 0.3
+        })
+        this.tone({
+            type: 'sine',
+            freq: 110,
+            freqEnd: 34,
+            duration: 1.0,
+            gain: v * 0.32,
+            attack: 0.01,
+            reverb: 0.35
+        })
+        this.noise({
+            duration: 0.75,
+            gain: v * 0.14,
+            filterType: 'lowpass',
+            freq: 1200,
+            freqEnd: 90,
+            q: 0.8,
+            reverb: 0.2
+        })
+    }
+
+    pause() {
+        if (!this.ready('pause')) return
+        const v = SOUND_VOLUMES.PAUSE * this.trim('pause')
+        if (this.playSample('pause', v * this.sampleVolume)) return
+        this.tone({ type: 'sine', freq: 440, freqEnd: 660, duration: 0.09, gain: v * 0.7, reverb: 0.15 })
+        this.tone({ type: 'sine', freq: 660, freqEnd: 880, duration: 0.08, gain: v * 0.4, start: 0.07, reverb: 0.15 })
+    }
+
+    resume() {
+        if (!this.ready('resume')) return
+        const v = SOUND_VOLUMES.RESUME * this.trim('resume')
+        if (this.playSample('resume', v * this.sampleVolume)) return
+        this.tone({ type: 'sine', freq: 660, freqEnd: 440, duration: 0.09, gain: v * 0.7, reverb: 0.15 })
+        this.tone({ type: 'sine', freq: 440, freqEnd: 660, duration: 0.08, gain: v * 0.4, start: 0.07, reverb: 0.15 })
+    }
+
+    /** 兼容旧调用：直接播放一个音 */
+    playTone(freq, type, duration, vol = 0.1) {
+        if (!this.ready('tone')) return
+        this.tone({ type, freq, duration, gain: vol, reverb: 0.05 })
     }
 }

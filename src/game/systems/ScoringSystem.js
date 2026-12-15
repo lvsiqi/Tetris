@@ -11,6 +11,14 @@ export class ScoringSystem {
         this.level = 1
         this.combo = 0
         this.b2b = false
+
+        // 赛后统计
+        this.pieces = 0
+        this.maxCombo = 0
+        this.tSpins = 0
+        this.miniTSpins = 0
+        this.perfectClears = 0
+        this.clearDistribution = [0, 0, 0, 0, 0] // 按消行数 0-4 统计
     }
 
     reset() {
@@ -19,6 +27,18 @@ export class ScoringSystem {
         this.level = 1
         this.combo = 0
         this.b2b = false
+
+        this.pieces = 0
+        this.maxCombo = 0
+        this.tSpins = 0
+        this.miniTSpins = 0
+        this.perfectClears = 0
+        this.clearDistribution = [0, 0, 0, 0, 0]
+    }
+
+    /** 每锁定一个方块调用一次，用于计算 PPS */
+    registerPiece() {
+        this.pieces += 1
     }
 
     calculate(rowCount, spinType, arena, hasExploded = false) {
@@ -46,8 +66,8 @@ export class ScoringSystem {
             specialEvent = `${spinType}-${rowCount}`
             if (rowCount > 0) {
                 roundScore = SCORING.ALL_SPIN_PER_LINE * rowCount * scoreMultiplier
-                isDifficult = true
             }
+            isDifficult = true
         } else {
             roundScore = SCORING.BASE[rowCount] * scoreMultiplier
             if (rowCount === 4) {
@@ -89,6 +109,21 @@ export class ScoringSystem {
 
         // Update Combo (由 ScoringSystem 统一管理)
         this.combo = calculateCombo(this.combo, rowCount, spinType)
+        this.maxCombo = Math.max(this.maxCombo, this.combo)
+
+        // 赛后统计：消行分布 / T-Spin / Perfect Clear
+        if (rowCount > 0) {
+            this.clearDistribution[rowCount] += 1
+        }
+        if (spinType === 't-spin') {
+            this.tSpins += 1
+        } else if (spinType === 't-spin-mini') {
+            this.tSpins += 1
+            this.miniTSpins += 1
+        }
+        if (isPerfectClear) {
+            this.perfectClears += 1
+        }
 
         this.score += roundScore
         this.lines += rowCount
@@ -124,7 +159,13 @@ export class ScoringSystem {
             score: this.score,
             lines: this.lines,
             level: this.level,
-            combo: this.combo
+            combo: this.combo,
+            pieces: this.pieces,
+            maxCombo: this.maxCombo,
+            tSpins: this.tSpins,
+            miniTSpins: this.miniTSpins,
+            perfectClears: this.perfectClears,
+            clearDistribution: [...this.clearDistribution]
         }
     }
 }

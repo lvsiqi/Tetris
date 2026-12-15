@@ -1,5 +1,5 @@
 <template>
-  <div class="garbage-queue-wrapper">
+  <div class="garbage-queue-wrapper" :style="{ '--attack-color': outgoingColor }">
     <!-- 40行竞速模式：左侧显示进度条 -->
     <div
       v-if="gameMode === 'SPRINT'"
@@ -17,10 +17,6 @@
         <div class="tank-markers">
           <div v-for="i in 4" :key="i" class="marker"></div>
         </div>
-      </div>
-      <div class="queue-label sprint-label sprint-label-bottom">
-        <span class="label-value">{{ lines }}</span>
-        <span class="label-text">/40</span>
       </div>
     </div>
 
@@ -264,7 +260,7 @@ export default {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 100;
+  z-index: var(--z-board-fx, 100);
 }
 
 /* 攻击特效 */
@@ -288,10 +284,11 @@ export default {
 
 .attack-number {
   color: #fff;
-  font-family: 'Orbitron', sans-serif;
-  font-weight: 900;
-  font-size: 24px;
-  text-shadow: 0 0 10px #4488ff, 0 0 20px #4488ff;
+  font-family: var(--font-num), var(--font-ui);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 12px var(--attack-color, var(--fx-cyan)), 0 0 26px var(--attack-color, var(--fx-cyan));
   margin-right: 10px;
   font-style: italic;
 }
@@ -299,9 +296,9 @@ export default {
 .meteor-trail {
   width: 60px;
   height: 4px;
-  background: linear-gradient(to right, transparent, #4488ff, #fff);
+  background: linear-gradient(to right, transparent, var(--attack-color, var(--fx-cyan)), #fff);
   border-radius: 2px;
-  box-shadow: 0 0 15px #4488ff;
+  box-shadow: 0 0 15px var(--attack-color, var(--fx-cyan));
   position: relative;
 }
 
@@ -315,7 +312,7 @@ export default {
   height: 8px;
   background: #fff;
   border-radius: 50%;
-  box-shadow: 0 0 10px #fff, 0 0 20px #4488ff;
+  box-shadow: 0 0 10px #fff, 0 0 20px var(--attack-color, var(--fx-cyan));
 }
 
 @keyframes meteor-fly {
@@ -554,29 +551,6 @@ export default {
 
 .sprint-fill .energy-glow {
   box-shadow: 0 0 15px #fff, 0 0 30px var(--glow-color, #4ecca3);
-}
-
-.sprint-label {
-  color: #4ecca3;
-  flex-direction: row;
-  gap: 0;
-}
-
-/* 竞速标签放在底部，避免移动端被遮挡 */
-.sprint-label-bottom {
-  top: auto;
-  bottom: -20px;
-}
-
-.sprint-label .label-value {
-  font-size: 16px;
-  color: #fff;
-  text-shadow: 0 0 8px currentColor;
-}
-
-.sprint-label .label-text {
-  font-size: 12px;
-  opacity: 0.7;
 }
 
 /* 危险状态动画 */

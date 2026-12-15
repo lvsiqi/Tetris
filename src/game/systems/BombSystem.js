@@ -1,4 +1,4 @@
-import { COLORS } from '../config/constants'
+import { getRenderColor } from '../utils/BlockBehavior'
 
 export class BombSystem {
     constructor(arena, particleSystem, soundManager, renderer) {
@@ -25,7 +25,7 @@ export class BombSystem {
         
         // 3. 创建粒子特效
         explodedCells.forEach(cell => {
-            this.particleSystem.createBlockExplosion(cell.x, cell.y, COLORS[cell.value])
+            this.particleSystem.createBlockExplosion(cell.x, cell.y, getRenderColor(cell.value))
         })
         
         // 4. 标记渲染更新

@@ -403,11 +403,12 @@ export class TetrisAI {
                 type: pieceType,
                 x: move.x,
                 y: move.y,
+                matrix: move.matrix,
                 rotation: move.rotation,
                 lastKickIndex: move.lastKickIndex ?? 0
             }
 
-            const spinType = Rules.checkTSpin(grid, tempPiece, lastMoveWasRotate, lastMoveWasRotate180)
+            const spinType = Rules.getSpinLabel(grid, tempPiece, lastMoveWasRotate, lastMoveWasRotate180)
             const rowsCleared = simulation.rowsEliminated
 
             if (spinType === 't-spin') {
@@ -600,7 +601,7 @@ export class TetrisAI {
         if (!action && path && path.length > 0) {
             action = path[path.length - 1]
         }
-        if (action !== 'CW' && action !== 'CCW') return false
+        if (action !== 'CW' && action !== 'CCW' && action !== '180') return false
 
         // 2. Check mobility (Up, Left, Right)
         // Down is assumed blocked because we are evaluating a landing spot

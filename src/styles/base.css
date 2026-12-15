@@ -44,7 +44,7 @@ body {
 }
 
 /* Vignette effect - 仅桌面端 */
-@media (min-width: 769px) {
+@media (min-width: 900px) {
     body::after {
         display: none; /* 桌面端由 SeasonBackground 控制暗角 */
     }
